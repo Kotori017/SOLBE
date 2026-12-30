@@ -1,3 +1,5 @@
+<img src="icon.png" width="128" alt="SOLBE のアイコン">
+
 # SOLBE
 
 [English](README.md) · [shibten / SOLBE](https://github.com/shibten/SOLBE)
