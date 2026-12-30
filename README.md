@@ -2,44 +2,51 @@
 
 # SOLBE
 
+Simulated Optics, Lens Bokeh & Emulsion
+
 [日本語](README.ja.md) · [shibten / SOLBE](https://github.com/shibten/SOLBE)
 
-SOLBE is an iOS app that simulates how an iPhone photo would look if shot on film and printed, computing color from film spectral sensitivities and dye densities and bokeh from Hasselblad HC optical designs. The name stands for Simulated Optics, Lens Bokeh & Emulsion.
+An iOS app that adds Hasselblad HC lens bokeh to iPhone photos and computes the color and grain of shooting them on film and printing on paper.
 
-The film pipeline is a Swift and Metal port of [spektrafilm](https://github.com/andreavolpato/spektrafilm), with custom grain and scanner models. Film simulation runs with just the IPA. Bokeh requires both Apple Depth Pro 2 S and H+, which are not distributed (converted or otherwise) because their [license](https://github.com/apple-aiml-research/ml-depth-pro-2/blob/main/LICENSE_MODEL) restricts use to non-commercial research. Other depth models are not supported.
+The film engine is a Swift and Metal port of [spektrafilm](https://github.com/andreavolpato/spektrafilm) with custom grain and scanner models. Film simulation works with just the IPA. Bokeh requires Apple Depth Pro 2 (both S and H+) and does not support other depth models. Because Depth Pro 2's [license](https://github.com/apple-aiml-research/ml-depth-pro-2/blob/main/LICENSE_MODEL) restricts use to non-commercial research, SOLBE does not distribute the models in any form.
 
-## Why Indigo RAW works best
+## Input
 
-DNGs from [Adobe Project Indigo](https://research.adobe.com/articles/indigo/indigo.html) merge multiple frames for low noise while staying Bayer RAW before demosaicing, so the full development pipeline can run from scratch.
+DNGs from [Adobe Project Indigo](https://research.adobe.com/articles/indigo/indigo.html) work best for two reasons:
 
-Highlight headroom matters too. Negative film holds detail well into bright highlights, and clipped inputs starve the upper end of the characteristic curve. Indigo's stack of underexposed frames retains bright tones better than single-frame DNGs. ProRAW and other DNGs, HEIC, JPEG, PNG, and TIFF also open.
+- Multi-frame noise reduction, yet still saved as pre-demosaic Bayer RAW.
+- Indigo stacks underexposed frames, so highlights clip less than in single-shot DNGs. Negative film highlights are hard to reproduce from a clipped input.
 
-## What happens inside
+ProRAW, standard DNG, HEIC, JPEG, PNG, and TIFF also open.
 
-### RAW development
+## Pipeline
 
-RAW files are decoded with Apple's `CIRAWFilter` into linear RGB (Display P3 on the GPU export and DNG-profiled paths, BT.2020 on the unprofiled preview/CPU path). `sharpnessAmount` and `detailAmount` are set to 0 so grain is not layered over digitally sharpened edges.
+### RAW
+
+RAW files are decoded into linear RGB with Apple's `CIRAWFilter`. Both `sharpnessAmount` and `detailAmount` are set to 0 so film grain does not sit on top of digital sharpening.
 
 ### Bokeh
 
-Lens blur runs in linear light before the film stage, so grain lands on top of the bokeh.
+Bokeh runs in linear light before the film stage, so grain lands on top of the blur.
 
-Depth Pro 2 produces the depth map, and the tap point plus f-number set the circle of confusion per pixel. PSFs are precomputed by ray tracing the patent prescriptions corresponding to the HC 50 II, 80, and 150 across 7 wavelengths (440–670 nm) and 8 field heights. Values absent from the patents, such as focal-length scaling, element clear apertures (fitted to Hasselblad's published relative illumination curves), and the HC 150 stop position, are estimated from published specs.
+Depth Pro 2 estimates the depth map, and the tap point and f-number set the per-pixel circle of confusion. PSFs are precomputed by ray tracing the patent prescriptions for the HC 50 II, 80, and 150 across 7 wavelengths (440–670 nm) and 8 field heights. Values missing from the patents, such as focal-length scaling, element clear apertures, and the HC 150 stop position, are estimated from published specs and relative illumination data.
 
-Blurring the foreground exposes occluded background behind it. On export, LaMa inpaints those hidden regions; background layers up to the focus plane are composited back to front, foreground layers front to back by transmittance consumption, and the foreground is then combined over the background. Fine hair and branches can still show artifacts where the inpainted fill misses.
+Blurring the foreground exposes background that was hidden behind it. Exports fill it in with LaMa, composite foreground and background separately, then combine them. Inpainting can still break around fine hair or branches.
 
 ### Film
 
-1. RGB is upsampled to a spectrum via Hanatos 2025 (or Mallett 2019) and weighted by each emulsion layer's spectral sensitivity to get exposure.
-2. In-emulsion light scatter and multi-bounce halation reflected off the film base are added.
-3. Exposure is mapped through the characteristic curves to dye density, with spatially diffused DIR coupler inhibition within and between layers. Inhibition strength is currently shared across all negative stocks.
-4. On export, dye clouds are placed individually on the film plane and integrated over each pixel's area (preview uses a single-pass Gaussian proxy). Granularity is calibrated to datasheet 48 µm RMS figures (or digitized Status M curves for cinema stocks); for Kodak still negatives without a published RMS value, it is estimated from published Print Grain Index (PGI) values or push-processing shifts.
+1. RGB is upsampled to a spectrum with Hanatos 2025 or Mallett 2019, then weighted by each emulsion layer's spectral sensitivity to get exposure.
+2. In-emulsion scatter and multi-bounce halation off the film base are added.
+3. Characteristic curves map exposure to dye density. DIR coupler inhibition is computed within each layer, between layers, and as it diffuses into nearby areas. Inhibition strength is currently shared across all negative stocks.
+4. Dye clouds are placed one by one on the film plane and integrated over each pixel to form grain. Previews use a Gaussian approximation instead. Granularity is matched to datasheet 48 µm RMS figures. For Kodak still negatives without a published RMS value, it is estimated from Print Grain Index (PGI) or push-processing shifts.
 
 ### Print and scan
 
-Negatives default to the print path: enlarger light passes through the negative (including its orange mask), and exposure and development are computed again with the paper's spectral sensitivity and curves.
+Negatives are printed on paper by default and can be switched to direct scanning. Reversal stocks are always scanned directly.
 
-For direct film scans (optional for negatives, always on for reversal stocks), you can pick from four scanner models based on the Noritsu HS-1800, Fujifilm SP-3000, Hasselblad Flextight X5, and a drum scanner. Their profiles are estimated from published specs and sample scans rather than measured from hardware. On the print path the scanner is bypassed by default, though its optical blur and unsharp mask can still be enabled.
+For prints, enlarger light passes through the negative (orange mask included), and exposure and development run again using the paper's spectral sensitivity and curves.
+
+For direct scans, choose a Noritsu HS-1800, Fujifilm SP-3000, Hasselblad Flextight X5, or drum scanner profile. These are estimated from published specs and sample scans, not measured from hardware.
 
 ## Install
 
@@ -61,7 +68,7 @@ The `.aar` files used by the lens screen are Apple Archives, not Android librari
 
 Conversion and packaging notes for eligible researchers are in [ARCHIVES.md](ARCHIVES.md).
 
-## Build from source
+## Build
 
 Requires a Mac with Xcode 27+ (iOS 27 SDK), Metal Toolchain, Python 3.10+, and an iPhone running iOS 26+. The Swift packages and film tables are included in this repo, so building the app does not require the Python film engine or any model downloads.
 
@@ -77,7 +84,7 @@ Requires a Mac with Xcode 27+ (iOS 27 SDK), Metal Toolchain, Python 3.10+, and a
 
 Release IPAs are built from the release tag and attached automatically by the [release workflow](.github/workflows/release.yml).
 
-## Credits and licenses
+## Licenses
 
 SOLBE by shibten is an unofficial [GPLv3](LICENSE) app based on [spektrafilm by Andrea Volpato](https://github.com/andreavolpato/spektrafilm). The film and paper profiles and derived LUTs are licensed under [CC BY-SA 4.0](SPEKTRAFILM_LICENSE.txt). See [CHANGELOG.txt](CHANGELOG.txt) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for details. All trademarks belong to their respective owners; SOLBE is not affiliated with them.
 

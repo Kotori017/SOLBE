@@ -2,46 +2,53 @@
 
 # SOLBE
 
+Simulated Optics, Lens Bokeh & Emulsion
+
 [English](README.md) · [shibten / SOLBE](https://github.com/shibten/SOLBE)
 
-iPhone で撮った写真に対し、フィルムの分光感度・色素濃度と Hasselblad HC レンズの光学設計から「フィルムで撮って焼いた画」を計算する iOS アプリです。名前は Simulated Optics, Lens Bokeh & Emulsion から取りました。
+iPhone の写真に Hasselblad HC レンズのボケを付け、フィルムで撮って印画紙に焼いた色と粒を計算する iOS アプリです。
 
-フィルム部分のベースは [spektrafilm](https://github.com/andreavolpato/spektrafilm) の Swift / Metal 移植で、粒状モデルとスキャナー周りを独自に作り替えています。フィルム処理だけなら IPA 単体で動きます。ボケ機能には Apple Depth Pro 2 の S と H+ が両方必要ですが、[ライセンス](https://github.com/apple-aiml-research/ml-depth-pro-2/blob/main/LICENSE_MODEL)が非商用の研究目的に限られるため、変換版を含め配布していません（ほかの深度モデルには非対応です）。
+フィルム処理は [spektrafilm](https://github.com/andreavolpato/spektrafilm) の Swift / Metal 移植をベースに、粒状とスキャナーを作り替えています。フィルム処理だけなら IPA 単体で動きます。ボケ機能には Apple Depth Pro 2（S と H+）が必要で、ほかの深度モデルには非対応です。Depth Pro 2 は[ライセンス](https://github.com/apple-aiml-research/ml-depth-pro-2/blob/main/LICENSE_MODEL)が非商用の研究目的に限られるため、変換版を含め配布していません。
 
-## 入力は Indigo の RAW がおすすめ
+## 入力
 
-一番相性がいいのは [Adobe Project Indigo](https://research.adobe.com/articles/indigo/indigo.html) の DNG です。複数フレームを合成してノイズを抑えつつ、デモザイク前の Bayer RAW のまま保存されるため、現像の最初から手を入れられます。
+[Adobe Project Indigo](https://research.adobe.com/articles/indigo/indigo.html) の DNG が一番向いています。
 
-ハイライトの余裕も効いてきます。ネガフィルムは高輝度側のラティチュードが広く、入力側が白飛びしていると特性曲線の上側を活かせません。暗めに露出して重ねる Indigo のほうが、1 枚撮りの DNG より高輝度の階調を残しやすいです。ProRAW などの DNG、HEIC、JPEG、PNG、TIFF も開けます。
+- マルチフレーム合成なのに、デモザイク前の Bayer RAW のまま保存される
+- 暗めに撮った複数枚を重ねるので、シングル DNG より白飛びしにくい。入力が白飛びしていると、ネガのハイライトは再現しにくい
 
-## 中でやっていること
+ProRAW や通常の DNG、HEIC、JPEG、PNG、TIFF も開けます。
+
+## 処理
 
 ### 現像
 
-RAW は Apple の `CIRAWFilter` でリニア RGB（GPU 書き出しや DNG プロファイル適用時は Display P3、それ以外のプレビュー／CPU 経路では BT.2020）として受け取ります。このとき `sharpnessAmount` と `detailAmount` を 0 に落とし、デジタルの輪郭強調に粒が乗らないようにしています。
+RAW は Apple の `CIRAWFilter` でリニア RGB として読み込みます。デジタルのシャープ処理に粒が乗らないよう、`sharpnessAmount` と `detailAmount` は 0 にしています。
 
 ### ボケ
 
-レンズのボケはフィルムに感光させる前のリニア光の段階で計算するので、ボケの上にも粒状が乗ります。
+フィルムに感光させる前のリニア光でボケを計算するため、ボケの上にも粒が乗ります。
 
-Depth Pro 2 で距離マップを出し、タップした合焦位置と F 値から各画素の錯乱円（CoC）を決めます。PSF は HC 50 II・80・150 に対応する特許実施例の設計値を 7 波長（440–670 nm）・8 像高で光線追跡して焼いたものです。特許に載っていない縮尺、各レンズ面の有効径（公式データシートの周辺光量低下曲線にフィット）、HC 150 の絞り位置などは公表仕様から推定しています。
+Depth Pro 2 で距離マップを作り、タップした合焦位置と F 値から各画素の錯乱円（CoC）を決めます。PSF は HC 50 II・80・150 に対応する特許設計を 7 波長（440–670 nm）・8 像高で光線追跡し、事前計算しています。特許に載っていない縮尺、各レンズ面の有効径、HC 150 の絞り位置などは公表仕様や周辺光量データから推定しています。
 
-前景をぼかすと、その裏に隠れていた背景（オクルージョン）が必要になります。書き出しではそこを LaMa で補完したうえで、背景と合焦面を奥から手前へ、前景を手前から奥へ透過率消費で合成し、最後に前景を背景に重ねます。細い髪や枝の周りは補完が崩れることがあります。
+前景をぼかすと、後ろに隠れていた背景が必要になります。書き出しでは LaMa で補完し、前景と背景を別々に合成してから重ねます。細い髪や枝の周りは補完が崩れることがあります。
 
 ### フィルム
 
-1. RGB から Hanatos 2025（または Mallett 2019）の分光アップサンプリングでスペクトルを近似し、フィルム各層の分光感度を掛けて感光量にします。
-2. 乳剤内の光散乱と、ベース面で反射して戻る光（多段ハレーション）を足します。
-3. 特性曲線で色素濃度に変換しつつ、DIR カプラーによる層内・層間の現像抑制を空間拡散込みで計算します。抑制の強さは今のところネガ全銘柄で共通の値です。
-4. 書き出し時はフィルム面に色素の雲を一つずつ配置し、各画素の面積で積分して粒を作ります（プレビューは軽量なガウス近似）。粒の量はデータシートの 48 µm RMS 粒状度（シネマ銘柄は Status M 曲線から読み取り）に合わせており、RMS の公表がない Kodak スチル用ネガは公表の Print Grain Index（PGI）や増感シフトから推定しています。
+1. Hanatos 2025 や Mallett 2019 の分光アップサンプリングで RGB からスペクトルを近似し、各層の分光感度を掛けて感光量にします。
+2. 乳剤内の光散乱と、ベース面で反射する多段ハレーションを足します。
+3. 特性曲線で色素濃度に変換します。DIR カプラーの現像抑制は、同じ層、ほかの層、周囲への拡散を計算します。抑制の強さは今のところネガ全銘柄で共通です。
+4. フィルム面に色素の雲を一つずつ置き、画素ごとに積分して粒を作ります。プレビューだけはガウス近似です。粒状度はデータシートの 48 µm RMS に合わせ、RMS 非公表の Kodak スチル用ネガは Print Grain Index（PGI）や増感シフトから推定しています。
 
 ### プリントとスキャン
 
-ネガの既定はプリント経路です。引き伸ばし機の光をネガ（オレンジベース込み）に通し、印画紙の分光感度と特性曲線でもう一度感光・現像を計算します。
+ネガは印画紙へのプリントが既定で、直接スキャンにも切り替えられます。リバーサルは直接スキャンだけです。
 
-フィルムを直接スキャンする場合（ネガは手動切替、リバーサルはプリントせず直接スキャン固定）は、Noritsu HS-1800、Fujifilm SP-3000、Hasselblad Flextight X5、ドラムスキャナーを模した 4 機種から選びます。各機種の特性は公表仕様と作例から推定したもので、実機測定ではありません。なお、プリント経路では既定でスキャナーをバイパスしますが、光学ボケやアンシャープマスクだけを掛けることもできます。
+プリントでは、オレンジベース込みのネガに引き伸ばし機の光を通し、印画紙の分光感度と特性曲線でもう一度感光・現像を計算します。
 
-## 入れ方と必要なファイル
+直接スキャンでは、Noritsu HS-1800、Fujifilm SP-3000、Hasselblad Flextight X5、ドラムスキャナーから選べます。特性は公表仕様と作例からの推定で、実機を測ったものではありません。
+
+## インストール
 
 iOS 26 以上の iPhone で動きます。ボケ機能は、GPU に Neural Accelerator があり、メモリが 12 GB 以上の機種（iPhone 17 Pro、iPhone Air など）向けです。動作確認は iPhone 17 Pro だけで行っています。書き出し中に落ちる場合は、書き出し画面で「メモリ保護（解像度上限）」をオンにしてください。
 
@@ -61,7 +68,7 @@ IPA と配布できるアーカイブは [Releases](https://github.com/shibten/S
 
 Depth Pro 2 の変換・梱包手順は研究用途向けの記録として [ARCHIVES.ja.md](ARCHIVES.ja.md) にまとめています。
 
-## 自分でビルドする
+## ビルド
 
 Mac、Xcode 27 以上（iOS 27 SDK）、Metal Toolchain、Python 3.10 以上、iOS 26 以上の iPhone が必要です。Swift パッケージとフィルム用テーブルはリポジトリに入っているため、ビルド時に Python 版のフィルムエンジンやモデルを取得する必要はありません。
 
@@ -75,9 +82,9 @@ Mac、Xcode 27 以上（iOS 27 SDK）、Metal Toolchain、Python 3.10 以上、i
 3. SOLBE ターゲットの Signing & Capabilities で自分の開発チームを選び、Increased Memory Limit が有効なプロファイルで署名して実機実行します。
 4. arm64 の Release 用 IPA を作るときは `bash ios/Scripts/build_ipa.sh` を実行します。プロジェクトを再生成し、`ios/build` の前回の出力を上書きして仮署名の `ios/build/SOLBE.ipa` を作ります。インストール時は自分の証明書とプロファイルで署名し直してください。
 
-なお、リリースの IPA はタグから [リリース用ワークフロー](.github/workflows/release.yml) で自動ビルド・添付しています。
+リリースの IPA はタグから [リリース用ワークフロー](.github/workflows/release.yml) で自動ビルド・添付しています。
 
-## 謝辞とライセンス
+## ライセンス
 
 SOLBE（shibten 作）は [Andrea Volpato 作の spektrafilm](https://github.com/andreavolpato/spektrafilm) を基にした非公式の [GPLv3](LICENSE) アプリです。フィルム・印画紙プロファイルと派生 LUT は [CC BY-SA 4.0](SPEKTRAFILM_LICENSE.txt) です。詳細は[変更点](CHANGELOG.txt)と[データの出典・謝辞](THIRD_PARTY_NOTICES.md)を見てください。記載の商標は各権利者に帰属し、SOLBE は各社と無関係です。
 
