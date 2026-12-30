@@ -47,7 +47,7 @@ python colab_export_h2048_2560_w8.py
 ls -lh depthpro2-s_w1.mlpackage.tar depthpro2-h_2048_2560_w8.mlpackage.tar
 ```
 
-3. For authorized local research, transfer those two private tar files to `work/` on the Mac. Do not publish weights, tar files, compiled models or depth archives. Compile the packages and wrap the contents of each compiled directory.
+3. Transfer those two private tar files to `work/` on the Mac. Do not publish weights, tar files, compiled models or depth archives. Compile the packages and wrap the contents of each compiled directory.
 
 ```sh
 set -eu

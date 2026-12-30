@@ -4,7 +4,7 @@
 
 Simulated Optics, Lens Bokeh & Emulsion
 
-[English](README.md) · [shibten / SOLBE](https://github.com/shibten/SOLBE)
+[English](README.md)
 
 iPhone の写真に Hasselblad HC レンズのボケを付け、フィルムで撮って印画紙に焼いた色と粒を計算する iOS アプリです。
 
@@ -14,7 +14,7 @@ iPhone の写真に Hasselblad HC レンズのボケを付け、フィルムで�
 
 [Adobe Project Indigo](https://research.adobe.com/articles/indigo/indigo.html) の DNG が一番向いています。
 
-- マルチフレーム合成なのに、デモザイク前の Bayer RAW のまま保存される
+- マルチフレーム合成かつ、デモザイク前の Bayer RAW のまま保存される
 - 暗めに撮った複数枚を重ねるので、シングル DNG より白飛びしにくい。入力が白飛びしていると、ネガのハイライトは再現しにくい
 
 ProRAW や通常の DNG、HEIC、JPEG、PNG、TIFF も開けます。
@@ -31,7 +31,7 @@ RAW は Apple の `CIRAWFilter` でリニア RGB として読み込みます。�
 
 Depth Pro 2 で距離マップを作り、タップした合焦位置と F 値から各画素の錯乱円（CoC）を決めます。PSF は HC 50 II・80・150 に対応する特許設計を 7 波長（440–670 nm）・8 像高で光線追跡し、事前計算しています。特許に載っていない縮尺、各レンズ面の有効径、HC 150 の絞り位置などは公表仕様や周辺光量データから推定しています。
 
-前景をぼかすと、後ろに隠れていた背景が必要になります。書き出しでは LaMa で補完し、前景と背景を別々に合成してから重ねます。細い髪や枝の周りは補完が崩れることがあります。
+前景をぼかすと、後ろに隠れていた背景が必要になります。書き出しでは LaMa で補完し、前景と背景を別々に合成してから重ねます。
 
 ### フィルム
 

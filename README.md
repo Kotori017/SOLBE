@@ -4,7 +4,7 @@
 
 Simulated Optics, Lens Bokeh & Emulsion
 
-[日本語](README.ja.md) · [shibten / SOLBE](https://github.com/shibten/SOLBE)
+[日本語](README.ja.md)
 
 An iOS app that adds Hasselblad HC lens bokeh to iPhone photos and computes the color and grain of shooting them on film and printing on paper.
 
@@ -14,7 +14,7 @@ The film engine is a Swift and Metal port of [spektrafilm](https://github.com/an
 
 DNGs from [Adobe Project Indigo](https://research.adobe.com/articles/indigo/indigo.html) work best for two reasons:
 
-- Multi-frame noise reduction, yet still saved as pre-demosaic Bayer RAW.
+- Merged from multiple frames and saved as pre-demosaic Bayer RAW.
 - Indigo stacks underexposed frames, so highlights clip less than in single-shot DNGs. Negative film highlights are hard to reproduce from a clipped input.
 
 ProRAW, standard DNG, HEIC, JPEG, PNG, and TIFF also open.
@@ -31,7 +31,7 @@ Bokeh runs in linear light before the film stage, so grain lands on top of the b
 
 Depth Pro 2 estimates the depth map, and the tap point and f-number set the per-pixel circle of confusion. PSFs are precomputed by ray tracing the patent prescriptions for the HC 50 II, 80, and 150 across 7 wavelengths (440–670 nm) and 8 field heights. Values missing from the patents, such as focal-length scaling, element clear apertures, and the HC 150 stop position, are estimated from published specs and relative illumination data.
 
-Blurring the foreground exposes background that was hidden behind it. Exports fill it in with LaMa, composite foreground and background separately, then combine them. Inpainting can still break around fine hair or branches.
+Blurring the foreground exposes background that was hidden behind it. Exports fill it in with LaMa, composite foreground and background separately, then combine them.
 
 ### Film
 
