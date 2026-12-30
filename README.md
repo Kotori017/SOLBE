@@ -48,7 +48,7 @@ Blurring the foreground exposes background that was hidden behind it. Exports fi
 
 1. RGB is upsampled to a spectrum with Hanatos 2025 or Mallett 2019, then weighted by each emulsion layer's spectral sensitivity to get exposure.
 2. In-emulsion scatter and multi-bounce halation off the film base are added.
-3. Characteristic curves map exposure to dye density. DIR coupler inhibition is computed within each layer, between layers, and as it diffuses into nearby areas. Inhibition strength is currently shared across all negative stocks.
+3. Characteristic curves map exposure to dye density. DIR coupler inhibition is computed within each layer, between layers, and as it diffuses into nearby areas.
 4. Dye clouds are placed one by one on the film plane and integrated over each pixel to form grain. Previews use a Gaussian approximation instead. Granularity is matched to datasheet 48 µm RMS figures. For Kodak still negatives without a published RMS value, it is estimated from Print Grain Index (PGI) or push-processing shifts.
 
 ### Print and scan
@@ -58,6 +58,14 @@ Negatives are printed on paper by default and can be switched to direct scanning
 For prints, enlarger light passes through the negative (orange mask included), and exposure and development run again using the paper's spectral sensitivity and curves.
 
 For direct scans, choose a Noritsu HS-1800, Fujifilm SP-3000, Hasselblad Flextight X5, or drum scanner profile. These are estimated from published specs and sample scans.
+
+## Known issues
+
+- Depth estimation during export is slow.
+- Edges of thin foreground objects such as fences and branches can look jagged.
+- Highlight bokeh is only redrawn behind the focus plane, not in front of it.
+- Spectra are estimated from RGB, so saturated colors are more prone to error. A method that computes each layer's exposure directly from sensor values is being prototyped.
+- DIR coupler strength is the same for every negative stock, so differences between stocks are not reproduced.
 
 ## Install
 
