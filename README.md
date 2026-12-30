@@ -66,7 +66,7 @@ The `.aar` files used by the lens screen are Apple Archives, not Android librari
 - `depthpro2-s_w1.aar` (not distributed, non-commercial research only): Depth Pro 2 S for 512 px preview
 - `depthpro2-h_t2_w8.aar` (not distributed, non-commercial research only): Depth Pro 2 H+ for 2048 or 2560 px export
 
-Conversion and packaging notes for eligible researchers are in [ARCHIVES.md](ARCHIVES.md).
+Conversion and packaging steps for Depth Pro 2 are in [ARCHIVES.md](ARCHIVES.md).
 
 ## Build
 

@@ -66,7 +66,7 @@ IPA と配布できるアーカイブは [Releases](https://github.com/shibten/S
 - `depthpro2-s_w1.aar`（非配布・非商用の研究目的限定）: 512 px プレビュー用の Depth Pro 2 S
 - `depthpro2-h_t2_w8.aar`（非配布・非商用の研究目的限定）: 2048／2560 px 書き出し用の Depth Pro 2 H+
 
-Depth Pro 2 の変換・梱包手順は研究用途向けの記録として [ARCHIVES.ja.md](ARCHIVES.ja.md) にまとめています。
+Depth Pro 2 の変換・梱包手順は [ARCHIVES.ja.md](ARCHIVES.ja.md) にまとめています。
 
 ## ビルド
 
