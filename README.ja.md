@@ -10,6 +10,21 @@ SOLBE（Simulated Optics, Lens Bokeh & Emulsion）は、フィルム現像のシ
 
 レンズボケは、ピントを合わせたい場所をタップして絞りを変えると、前景と背景のぼけ方を調整できる機能です。ただしボケ機能を使うには Apple Depth Pro 2 の S と H+ の両方が必要で、これらの重みは変換版も含めて [Apple Machine Learning Research Model license](https://github.com/apple-aiml-research/ml-depth-pro-2/blob/main/LICENSE_MODEL) により非商用の科学研究・学術開発に限定されています。そのため Depth Pro 2 のモデルは配布しておらず、ほかの深度モデルにも対応していません。
 
+## おすすめの入力
+
+[Adobe Project Indigo](https://research.adobe.com/articles/indigo/indigo.html) で撮った RAW（DNG）をおすすめします。複数枚を合成してノイズを抑え、白飛びしにくいよう暗めに撮った RAW で、トーンマッピングもかかっていません。明るさや質感をフィルム処理の側で作りやすくなります。
+
+ProRAW などほかの DNG や、HEIC・JPEG・PNG・TIFF も読み込めます。
+
+## 処理の流れ
+
+1. 写真を読み込みます。RAW の場合は、シャープネスとディテールの強調を切って現像します。
+2. ボケを使う場合は、写真から深度を推定し、ピント位置と絞りに合わせてレンズのボケを作ります。
+3. フィルムの感光と現像を計算し、ハレーションと粒状を加えます。
+4. 印画紙へのプリント、またはフィルムのスキャンとして仕上げ、書き出します。
+
+ボケをフィルムより先に処理するので、ぼけた部分にもフィルムの粒が乗ります。
+
 ## 入れ方と必要なファイル
 
 iOS 26 以上の iPhone で動きます。ボケ機能は、GPU に Neural Accelerator があり、メモリが 12 GB 以上の機種（iPhone 17 Pro、iPhone Air など）向けです。動作確認は iPhone 17 Pro だけで行っています。書き出し中に落ちる場合は、書き出し画面で「メモリ保護（解像度上限）」をオンにしてください。

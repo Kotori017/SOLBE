@@ -10,6 +10,21 @@ You can use the film workflow on its own without any extra files. Open a RAW or 
 
 For lens blur, tap where you want to focus and change the aperture to adjust foreground and background defocus. Bokeh requires both Apple Depth Pro 2 S and H+. Under the [Apple Machine Learning Research Model license](https://github.com/apple-aiml-research/ml-depth-pro-2/blob/main/LICENSE_MODEL), those weights and converted models are restricted to non-commercial scientific research and academic development, so SOLBE does not distribute them and does not support other depth models.
 
+## Recommended input
+
+I recommend RAW (DNG) files from [Adobe Project Indigo](https://research.adobe.com/articles/indigo/indigo.html). Indigo merges several frames to reduce noise, underexposes to protect highlights, and leaves the RAW data without tone mapping. That leaves more of the tone and texture to the film simulation.
+
+ProRAW and other DNG files also work, as do HEIC, JPEG, PNG, and TIFF.
+
+## How it works
+
+1. Load the photo. RAW files are developed with sharpening and detail enhancement turned off.
+2. If bokeh is on, estimate depth from the photo and render lens blur for the chosen focus point and aperture.
+3. Simulate film exposure and development, including halation and grain.
+4. Finish as a paper print or a film scan, then export.
+
+Bokeh comes before film, so blurred areas get film grain too.
+
 ## Install
 
 SOLBE requires an iPhone running iOS 26 or newer. Bokeh is meant for models with GPU Neural Accelerators and at least 12 GB of memory, such as iPhone 17 Pro and iPhone Air. Tested on iPhone 17 Pro only. If exports crash, turn on **Memory Safety Limit** on the export screen.
