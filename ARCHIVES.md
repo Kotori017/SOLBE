@@ -61,3 +61,5 @@ done
 ```
 
 4. In the app's lens controls, import both the S and H+ archives from Files for preview and export. The lens data and LaMa archive are separate dependencies.
+
+On Windows, you may be able to skip the Mac steps: extract the two tar files, put the `.mlpackage` folders in iCloud Drive, and import them directly in the app (untested).
