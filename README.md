@@ -42,7 +42,12 @@ Bokeh runs in linear light before the film stage, so grain lands on top of the b
 
 Depth Pro 2 estimates the depth map, and the tap point and f-number set the per-pixel circle of confusion. PSFs are precomputed by ray tracing the patent prescriptions for the target lenses across 7 wavelengths (440–670 nm) and 8 field heights. Values missing from the patents, such as focal-length scaling, element clear apertures, and stop position, are estimated from published specs and relative illumination data.
 
-Blurring the foreground exposes background that was hidden behind it. Exports fill it in with LaMa, composite foreground and background separately, then combine them.
+1. The depth map is aligned to the photo's edges to compute each pixel's circle of confusion (CoC). Blur already introduced by the input lens is subtracted using the difference of squared radii.
+2. Background hidden behind the foreground is filled in with LaMa. A band just outside the foreground edge is excluded from the inpainting input because it contains mixed foreground color.
+3. Foreground and background colors blended along the edge pixels are separated.
+4. Pixels are grouped into layers by CoC size and spread into the shape of the PSF. In layers behind the focus plane, highlight bokeh is redrawn.
+5. The background is composited back to front, the foreground front to back, and the foreground is laid over the background.
+6. Vignetting, glass tint, and veiling glare from internal lens reflections are added.
 
 ### Film
 
