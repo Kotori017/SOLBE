@@ -1,5 +1,7 @@
 # Optional Apple Archives
 
+[日本語](ARCHIVES.ja.md)
+
 These are Apple Archives, not Android libraries. Work in a fresh directory at the project root with Xcode's command line tools and `aa` on macOS. The archive script extracts to a temporary directory and compares the result with the input. Keep generated models and archives outside version control.
 
 ## Lens data
@@ -58,4 +60,4 @@ for name in depthpro2-s_w1 depthpro2-h_t2_w8; do
 done
 ```
 
-4. Keep the archives private. In the app's lens controls, select the appropriate archive from Files for preview and export. The lens data and LaMa archive are separate dependencies.
+4. Keep the archives private. In the app's lens controls, import both the S and H+ archives from Files for preview and export. The lens data and LaMa archive are separate dependencies.
