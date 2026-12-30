@@ -12,7 +12,9 @@ SOLBE（Simulated Optics, Lens Bokeh & Emulsion）は、フィルム現像のシ
 
 ## おすすめの入力
 
-[Adobe Project Indigo](https://research.adobe.com/articles/indigo/indigo.html) で撮った RAW（DNG）をおすすめします。複数枚を合成してノイズを抑え、白飛びしにくいよう暗めに撮った RAW で、トーンマッピングもかかっていません。明るさや質感をフィルム処理の側で作りやすくなります。
+[Adobe Project Indigo](https://research.adobe.com/articles/indigo/indigo.html) で撮った RAW（DNG）をおすすめします。複数枚を合成しているのに、デモザイク前の Bayer RAW のまま保存されるのが大きな理由です。ノイズが少なく、画素ごとの色の補間もまだ行われていません。
+
+ネガフィルムはハイライトの階調が粘るので、入力が白飛びしていると再現しにくくなります。1 枚撮りの DNG は明るい部分が飛びやすいのに対し、Indigo は暗めに撮った複数枚を合成するため、ハイライトが残りやすくなります。
 
 ProRAW などほかの DNG や、HEIC・JPEG・PNG・TIFF も読み込めます。
 

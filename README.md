@@ -12,7 +12,9 @@ For lens blur, tap where you want to focus and change the aperture to adjust for
 
 ## Recommended input
 
-I recommend RAW (DNG) files from [Adobe Project Indigo](https://research.adobe.com/articles/indigo/indigo.html). Indigo merges several frames to reduce noise, underexposes to protect highlights, and leaves the RAW data without tone mapping. That leaves more of the tone and texture to the film simulation.
+I recommend RAW (DNG) files from [Adobe Project Indigo](https://research.adobe.com/articles/indigo/indigo.html). The main reason is that they are merged from multiple frames yet still saved as Bayer RAW, before demosaicing. You get low noise without color interpolation already baked in.
+
+Negative film holds a lot of highlight detail, which is hard to reproduce once the input has clipped. Single-frame DNGs clip more easily. Indigo merges several underexposed frames, so more of the highlights survive.
 
 ProRAW and other DNG files also work, as do HEIC, JPEG, PNG, and TIFF.
 
