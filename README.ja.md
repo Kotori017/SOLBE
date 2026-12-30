@@ -2,13 +2,13 @@
 
 # SOLBE
 
-Simulated Optics, Lens Bokeh & Emulsion
-
 [English](README.md)
 
-iPhone の写真に Hasselblad HC レンズのボケを付け、フィルムで撮って印画紙に焼いた色と粒を計算する iOS アプリです。
+Simulated Optics, Lens Bokeh & Emulsion
 
-フィルム処理は [spektrafilm](https://github.com/andreavolpato/spektrafilm) の Swift / Metal 移植をベースに、粒状とスキャナーを作り替えています。フィルム処理だけなら IPA 単体で動きます。ボケ機能には Apple Depth Pro 2（S と H+）が必要で、ほかの深度モデルには非対応です。Depth Pro 2 は[ライセンス](https://github.com/apple-aiml-research/ml-depth-pro-2/blob/main/LICENSE_MODEL)が非商用の研究目的に限られるため、変換版を含め配布していません。
+スマートフォンの写真に大口径レンズのボケを付け、フィルムで撮って印画紙に焼いた色と粒を計算する iOS アプリです。
+
+フィルム処理は [spektrafilm](https://github.com/andreavolpato/spektrafilm) の Swift / Metal 移植をベースに、粒状とスキャナーを作り替えています。フィルム処理だけなら IPA 単体で動きます。ボケ機能には追加のファイルが 4 つ必要です。
 
 ## 入力
 

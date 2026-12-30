@@ -2,13 +2,13 @@
 
 # SOLBE
 
-Simulated Optics, Lens Bokeh & Emulsion
-
 [日本語](README.ja.md)
 
-An iOS app that adds Hasselblad HC lens bokeh to iPhone photos and computes the color and grain of shooting them on film and printing on paper.
+Simulated Optics, Lens Bokeh & Emulsion
 
-The film engine is a Swift and Metal port of [spektrafilm](https://github.com/andreavolpato/spektrafilm) with custom grain and scanner models. Film simulation works with just the IPA. Bokeh requires Apple Depth Pro 2 (both S and H+) and does not support other depth models. Because Depth Pro 2's [license](https://github.com/apple-aiml-research/ml-depth-pro-2/blob/main/LICENSE_MODEL) restricts use to non-commercial research, SOLBE does not distribute the models in any form.
+An iOS app that adds large-aperture lens bokeh to smartphone photos and computes the color and grain of shooting them on film and printing on paper.
+
+The film engine is a Swift and Metal port of [spektrafilm](https://github.com/andreavolpato/spektrafilm) with custom grain and scanner models. Film simulation works with just the IPA. Bokeh needs four additional files.
 
 ## Input
 
