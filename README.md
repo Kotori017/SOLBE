@@ -4,28 +4,42 @@
 
 [日本語](README.ja.md) · [shibten / SOLBE](https://github.com/shibten/SOLBE)
 
-SOLBE (Simulated Optics, Lens Bokeh & Emulsion) is an iPhone app for film simulation and single-photo lens bokeh.
+SOLBE is an iOS app that simulates how an iPhone photo would look if shot on film and printed, computing color from film spectral sensitivities and dye densities and bokeh from Hasselblad HC optical designs. The name stands for Simulated Optics, Lens Bokeh & Emulsion.
 
-You can use the film workflow on its own without any extra files. Open a RAW or standard photo, pick a film and paper profile, adjust exposure and print settings, and export. **Import → Test Chart** also gives you color patches and a gray ramp to try things out.
+The film pipeline is a Swift and Metal port of [spektrafilm](https://github.com/andreavolpato/spektrafilm), with custom grain and scanner models. Film simulation runs with just the IPA. Bokeh requires both Apple Depth Pro 2 S and H+, which are not distributed (converted or otherwise) because their [license](https://github.com/apple-aiml-research/ml-depth-pro-2/blob/main/LICENSE_MODEL) restricts use to non-commercial research. Other depth models are not supported.
 
-For lens blur, tap where you want to focus and change the aperture to adjust foreground and background defocus. Bokeh requires both Apple Depth Pro 2 S and H+. Under the [Apple Machine Learning Research Model license](https://github.com/apple-aiml-research/ml-depth-pro-2/blob/main/LICENSE_MODEL), those weights and converted models are restricted to non-commercial scientific research and academic development, so SOLBE does not distribute them and does not support other depth models.
+## Why Indigo RAW works best
 
-## Recommended input
+DNGs from [Adobe Project Indigo](https://research.adobe.com/articles/indigo/indigo.html) merge multiple frames for low noise while staying Bayer RAW before demosaicing, so the full development pipeline can run from scratch.
 
-I recommend RAW (DNG) files from [Adobe Project Indigo](https://research.adobe.com/articles/indigo/indigo.html). The main reason is that they are merged from multiple frames yet still saved as Bayer RAW, before demosaicing. You get low noise without color interpolation already baked in.
+Highlight headroom matters too. Negative film holds detail well into bright highlights, and clipped inputs starve the upper end of the characteristic curve. Indigo's stack of underexposed frames retains bright tones better than single-frame DNGs. ProRAW and other DNGs, HEIC, JPEG, PNG, and TIFF also open.
 
-Negative film holds a lot of highlight detail, which is hard to reproduce once the input has clipped. Single-frame DNGs clip more easily. Indigo merges several underexposed frames, so more of the highlights survive.
+## What happens inside
 
-ProRAW and other DNG files also work, as do HEIC, JPEG, PNG, and TIFF.
+### RAW development
 
-## How it works
+RAW files are decoded with Apple's `CIRAWFilter` into linear RGB (Display P3 on the GPU export and DNG-profiled paths, BT.2020 on the unprofiled preview/CPU path). `sharpnessAmount` and `detailAmount` are set to 0 so grain is not layered over digitally sharpened edges.
 
-1. Load the photo. RAW files are developed with sharpening and detail enhancement turned off.
-2. If bokeh is on, estimate depth from the photo and render lens blur for the chosen focus point and aperture.
-3. Simulate film exposure and development, including halation and grain.
-4. Finish as a paper print or a film scan, then export.
+### Bokeh
 
-Bokeh comes before film, so blurred areas get film grain too.
+Lens blur runs in linear light before the film stage, so grain lands on top of the bokeh.
+
+Depth Pro 2 produces the depth map, and the tap point plus f-number set the circle of confusion per pixel. PSFs are precomputed by ray tracing the patent prescriptions corresponding to the HC 50 II, 80, and 150 across 7 wavelengths (440–670 nm) and 8 field heights. Values absent from the patents, such as focal-length scaling, element clear apertures (fitted to Hasselblad's published relative illumination curves), and the HC 150 stop position, are estimated from published specs.
+
+Blurring the foreground exposes occluded background behind it. On export, LaMa inpaints those hidden regions; background layers up to the focus plane are composited back to front, foreground layers front to back by transmittance consumption, and the foreground is then combined over the background. Fine hair and branches can still show artifacts where the inpainted fill misses.
+
+### Film
+
+1. RGB is upsampled to a spectrum via Hanatos 2025 (or Mallett 2019) and weighted by each emulsion layer's spectral sensitivity to get exposure.
+2. In-emulsion light scatter and multi-bounce halation reflected off the film base are added.
+3. Exposure is mapped through the characteristic curves to dye density, with spatially diffused DIR coupler inhibition within and between layers. Inhibition strength is currently shared across all negative stocks.
+4. On export, dye clouds are placed individually on the film plane and integrated over each pixel's area (preview uses a single-pass Gaussian proxy). Granularity is calibrated to datasheet 48 µm RMS figures (or digitized Status M curves for cinema stocks); for Kodak still negatives without a published RMS value, it is estimated from published Print Grain Index (PGI) values or push-processing shifts.
+
+### Print and scan
+
+Negatives default to the print path: enlarger light passes through the negative (including its orange mask), and exposure and development are computed again with the paper's spectral sensitivity and curves.
+
+For direct film scans (optional for negatives, always on for reversal stocks), you can pick from four scanner models based on the Noritsu HS-1800, Fujifilm SP-3000, Hasselblad Flextight X5, and a drum scanner. Their profiles are estimated from published specs and sample scans rather than measured from hardware. On the print path the scanner is bypassed by default, though its optical blur and unsharp mask can still be enabled.
 
 ## Install
 
