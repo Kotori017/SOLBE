@@ -34,6 +34,8 @@ LaMa のアーカイブを扱う際は、[Apache 2.0](APACHE-2.0.txt) と[改変
 
 **非商用の科学研究・学術開発に限定されます**。変換後のモデルも同じです（[Apple のモデル利用規約](https://github.com/apple-aiml-research/ml-depth-pro-2/blob/main/LICENSE_MODEL)）。
 
+Colab で変換する場合の手順です。GPU は不要で、ハイメモリのランタイムを推奨します。手元のマシンで変換する場合は、パスを適宜置き換えてください。
+
 1. 新しい Colab ランタイムを用意し、`depth_generator/optical_sim/scripts/` にある `colab_export_s512.py`、`colab_export_h2048_2560_w8.py`、`rewrite_h_fp16attn.py` をまとめて `/content/` 直下に置きます。別の実行で作られたスロットファイルは使い回さないでください。
 2. 次のセルを 1 つ実行します。最初のスクリプトが Apple のリポジトリを clone し、パッケージと coremltools 9.0 を入れます。上流のリビジョン（コミットハッシュ）は控えておきます。S はプレビュー用の FP16 関数を 5 つ持ち、H は 2 段階の解像度にわたる W8A16 関数を 10 個持ちます。H 用のスクリプトは書き換えスクリプトも自動で呼び出します。
 

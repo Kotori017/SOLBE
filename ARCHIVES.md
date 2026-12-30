@@ -34,6 +34,8 @@ Include [Apache 2.0](APACHE-2.0.txt) and the [modification notice](THIRD_PARTY_N
 
 **Restricted to non-commercial scientific research and academic development.** The same applies to converted models ([Apple's model terms](https://github.com/apple-aiml-research/ml-depth-pro-2/blob/main/LICENSE_MODEL)).
 
+These steps are for converting on Colab. No GPU is required, and a high-RAM runtime is recommended. If you convert on your own machine, replace the paths as needed.
+
 1. In a fresh Colab runtime, place `colab_export_s512.py`, `colab_export_h2048_2560_w8.py` and `rewrite_h_fp16attn.py` from `depth_generator/optical_sim/scripts/` together under `/content/`. Do not reuse slot files from another run.
 2. Run this single shell cell. The first script clones Apple's repository and installs its package and coremltools 9.0. Record the upstream revision. S has five FP16 preview functions. H has ten W8A16 functions across two resolutions and automatically invokes the rewrite script.
 
