@@ -86,6 +86,6 @@ Mac、Xcode 27 以上（iOS 27 SDK）、Metal Toolchain、Python 3.10 以上、i
 
 ## ライセンス
 
-SOLBE（shibten 作）は [Andrea Volpato 作の spektrafilm](https://github.com/andreavolpato/spektrafilm) を基にした非公式の [GPLv3](LICENSE) アプリです。フィルム・印画紙プロファイルと派生 LUT は [CC BY-SA 4.0](SPEKTRAFILM_LICENSE.txt) です。詳細は[変更点](CHANGELOG.txt)と[データの出典・謝辞](THIRD_PARTY_NOTICES.md)を見てください。記載の商標は各権利者に帰属し、SOLBE は各社と無関係です。
+SOLBE は [Andrea Volpato 作の spektrafilm](https://github.com/andreavolpato/spektrafilm) を基にした非公式の [GPLv3](LICENSE) アプリです。フィルム・印画紙プロファイルと派生 LUT は [CC BY-SA 4.0](SPEKTRAFILM_LICENSE.txt) です。詳細は[変更点](CHANGELOG.txt)と[データの出典・謝辞](THIRD_PARTY_NOTICES.md)を見てください。記載の商標は各権利者に帰属し、SOLBE は各社と無関係です。
 
 [LaMa](https://github.com/advimman/lama) と [john-rocky（Daisuke Majima）による Core ML 版](https://huggingface.co/mlboydaisuke/LaMa-CoreML) は [Apache 2.0](APACHE-2.0.txt) です。SOLBE では 63 テンソルを FP32 のまま残して FP16 化し、コンパイル後に Apple Archive にしています（[取得元 ZIP とハッシュ](THIRD_PARTY_NOTICES.md#lama)）。
