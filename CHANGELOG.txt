@@ -1,3 +1,8 @@
+SOLBE 1.0.1 — 2026-12-31
+
+Updated the app icon to vermilion (#FF6738) and mint bokeh circles on a navy background, and aligned iOS AccentColor to the same #FF6738 UI accent color.
+Photo processing is unchanged from 1.0.0; previously imported .aar files continue to work.
+
 SOLBE 1.0.0 — 2026-12-30
 
 Initial release for iPhone. Memory Safety Limit is off by default.
