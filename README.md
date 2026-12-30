@@ -61,11 +61,13 @@ For direct scans, choose a Noritsu HS-1800, Fujifilm SP-3000, Hasselblad Flextig
 
 ## Known issues
 
-- Depth estimation during export is slow.
-- Edges of thin foreground objects such as fences and branches can look jagged.
-- Highlight bokeh is only redrawn behind the focus plane, not in front of it.
-- Spectra are estimated from RGB, so saturated colors are more prone to error. A method that computes each layer's exposure directly from sensor values is being prototyped.
-- DIR coupler strength is not tuned per stock; every negative stock uses the same values.
+- **Depth model quality**: Blur size follows Depth Pro 2's distances, so wherever the distance is wrong, the amount of blur is wrong too.
+- **Depth input resolution**: Even on export, depth is estimated at 2048 or 2560 px on the long side, coarser than a 12 or 48 MP photo. Thin subjects such as hair, branches, and fences lose their outlines.
+- **Separating in-between depths**: Where foreground and background mix at an edge, the depth model returns a single distance somewhere between them. If the two are not fully separated, a faint trace of the original outline remains.
+- **Residual kernel**: Blur already added by the iPhone lens is subtracted by size only before HC lens blur is applied. Its shape is not cancelled, so it carries into the result.
+- **Foreground highlights**: Highlight bokeh is only redrawn behind the focus plane.
+- **Spectral estimation**: Three RGB values don't determine the original spectrum, and saturated colors are more prone to error. A method that computes each layer's exposure directly from sensor values is being prototyped.
+- **DIR coupler estimates**: Inhibition strength is an estimate, and every negative stock uses the same values.
 
 ## Install
 
