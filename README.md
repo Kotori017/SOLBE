@@ -10,6 +10,17 @@ An iOS app that adds large-aperture lens bokeh to smartphone photos and computes
 
 The film engine is a Swift and Metal port of [spektrafilm](https://github.com/andreavolpato/spektrafilm) with custom grain and scanner models. Film simulation works with just the IPA. Bokeh needs four additional files.
 
+## Additional files
+
+Open a photo first, open the lens screen, and import each archive from Files. Exporting with bokeh needs all four:
+
+- `lenspacks_hc3.aar` (on Releases): Hasselblad HC 50 II, 80 and 150 lens data
+- `lama_w1.aar` (on Releases): LaMa background inpainting model used during export
+- `depthpro2-s_w1.aar` (not distributed, non-commercial research only): Depth Pro 2 S for 512 px preview
+- `depthpro2-h_t2_w8.aar` (not distributed, non-commercial research only): Depth Pro 2 H+ for 2048 or 2560 px export
+
+Conversion and packaging steps for Depth Pro 2 are in [ARCHIVES.md](ARCHIVES.md).
+
 ## Input
 
 DNGs from [Adobe Project Indigo](https://research.adobe.com/articles/indigo/indigo.html) work best for two reasons:
@@ -58,15 +69,6 @@ Sideloading notes:
 
 - With SideStore 0.7.0 and a free Apple ID, the Increased Memory Limit entitlement can get dropped, capping memory at around 3.3 GB and causing export crashes. Installing the same IPA with iloader fixed this in testing ([SideStore #1616](https://github.com/SideStore/SideStore/issues/1616)).
 - In LiveContainer, enable "Fix File Picker" in SOLBE's app-specific settings before importing files. The memory limit follows how LiveContainer itself is signed, not SOLBE's entitlement.
-
-The `.aar` files used by the lens screen are Apple Archives, not Android libraries. Open a photo first, open the lens screen, and import each archive from Files. Exporting with bokeh needs all four:
-
-- `lenspacks_hc3.aar` (on Releases): Hasselblad HC 50 II, 80 and 150 lens data
-- `lama_w1.aar` (on Releases): LaMa background inpainting model used during export
-- `depthpro2-s_w1.aar` (not distributed, non-commercial research only): Depth Pro 2 S for 512 px preview
-- `depthpro2-h_t2_w8.aar` (not distributed, non-commercial research only): Depth Pro 2 H+ for 2048 or 2560 px export
-
-Conversion and packaging steps for Depth Pro 2 are in [ARCHIVES.md](ARCHIVES.md).
 
 ## Build
 

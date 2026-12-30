@@ -10,6 +10,17 @@ Simulated Optics, Lens Bokeh & Emulsion
 
 フィルム処理は [spektrafilm](https://github.com/andreavolpato/spektrafilm) の Swift / Metal 移植をベースに、粒状とスキャナーを作り替えています。フィルム処理だけなら IPA 単体で動きます。ボケ機能には追加のファイルが 4 つ必要です。
 
+## 追加ファイル
+
+アプリで写真を 1 枚読み込んでからレンズ画面を開き、「ファイル」から取り込みます。ボケ付きで書き出すには次の 4 つがすべて必要です。
+
+- `lenspacks_hc3.aar`（Releases で配布）: Hasselblad HC 50 II・80・150 のレンズデータ
+- `lama_w1.aar`（Releases で配布）: 書き出し時の背景補完に使う LaMa モデル
+- `depthpro2-s_w1.aar`（非配布・非商用の研究目的限定）: 512 px プレビュー用の Depth Pro 2 S
+- `depthpro2-h_t2_w8.aar`（非配布・非商用の研究目的限定）: 2048／2560 px 書き出し用の Depth Pro 2 H+
+
+Depth Pro 2 の変換・梱包手順は [ARCHIVES.ja.md](ARCHIVES.ja.md) にまとめています。
+
 ## 入力
 
 [Adobe Project Indigo](https://research.adobe.com/articles/indigo/indigo.html) の DNG が一番向いています。
@@ -58,15 +69,6 @@ IPA と配布できるアーカイブは [Releases](https://github.com/shibten/S
 
 - SideStore 0.7.0 と無料の Apple ID で入れると Increased Memory Limit が外れ、メモリ上限が約 3.3 GB になって書き出し中に落ちることがあります。同じ IPA を iloader で入れると解消することを確認しています（[SideStore #1616](https://github.com/SideStore/SideStore/issues/1616)）。
 - LiveContainer で使う場合は、SOLBE の個別設定で「Fix File Picker」をオンにしてください。使えるメモリ上限は SOLBE 側ではなく LiveContainer 本体の署名で決まります。
-
-レンズ機能で使う `.aar` ファイルは Android のライブラリではなく Apple Archive です。アプリで写真を 1 枚読み込んでからレンズ画面を開き、「ファイル」から取り込みます。ボケ付きで書き出すには次の 4 つがすべて必要です。
-
-- `lenspacks_hc3.aar`（Releases で配布）: Hasselblad HC 50 II・80・150 のレンズデータ
-- `lama_w1.aar`（Releases で配布）: 書き出し時の背景補完に使う LaMa モデル
-- `depthpro2-s_w1.aar`（非配布・非商用の研究目的限定）: 512 px プレビュー用の Depth Pro 2 S
-- `depthpro2-h_t2_w8.aar`（非配布・非商用の研究目的限定）: 2048／2560 px 書き出し用の Depth Pro 2 H+
-
-Depth Pro 2 の変換・梱包手順は [ARCHIVES.ja.md](ARCHIVES.ja.md) にまとめています。
 
 ## ビルド
 
