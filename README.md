@@ -12,7 +12,7 @@ The film engine is a Swift and Metal port of [spektrafilm](https://github.com/an
 
 ## Additional files
 
-Open a photo first, open the lens screen, and import each archive from Files. Exporting with bokeh needs all four:
+Load a photo first, open the lens screen, and import each archive from Files. Exporting with bokeh needs all four:
 
 - `lenspacks_hc3.aar` (on Releases): Hasselblad HC 50 II, 80 and 150 lens data
 - `lama_w1.aar` (on Releases): LaMa background inpainting model used during export
@@ -23,7 +23,7 @@ Conversion and packaging steps for Depth Pro 2 are in [ARCHIVES.md](ARCHIVES.md)
 
 ## Input
 
-DNGs from [Adobe Project Indigo](https://research.adobe.com/articles/indigo/indigo.html) work best for two reasons:
+DNGs from [Adobe Project Indigo](https://research.adobe.com/articles/indigo/indigo.html) work best:
 
 - Merged from multiple frames and saved as pre-demosaic Bayer RAW.
 - Indigo stacks underexposed frames, so highlights clip less than in single-shot DNGs. Negative film highlights are hard to reproduce from a clipped input.
@@ -59,16 +59,6 @@ For prints, enlarger light passes through the negative (orange mask included), a
 
 For direct scans, choose a Noritsu HS-1800, Fujifilm SP-3000, Hasselblad Flextight X5, or drum scanner profile. These are estimated from published specs and sample scans.
 
-## Known issues
-
-- **Depth model quality**: Blur size follows Depth Pro 2's distances, so wherever the distance is wrong, the amount of blur is wrong too.
-- **Depth input resolution**: Even on export, depth is estimated at 2048 or 2560 px on the long side, coarser than a 12 or 48 MP photo. Thin subjects such as hair, branches, and fences lose their outlines.
-- **Separating in-between depths**: Where foreground and background mix at an edge, the depth model returns a single distance somewhere between them. If the two are not fully separated, a faint trace of the original outline remains.
-- **Residual kernel**: Blur already added by the iPhone lens is subtracted by size only before HC lens blur is applied. Its shape is not cancelled, so it carries into the result.
-- **Foreground highlights**: Highlight bokeh is only redrawn behind the focus plane.
-- **Spectral estimation**: Three RGB values don't determine the original spectrum, and saturated colors are more prone to error. A method that computes each layer's exposure directly from sensor values is being prototyped.
-- **DIR coupler estimates**: Inhibition strength is an estimate, and every negative stock uses the same values.
-
 ## Install
 
 SOLBE requires an iPhone running iOS 26 or newer. Bokeh is meant for models with GPU Neural Accelerators and at least 12 GB of memory, such as iPhone 17 Pro and iPhone Air. Tested on iPhone 17 Pro only. If exports crash, turn on **Memory Safety Limit** on the export screen.
@@ -92,9 +82,19 @@ Requires a Mac with Xcode 27+ (iOS 27 SDK), Metal Toolchain, Python 3.10+, and a
 1. From the repo root, run `xcodebuild -downloadComponent MetalToolchain` if Metal Toolchain is not installed yet.
 2. Set a unique `PRODUCT_BUNDLE_IDENTIFIER` in `ios/Scripts/generate_xcodeproj.py`, run `python3 ios/Scripts/generate_xcodeproj.py`, and open `ios/SOLBE.xcodeproj`.
 3. Under Signing & Capabilities for the SOLBE target, pick your development team, use a provisioning profile that includes Increased Memory Limit, and run on your iPhone.
-4. To build an arm64 Release IPA, run `bash ios/Scripts/build_ipa.sh`. This regenerates the project, overwrites `ios/build`, and outputs an ad hoc signed `ios/build/SOLBE.ipa` that you will need to re-sign with your own certificate and profile to install.
+4. To build an arm64 Release IPA, run `bash ios/Scripts/build_ipa.sh`. This regenerates the project, overwrites `ios/build`, and outputs an ad hoc signed `ios/build/SOLBE.ipa`. Re-sign it with your own certificate and profile before installing.
 
 Release IPAs are built from the release tag and attached automatically by the [release workflow](.github/workflows/release.yml).
+
+## Known issues
+
+Blur size comes from Depth Pro 2's distance estimates, so depth errors turn directly into blur errors. On export, depth runs at 2048 px on the long side by default, or 2560 px. That is coarse next to a 12 or 48 MP photo, and thin edges like hair, branches, and fences are a weak spot.
+
+Where foreground and background light mix on an edge pixel, the depth model still outputs a single distance, often somewhere in between. If foreground and background aren't separated cleanly, the original edge shape stays visible even when the surroundings blur.
+
+Blur already produced by the iPhone lens is only subtracted in size, using the difference of squared radii, before adding the HC lens blur. Its shape isn't cancelled out. A residual kernel to cancel the shape was tried, but not adopted. Redrawing highlight bokeh on export only covers areas behind the focus plane; foreground highlights aren't redrawn.
+
+Three RGB values don't uniquely determine a spectrum, so saturated colors are more prone to error. A path that computes each layer's exposure directly from sensor values has been prototyped, but isn't in the app. DIR coupler inhibition strength is an estimate, and the same values are used across all negative stocks.
 
 ## Licenses
 
