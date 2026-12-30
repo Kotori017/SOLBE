@@ -40,7 +40,7 @@ RAW files are decoded into linear RGB with Apple's `CIRAWFilter`. Both `sharpnes
 
 Bokeh runs in linear light before the film stage, so grain lands on top of the blur.
 
-Depth Pro 2 estimates the depth map, and the tap point and f-number set the per-pixel circle of confusion. PSFs are precomputed by ray tracing the patent prescriptions for the target lenses across 7 wavelengths (440–670 nm) and 8 field heights. Values missing from the patents, such as focal-length scaling, element clear apertures, and the HC 150 stop position, are estimated from published specs and relative illumination data.
+Depth Pro 2 estimates the depth map, and the tap point and f-number set the per-pixel circle of confusion. PSFs are precomputed by ray tracing the patent prescriptions for the target lenses across 7 wavelengths (440–670 nm) and 8 field heights. Values missing from the patents, such as focal-length scaling, element clear apertures, and stop position, are estimated from published specs and relative illumination data.
 
 Blurring the foreground exposes background that was hidden behind it. Exports fill it in with LaMa, composite foreground and background separately, then combine them.
 
