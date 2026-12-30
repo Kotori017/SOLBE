@@ -60,4 +60,4 @@ for name in depthpro2-s_w1 depthpro2-h_t2_w8; do
 done
 ```
 
-4. Keep the archives private. In the app's lens controls, import both the S and H+ archives from Files for preview and export. The lens data and LaMa archive are separate dependencies.
+4. In the app's lens controls, import both the S and H+ archives from Files for preview and export. The lens data and LaMa archive are separate dependencies.
