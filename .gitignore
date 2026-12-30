@@ -1,0 +1,14 @@
+/work/
+/ios/build/
+.build/
+DerivedData/
+*.aar
+*.mlpackage
+*.mlmodelc
+*.mlmodel
+*.ipa
+.DS_Store
+__pycache__/
+*.py[cod]
+xcuserdata/
+*.xcuserstate

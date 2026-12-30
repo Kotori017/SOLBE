@@ -1,0 +1,81 @@
+name: Release SOLBE IPA
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag (e.g. v1.0.0)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: solbe-ipa-${{ inputs.tag || github.ref_name }}
+
+jobs:
+  release:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+    steps:
+      - name: Validate tag for the asset filename
+        run: |
+          [[ "$TAG" =~ ^[a-zA-Z0-9][a-zA-Z0-9._+-]*$ ]]
+          git check-ref-format "refs/tags/$TAG"
+
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+
+      - name: Check Xcode and Metal
+        run: |
+          xcodebuild -version
+          major=$(xcodebuild -version | awk '/^Xcode / {split($2, v, "."); print v[1]}')
+          (( major >= 27 ))
+          if ! xcrun -sdk iphoneos metal --version; then
+            xcodebuild -downloadComponent MetalToolchain
+            xcrun -sdk iphoneos metal --version
+          fi
+
+      # Generated chart and synthetic TIFF cover import and export without photos or weights.
+      - name: Test chart recovery and image export
+        run: |
+          swift test -j 4 --package-path ios/Packages/SpektrafilmCore \
+            --filter 'ProRAWAndExportTests/(testGeneratedChartDecoding|testImageExporterAllFormatsAndColorSpacesWithEXIFAnd16BitDepth)$'
+
+      - name: Build ad hoc IPA
+        run: bash ios/Scripts/build_ipa.sh
+
+      - name: Verify packaged app and print SHA-256
+        run: |
+          dir=$(mktemp -d)
+          unzip -q ios/build/SOLBE.ipa -d "$dir"
+          app="$dir/Payload/SOLBE.app"
+          info="$app/Info.plist"
+          [[ $(plutil -extract CFBundleIdentifier raw "$info") == io.github.shibten.solbe ]]
+          [[ $(plutil -extract CFBundleDisplayName raw "$info") == SOLBE ]]
+          [[ $(plutil -extract MinimumOSVersion raw "$info") == 26.0 ]]
+          [[ $(lipo -archs "$app/SOLBE") == arm64 ]]
+          codesign --verify --deep "$app"
+          codesign -d --entitlements - --xml "$app" > "$dir/entitlements.plist"
+          /usr/libexec/PlistBuddy -c 'Print :com.apple.developer.kernel.increased-memory-limit' \
+            "$dir/entitlements.plist" | grep -Fx true
+          mv ios/build/SOLBE.ipa "SOLBE-$TAG.ipa"
+          shasum -a 256 "SOLBE-$TAG.ipa"
+
+      - name: Attach IPA without publishing the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" --json tagName; then
+            gh release upload "$TAG" "SOLBE-$TAG.ipa" --clobber
+          else
+            gh release create "$TAG" "SOLBE-$TAG.ipa" --verify-tag --draft --title "$TAG" --notes ""
+          fi

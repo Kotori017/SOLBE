@@ -1,0 +1,607 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		346CBC463DD227A52274BBDA /* SOLBEApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE109005CF4903F792BDEEC3 /* SOLBEApp.swift */; };
+		C156A6AAD0C6988F40C25632 /* DepthModelAvailability.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6800EB054F85318C5FA3D7CE /* DepthModelAvailability.swift */; };
+		0D955D3269866B729EF12D40 /* EditorIOAndErrors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DE07427A04ADF6C3451CC1B /* EditorIOAndErrors.swift */; };
+		FE572A32A85A60FA124E8256 /* EditorPreferenceKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DB087DB2A39D0B90A7F6C5F /* EditorPreferenceKeys.swift */; };
+		F77C60A4B304F2BD7D18D531 /* LensCatalogEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92B1D03A5E17AF0B74957E36 /* LensCatalogEntry.swift */; };
+		5ADE263EBDF9448EC7F804BB /* LensEmulationSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61381FB09DC9129F81B58995 /* LensEmulationSettings.swift */; };
+		F3D002E979FC643AF9CA9A5B /* DepthModelStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C9B9A04AD65C91407925DDD /* DepthModelStore.swift */; };
+		050E1DD734456286D0EF0E91 /* ExportDurationEstimator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B91ADDE4CFB2A656C0D1D1B2 /* ExportDurationEstimator.swift */; };
+		99C18C4C1C977F558FD48E98 /* ImagePixelConverter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49CD203EFDE3346868928906 /* ImagePixelConverter.swift */; };
+		34888D56DF1E708484A8FC70 /* ImportStagingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6179C3B5D7654446B3CAD047 /* ImportStagingStore.swift */; };
+		C290F18416E71F26620CBDD0 /* LensEmulationEngine+BridgeShaders.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CF557F9BCE7C706A94DC7DE /* LensEmulationEngine+BridgeShaders.swift */; };
+		BAF553D6B8A80167A91F2986 /* LensEmulationEngine+DepthMapPNG.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3CF7DD1651CBB304DCB7909 /* LensEmulationEngine+DepthMapPNG.swift */; };
+		8DBDE63ABB8D9FFA1D6F39BF /* LensEmulationEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D364D6882091D1EF9608A82 /* LensEmulationEngine.swift */; };
+		0F05420855CDC70DCD8B9B12 /* LensEmulationResults.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4FAA8821043AC6F3EBB530E /* LensEmulationResults.swift */; };
+		3A0576CFA66A3F9D3D72C0C1 /* LensPackStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7071D5B0618C07D769828374 /* LensPackStore.swift */; };
+		148B05BEAA5261F38AE93D59 /* ModelArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = 945D72EDEA00C31B202971FB /* ModelArchive.swift */; };
+		47BD63192C736DCF99B80110 /* LensStudioViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9C54D243D2BD2D3D584F482 /* LensStudioViewModel.swift */; };
+		BAE66CE90E34364F689E0620 /* EditorRenderState.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3BB2DB35F86EB06BB2E0DE9 /* EditorRenderState.swift */; };
+		EE68837325524CAAB6AD1094 /* EditorViewModel+Export.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53966E798DBB5CFF6378789E /* EditorViewModel+Export.swift */; };
+		622D05F2A141EF9136AB24A0 /* EditorViewModel+ExportEstimate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 414580718FAFECC4FB2ADBB3 /* EditorViewModel+ExportEstimate.swift */; };
+		6D2F3A86E4A6F09F4405CEB8 /* EditorViewModel+ImageDecoding.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA1AA020D1C81D7811F0D458 /* EditorViewModel+ImageDecoding.swift */; };
+		122A620E038C38A59CEF1D5A /* EditorViewModel+Import.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3438846B9F0741D20F885B16 /* EditorViewModel+Import.swift */; };
+		4B83B581416610FC16489F3E /* EditorViewModel+LensStudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79F937C8FB600B74E3941551 /* EditorViewModel+LensStudio.swift */; };
+		428BA46D6F1733BB714905AB /* EditorViewModel+Pipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3F50013EACEA20B5696C38A /* EditorViewModel+Pipeline.swift */; };
+		E96BA766623F1E6929620068 /* EditorViewModel+SectionReset.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66EFE16FAC7D7D117F8A47C3 /* EditorViewModel+SectionReset.swift */; };
+		3A2564F0E9AABF5EAF18906A /* EditorViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C40FB60F17DBFD72E0FFE541 /* EditorViewModel.swift */; };
+		22CB6FEC483431E6D2119AFB /* ControlsDockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3282842353C9F1D4787913F /* ControlsDockView.swift */; };
+		BAF9D55D2F4F22707E2C6EEF /* DarkroomRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB0D6CFF59122CAAADC23607 /* DarkroomRootView.swift */; };
+		E7D3D54A9F901F78C82D1E61 /* PreviewCanvasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F4C2E112E7D1DFE2542152D /* PreviewCanvasView.swift */; };
+		4CD18E96A0AFE1E093605286 /* CanvasStatusPills.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7816341FB2207BDE8BE26F87 /* CanvasStatusPills.swift */; };
+		4CD9402B00AF81B78B84AD03 /* DarkroomSections.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86ED4D10D6254256E5B677E9 /* DarkroomSections.swift */; };
+		C477DFDA789F99A24062D8F1 /* DarkroomSelectionControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3BBA8EB3D72234F9D3C3DF0 /* DarkroomSelectionControls.swift */; };
+		092E3F81CF95DBEE4AA89174 /* DarkroomSliders.swift in Sources */ = {isa = PBXBuildFile; fileRef = F456D8C0562ADD967C22AD66 /* DarkroomSliders.swift */; };
+		DC8E43DA647B08FD470E06DC /* DarkroomTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CD744CA70FE747582C6187A /* DarkroomTheme.swift */; };
+		72A65A447742B88383EFAA59 /* DensityTraces.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94B3DC0D601EFB912572A7B9 /* DensityTraces.swift */; };
+		010CFE10F18A8F45A4CD5BB5 /* ExportMemoryChartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74F2FC7A1752B12EA92EDB17 /* ExportMemoryChartView.swift */; };
+		0D82B7999C1B6CFA0C2EF584 /* FilmAndPaperStrips.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC68A279A4E9E55EA6724D3A /* FilmAndPaperStrips.swift */; };
+		269E849182F00953776AD997 /* HistogramView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F058E385B39E0077B5F787ED /* HistogramView.swift */; };
+		FCFB50FC424DDA6A32AEBB2D /* PrintAdjustmentPads.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71E8C8ABBB744CF08641196E /* PrintAdjustmentPads.swift */; };
+		B6E1FCF7DB140B83969A58AF /* ShareSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47A8A80D7461EBB26894EF40 /* ShareSheet.swift */; };
+		865A40327BC7ADF77CA999C9 /* LensStudioCanvasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FF531CE5B54747473D2EA49 /* LensStudioCanvasView.swift */; };
+		7AA51757BFD441C794E3818D /* LensStudioView+ControlsPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6F236A95E4D877CB17D07FE /* LensStudioView+ControlsPanel.swift */; };
+		1208EAA31549A40FE7AFE65C /* LensStudioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9055087BDC4F6E46BBCDC55C /* LensStudioView.swift */; };
+		3377A61CA258AA6A9A5148EF /* AboutSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4483CB686D7D11C84C0BAD53 /* AboutSheetView.swift */; };
+		2E5E0901D277D2D78263A221 /* BenchmarkSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E13D7235C097E1EB5FA7EB24 /* BenchmarkSheetView.swift */; };
+		98F0F608011D207334480E55 /* ExportSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA1AFB95CC103C1704AE66C5 /* ExportSheetView.swift */; };
+		33AA1DA329D64B952946377F /* PhotoInfoSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BB6935E5480E487355E2C9D /* PhotoInfoSheetView.swift */; };
+		265DC056E7CF8A4BC00A1384 /* EffectsTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14A87E58B96636442CD6FE11 /* EffectsTabView.swift */; };
+		FA2244284D72EFA51EF7C050 /* FilmTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2919A08069A53BA77E22605C /* FilmTabView.swift */; };
+		E12D7A12FFCCDF4E1EB98D67 /* PrintTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FCAE91B8CEE97AE0AA1CD05 /* PrintTabView.swift */; };
+		1A339947692F9F6444EBCA7B /* ProRAWTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7CF50D5717C001F722A9998 /* ProRAWTabView.swift */; };
+		03C331B5D15426484F77DD07 /* ScannerTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89B9AE6FAFB2416C7E6BD486 /* ScannerTabView.swift */; };
+		20E39B942DF56387349F423E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7ADD2E85F57612B0D8906D55 /* Assets.xcassets */; };
+		B0D0F1A85E490AC437550FBE /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A4497F538B9B5E3B65627A14 /* InfoPlist.xcstrings */; };
+		794E17E75DC939EC87398D8D /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = FCDBEB6C311E8AFE818CB212 /* Localizable.xcstrings */; };
+		1ADABDB2FC893C16A2776941 /* THIRD_PARTY_NOTICES.md in Resources */ = {isa = PBXBuildFile; fileRef = 95BA8819A007C7540F75ABD9 /* THIRD_PARTY_NOTICES.md */; };
+		60FFD8BCA94BC8FAAB0EC0A1 /* APACHE-2.0.txt in Resources */ = {isa = PBXBuildFile; fileRef = 046C7C24F487CC4AFD6505BC /* APACHE-2.0.txt */; };
+		14D3F949FE1581BEB378D0FC /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = 8C8C7E3710FA97E401063DB8 /* LICENSE */; };
+		6777D9201754B737DA7F1B8F /* SPEKTRAFILM_LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 5B93ED4584F025B19DB2D6EA /* SPEKTRAFILM_LICENSE.txt */; };
+		5788BF171B92994155776E6A /* SpektrafilmCore in Frameworks */ = {isa = PBXBuildFile; productRef = CDFD3650DDD85AE9E879B424 /* SpektrafilmCore */; };
+		2209937D10959DBCCF58723B /* OpticalBokehKit in Frameworks */ = {isa = PBXBuildFile; productRef = 31AFD3299BEFF7AC874AE111 /* OpticalBokehKit */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		6D813076C6FCB05EF12C6EF7 /* SOLBE.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SOLBE.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		DE109005CF4903F792BDEEC3 /* SOLBEApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SOLBEApp.swift; sourceTree = "<group>"; };
+		6800EB054F85318C5FA3D7CE /* DepthModelAvailability.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DepthModelAvailability.swift; sourceTree = "<group>"; };
+		0DE07427A04ADF6C3451CC1B /* EditorIOAndErrors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorIOAndErrors.swift; sourceTree = "<group>"; };
+		8DB087DB2A39D0B90A7F6C5F /* EditorPreferenceKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorPreferenceKeys.swift; sourceTree = "<group>"; };
+		92B1D03A5E17AF0B74957E36 /* LensCatalogEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LensCatalogEntry.swift; sourceTree = "<group>"; };
+		61381FB09DC9129F81B58995 /* LensEmulationSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LensEmulationSettings.swift; sourceTree = "<group>"; };
+		8C9B9A04AD65C91407925DDD /* DepthModelStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DepthModelStore.swift; sourceTree = "<group>"; };
+		B91ADDE4CFB2A656C0D1D1B2 /* ExportDurationEstimator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportDurationEstimator.swift; sourceTree = "<group>"; };
+		49CD203EFDE3346868928906 /* ImagePixelConverter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImagePixelConverter.swift; sourceTree = "<group>"; };
+		6179C3B5D7654446B3CAD047 /* ImportStagingStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportStagingStore.swift; sourceTree = "<group>"; };
+		3CF557F9BCE7C706A94DC7DE /* LensEmulationEngine+BridgeShaders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LensEmulationEngine+BridgeShaders.swift"; sourceTree = "<group>"; };
+		D3CF7DD1651CBB304DCB7909 /* LensEmulationEngine+DepthMapPNG.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LensEmulationEngine+DepthMapPNG.swift"; sourceTree = "<group>"; };
+		2D364D6882091D1EF9608A82 /* LensEmulationEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LensEmulationEngine.swift; sourceTree = "<group>"; };
+		F4FAA8821043AC6F3EBB530E /* LensEmulationResults.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LensEmulationResults.swift; sourceTree = "<group>"; };
+		7071D5B0618C07D769828374 /* LensPackStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LensPackStore.swift; sourceTree = "<group>"; };
+		945D72EDEA00C31B202971FB /* ModelArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelArchive.swift; sourceTree = "<group>"; };
+		B9C54D243D2BD2D3D584F482 /* LensStudioViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LensStudioViewModel.swift; sourceTree = "<group>"; };
+		F3BB2DB35F86EB06BB2E0DE9 /* EditorRenderState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorRenderState.swift; sourceTree = "<group>"; };
+		53966E798DBB5CFF6378789E /* EditorViewModel+Export.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EditorViewModel+Export.swift"; sourceTree = "<group>"; };
+		414580718FAFECC4FB2ADBB3 /* EditorViewModel+ExportEstimate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EditorViewModel+ExportEstimate.swift"; sourceTree = "<group>"; };
+		DA1AA020D1C81D7811F0D458 /* EditorViewModel+ImageDecoding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EditorViewModel+ImageDecoding.swift"; sourceTree = "<group>"; };
+		3438846B9F0741D20F885B16 /* EditorViewModel+Import.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EditorViewModel+Import.swift"; sourceTree = "<group>"; };
+		79F937C8FB600B74E3941551 /* EditorViewModel+LensStudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EditorViewModel+LensStudio.swift"; sourceTree = "<group>"; };
+		D3F50013EACEA20B5696C38A /* EditorViewModel+Pipeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EditorViewModel+Pipeline.swift"; sourceTree = "<group>"; };
+		66EFE16FAC7D7D117F8A47C3 /* EditorViewModel+SectionReset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EditorViewModel+SectionReset.swift"; sourceTree = "<group>"; };
+		C40FB60F17DBFD72E0FFE541 /* EditorViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorViewModel.swift; sourceTree = "<group>"; };
+		C3282842353C9F1D4787913F /* ControlsDockView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlsDockView.swift; sourceTree = "<group>"; };
+		FB0D6CFF59122CAAADC23607 /* DarkroomRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DarkroomRootView.swift; sourceTree = "<group>"; };
+		4F4C2E112E7D1DFE2542152D /* PreviewCanvasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewCanvasView.swift; sourceTree = "<group>"; };
+		7816341FB2207BDE8BE26F87 /* CanvasStatusPills.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasStatusPills.swift; sourceTree = "<group>"; };
+		86ED4D10D6254256E5B677E9 /* DarkroomSections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DarkroomSections.swift; sourceTree = "<group>"; };
+		B3BBA8EB3D72234F9D3C3DF0 /* DarkroomSelectionControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DarkroomSelectionControls.swift; sourceTree = "<group>"; };
+		F456D8C0562ADD967C22AD66 /* DarkroomSliders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DarkroomSliders.swift; sourceTree = "<group>"; };
+		5CD744CA70FE747582C6187A /* DarkroomTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DarkroomTheme.swift; sourceTree = "<group>"; };
+		94B3DC0D601EFB912572A7B9 /* DensityTraces.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DensityTraces.swift; sourceTree = "<group>"; };
+		74F2FC7A1752B12EA92EDB17 /* ExportMemoryChartView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportMemoryChartView.swift; sourceTree = "<group>"; };
+		BC68A279A4E9E55EA6724D3A /* FilmAndPaperStrips.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilmAndPaperStrips.swift; sourceTree = "<group>"; };
+		F058E385B39E0077B5F787ED /* HistogramView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistogramView.swift; sourceTree = "<group>"; };
+		71E8C8ABBB744CF08641196E /* PrintAdjustmentPads.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrintAdjustmentPads.swift; sourceTree = "<group>"; };
+		47A8A80D7461EBB26894EF40 /* ShareSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareSheet.swift; sourceTree = "<group>"; };
+		7FF531CE5B54747473D2EA49 /* LensStudioCanvasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LensStudioCanvasView.swift; sourceTree = "<group>"; };
+		B6F236A95E4D877CB17D07FE /* LensStudioView+ControlsPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LensStudioView+ControlsPanel.swift"; sourceTree = "<group>"; };
+		9055087BDC4F6E46BBCDC55C /* LensStudioView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LensStudioView.swift; sourceTree = "<group>"; };
+		4483CB686D7D11C84C0BAD53 /* AboutSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutSheetView.swift; sourceTree = "<group>"; };
+		E13D7235C097E1EB5FA7EB24 /* BenchmarkSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BenchmarkSheetView.swift; sourceTree = "<group>"; };
+		DA1AFB95CC103C1704AE66C5 /* ExportSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportSheetView.swift; sourceTree = "<group>"; };
+		7BB6935E5480E487355E2C9D /* PhotoInfoSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoInfoSheetView.swift; sourceTree = "<group>"; };
+		14A87E58B96636442CD6FE11 /* EffectsTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EffectsTabView.swift; sourceTree = "<group>"; };
+		2919A08069A53BA77E22605C /* FilmTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilmTabView.swift; sourceTree = "<group>"; };
+		0FCAE91B8CEE97AE0AA1CD05 /* PrintTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrintTabView.swift; sourceTree = "<group>"; };
+		E7CF50D5717C001F722A9998 /* ProRAWTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProRAWTabView.swift; sourceTree = "<group>"; };
+		89B9AE6FAFB2416C7E6BD486 /* ScannerTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScannerTabView.swift; sourceTree = "<group>"; };
+		7ADD2E85F57612B0D8906D55 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A4497F538B9B5E3B65627A14 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
+		FCDBEB6C311E8AFE818CB212 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		CAA7F3C80067FD49138E7A5F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		95BA8819A007C7540F75ABD9 /* THIRD_PARTY_NOTICES.md */ = {isa = PBXFileReference; lastKnownFileType = text; path = THIRD_PARTY_NOTICES.md; sourceTree = "<group>"; };
+		046C7C24F487CC4AFD6505BC /* APACHE-2.0.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "APACHE-2.0.txt"; sourceTree = "<group>"; };
+		8C8C7E3710FA97E401063DB8 /* LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE; sourceTree = "<group>"; };
+		5B93ED4584F025B19DB2D6EA /* SPEKTRAFILM_LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = SPEKTRAFILM_LICENSE.txt; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		0B0EAC1C67A2F2EB9E6EB6F7 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5788BF171B92994155776E6A /* SpektrafilmCore in Frameworks */,
+				2209937D10959DBCCF58723B /* OpticalBokehKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		CC5D242D023A9271190EA7C6 /* Root */ = {
+			isa = PBXGroup;
+			children = (
+				843CC6D2ADD253E95F252136 /* .. */,
+				80AFDEF1F7BA05DA30F5AB16 /* SOLBEApp */,
+				AE7805B56D1DCAFAA071416F /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		843CC6D2ADD253E95F252136 /* .. */ = {
+			isa = PBXGroup;
+			children = (
+				046C7C24F487CC4AFD6505BC /* APACHE-2.0.txt */,
+				8C8C7E3710FA97E401063DB8 /* LICENSE */,
+				5B93ED4584F025B19DB2D6EA /* SPEKTRAFILM_LICENSE.txt */,
+				95BA8819A007C7540F75ABD9 /* THIRD_PARTY_NOTICES.md */,
+			);
+			path = ..;
+			sourceTree = "<group>";
+		};
+		80AFDEF1F7BA05DA30F5AB16 /* SOLBEApp */ = {
+			isa = PBXGroup;
+			children = (
+				F54F6481D4E7AFF3BDB56164 /* Models */,
+				CF148AFE6A6182361DCCDD07 /* Resources */,
+				165A0982A98C5B2D11EC8C0F /* Services */,
+				358BDF92DDF139101422EA82 /* ViewModels */,
+				2A3A560B6F17864FA528E0B5 /* Views */,
+				CAA7F3C80067FD49138E7A5F /* Info.plist */,
+				DE109005CF4903F792BDEEC3 /* SOLBEApp.swift */,
+			);
+			path = SOLBEApp;
+			sourceTree = "<group>";
+		};
+		F54F6481D4E7AFF3BDB56164 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				6800EB054F85318C5FA3D7CE /* DepthModelAvailability.swift */,
+				0DE07427A04ADF6C3451CC1B /* EditorIOAndErrors.swift */,
+				8DB087DB2A39D0B90A7F6C5F /* EditorPreferenceKeys.swift */,
+				92B1D03A5E17AF0B74957E36 /* LensCatalogEntry.swift */,
+				61381FB09DC9129F81B58995 /* LensEmulationSettings.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		CF148AFE6A6182361DCCDD07 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				7ADD2E85F57612B0D8906D55 /* Assets.xcassets */,
+				A4497F538B9B5E3B65627A14 /* InfoPlist.xcstrings */,
+				FCDBEB6C311E8AFE818CB212 /* Localizable.xcstrings */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		165A0982A98C5B2D11EC8C0F /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				8C9B9A04AD65C91407925DDD /* DepthModelStore.swift */,
+				B91ADDE4CFB2A656C0D1D1B2 /* ExportDurationEstimator.swift */,
+				49CD203EFDE3346868928906 /* ImagePixelConverter.swift */,
+				6179C3B5D7654446B3CAD047 /* ImportStagingStore.swift */,
+				3CF557F9BCE7C706A94DC7DE /* LensEmulationEngine+BridgeShaders.swift */,
+				D3CF7DD1651CBB304DCB7909 /* LensEmulationEngine+DepthMapPNG.swift */,
+				2D364D6882091D1EF9608A82 /* LensEmulationEngine.swift */,
+				F4FAA8821043AC6F3EBB530E /* LensEmulationResults.swift */,
+				7071D5B0618C07D769828374 /* LensPackStore.swift */,
+				945D72EDEA00C31B202971FB /* ModelArchive.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		358BDF92DDF139101422EA82 /* ViewModels */ = {
+			isa = PBXGroup;
+			children = (
+				E9F20EF8C6BAB60ABDDF301A /* Editor */,
+				B9C54D243D2BD2D3D584F482 /* LensStudioViewModel.swift */,
+			);
+			path = ViewModels;
+			sourceTree = "<group>";
+		};
+		2A3A560B6F17864FA528E0B5 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				DD141528B6975EBDC2DD6CD7 /* Components */,
+				182E4DF8E340FDD0EC014C75 /* LensStudio */,
+				CEEE44D085D4DC2E947E1634 /* Sheets */,
+				540AAB61A85800238966C596 /* Tabs */,
+				C3282842353C9F1D4787913F /* ControlsDockView.swift */,
+				FB0D6CFF59122CAAADC23607 /* DarkroomRootView.swift */,
+				4F4C2E112E7D1DFE2542152D /* PreviewCanvasView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		E9F20EF8C6BAB60ABDDF301A /* Editor */ = {
+			isa = PBXGroup;
+			children = (
+				F3BB2DB35F86EB06BB2E0DE9 /* EditorRenderState.swift */,
+				53966E798DBB5CFF6378789E /* EditorViewModel+Export.swift */,
+				414580718FAFECC4FB2ADBB3 /* EditorViewModel+ExportEstimate.swift */,
+				DA1AA020D1C81D7811F0D458 /* EditorViewModel+ImageDecoding.swift */,
+				3438846B9F0741D20F885B16 /* EditorViewModel+Import.swift */,
+				79F937C8FB600B74E3941551 /* EditorViewModel+LensStudio.swift */,
+				D3F50013EACEA20B5696C38A /* EditorViewModel+Pipeline.swift */,
+				66EFE16FAC7D7D117F8A47C3 /* EditorViewModel+SectionReset.swift */,
+				C40FB60F17DBFD72E0FFE541 /* EditorViewModel.swift */,
+			);
+			path = Editor;
+			sourceTree = "<group>";
+		};
+		DD141528B6975EBDC2DD6CD7 /* Components */ = {
+			isa = PBXGroup;
+			children = (
+				7816341FB2207BDE8BE26F87 /* CanvasStatusPills.swift */,
+				86ED4D10D6254256E5B677E9 /* DarkroomSections.swift */,
+				B3BBA8EB3D72234F9D3C3DF0 /* DarkroomSelectionControls.swift */,
+				F456D8C0562ADD967C22AD66 /* DarkroomSliders.swift */,
+				5CD744CA70FE747582C6187A /* DarkroomTheme.swift */,
+				94B3DC0D601EFB912572A7B9 /* DensityTraces.swift */,
+				74F2FC7A1752B12EA92EDB17 /* ExportMemoryChartView.swift */,
+				BC68A279A4E9E55EA6724D3A /* FilmAndPaperStrips.swift */,
+				F058E385B39E0077B5F787ED /* HistogramView.swift */,
+				71E8C8ABBB744CF08641196E /* PrintAdjustmentPads.swift */,
+				47A8A80D7461EBB26894EF40 /* ShareSheet.swift */,
+			);
+			path = Components;
+			sourceTree = "<group>";
+		};
+		182E4DF8E340FDD0EC014C75 /* LensStudio */ = {
+			isa = PBXGroup;
+			children = (
+				7FF531CE5B54747473D2EA49 /* LensStudioCanvasView.swift */,
+				B6F236A95E4D877CB17D07FE /* LensStudioView+ControlsPanel.swift */,
+				9055087BDC4F6E46BBCDC55C /* LensStudioView.swift */,
+			);
+			path = LensStudio;
+			sourceTree = "<group>";
+		};
+		CEEE44D085D4DC2E947E1634 /* Sheets */ = {
+			isa = PBXGroup;
+			children = (
+				4483CB686D7D11C84C0BAD53 /* AboutSheetView.swift */,
+				E13D7235C097E1EB5FA7EB24 /* BenchmarkSheetView.swift */,
+				DA1AFB95CC103C1704AE66C5 /* ExportSheetView.swift */,
+				7BB6935E5480E487355E2C9D /* PhotoInfoSheetView.swift */,
+			);
+			path = Sheets;
+			sourceTree = "<group>";
+		};
+		540AAB61A85800238966C596 /* Tabs */ = {
+			isa = PBXGroup;
+			children = (
+				14A87E58B96636442CD6FE11 /* EffectsTabView.swift */,
+				2919A08069A53BA77E22605C /* FilmTabView.swift */,
+				0FCAE91B8CEE97AE0AA1CD05 /* PrintTabView.swift */,
+				E7CF50D5717C001F722A9998 /* ProRAWTabView.swift */,
+				89B9AE6FAFB2416C7E6BD486 /* ScannerTabView.swift */,
+			);
+			path = Tabs;
+			sourceTree = "<group>";
+		};
+		AE7805B56D1DCAFAA071416F /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				6D813076C6FCB05EF12C6EF7 /* SOLBE.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		76AEFF887B17CB41B053DC90 /* SOLBE */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E4CD63A3AB89A5560BC46EEC /* Build configuration list for PBXNativeTarget "SOLBE" */;
+			buildPhases = (
+				9261F04E014268C1FB6C1C5E /* Sources */,
+				0B0EAC1C67A2F2EB9E6EB6F7 /* Frameworks */,
+				B04831CC372489EBF0287850 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SOLBE;
+			packageProductDependencies = (
+				CDFD3650DDD85AE9E879B424 /* SpektrafilmCore */,
+				31AFD3299BEFF7AC874AE111 /* OpticalBokehKit */,
+			);
+			productName = SOLBE;
+			productReference = 6D813076C6FCB05EF12C6EF7 /* SOLBE.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		45D0DB05B5E88E3D361D956D /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					76AEFF887B17CB41B053DC90 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+				};
+			};
+			buildConfigurationList = 88651694C9EF2D25BD8E75A6 /* Build configuration list for PBXProject "SOLBE" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				ja,
+				Base,
+			);
+			mainGroup = CC5D242D023A9271190EA7C6;
+			packageReferences = (
+				FAECC373B386D81D53FC384B /* XCLocalSwiftPackageReference "Packages/SpektrafilmCore" */,
+				54D212F2FED8A6CAA97D9E91 /* XCLocalSwiftPackageReference "../OpticalBokehKit" */,
+			);
+			productRefGroup = AE7805B56D1DCAFAA071416F /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				76AEFF887B17CB41B053DC90 /* SOLBE */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		B04831CC372489EBF0287850 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				20E39B942DF56387349F423E /* Assets.xcassets in Resources */,
+				B0D0F1A85E490AC437550FBE /* InfoPlist.xcstrings in Resources */,
+				794E17E75DC939EC87398D8D /* Localizable.xcstrings in Resources */,
+				1ADABDB2FC893C16A2776941 /* THIRD_PARTY_NOTICES.md in Resources */,
+				60FFD8BCA94BC8FAAB0EC0A1 /* APACHE-2.0.txt in Resources */,
+				14D3F949FE1581BEB378D0FC /* LICENSE in Resources */,
+				6777D9201754B737DA7F1B8F /* SPEKTRAFILM_LICENSE.txt in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		9261F04E014268C1FB6C1C5E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				346CBC463DD227A52274BBDA /* SOLBEApp.swift in Sources */,
+				C156A6AAD0C6988F40C25632 /* DepthModelAvailability.swift in Sources */,
+				0D955D3269866B729EF12D40 /* EditorIOAndErrors.swift in Sources */,
+				FE572A32A85A60FA124E8256 /* EditorPreferenceKeys.swift in Sources */,
+				F77C60A4B304F2BD7D18D531 /* LensCatalogEntry.swift in Sources */,
+				5ADE263EBDF9448EC7F804BB /* LensEmulationSettings.swift in Sources */,
+				F3D002E979FC643AF9CA9A5B /* DepthModelStore.swift in Sources */,
+				050E1DD734456286D0EF0E91 /* ExportDurationEstimator.swift in Sources */,
+				99C18C4C1C977F558FD48E98 /* ImagePixelConverter.swift in Sources */,
+				34888D56DF1E708484A8FC70 /* ImportStagingStore.swift in Sources */,
+				C290F18416E71F26620CBDD0 /* LensEmulationEngine+BridgeShaders.swift in Sources */,
+				BAF553D6B8A80167A91F2986 /* LensEmulationEngine+DepthMapPNG.swift in Sources */,
+				8DBDE63ABB8D9FFA1D6F39BF /* LensEmulationEngine.swift in Sources */,
+				0F05420855CDC70DCD8B9B12 /* LensEmulationResults.swift in Sources */,
+				3A0576CFA66A3F9D3D72C0C1 /* LensPackStore.swift in Sources */,
+				148B05BEAA5261F38AE93D59 /* ModelArchive.swift in Sources */,
+				47BD63192C736DCF99B80110 /* LensStudioViewModel.swift in Sources */,
+				BAE66CE90E34364F689E0620 /* EditorRenderState.swift in Sources */,
+				EE68837325524CAAB6AD1094 /* EditorViewModel+Export.swift in Sources */,
+				622D05F2A141EF9136AB24A0 /* EditorViewModel+ExportEstimate.swift in Sources */,
+				6D2F3A86E4A6F09F4405CEB8 /* EditorViewModel+ImageDecoding.swift in Sources */,
+				122A620E038C38A59CEF1D5A /* EditorViewModel+Import.swift in Sources */,
+				4B83B581416610FC16489F3E /* EditorViewModel+LensStudio.swift in Sources */,
+				428BA46D6F1733BB714905AB /* EditorViewModel+Pipeline.swift in Sources */,
+				E96BA766623F1E6929620068 /* EditorViewModel+SectionReset.swift in Sources */,
+				3A2564F0E9AABF5EAF18906A /* EditorViewModel.swift in Sources */,
+				22CB6FEC483431E6D2119AFB /* ControlsDockView.swift in Sources */,
+				BAF9D55D2F4F22707E2C6EEF /* DarkroomRootView.swift in Sources */,
+				E7D3D54A9F901F78C82D1E61 /* PreviewCanvasView.swift in Sources */,
+				4CD18E96A0AFE1E093605286 /* CanvasStatusPills.swift in Sources */,
+				4CD9402B00AF81B78B84AD03 /* DarkroomSections.swift in Sources */,
+				C477DFDA789F99A24062D8F1 /* DarkroomSelectionControls.swift in Sources */,
+				092E3F81CF95DBEE4AA89174 /* DarkroomSliders.swift in Sources */,
+				DC8E43DA647B08FD470E06DC /* DarkroomTheme.swift in Sources */,
+				72A65A447742B88383EFAA59 /* DensityTraces.swift in Sources */,
+				010CFE10F18A8F45A4CD5BB5 /* ExportMemoryChartView.swift in Sources */,
+				0D82B7999C1B6CFA0C2EF584 /* FilmAndPaperStrips.swift in Sources */,
+				269E849182F00953776AD997 /* HistogramView.swift in Sources */,
+				FCFB50FC424DDA6A32AEBB2D /* PrintAdjustmentPads.swift in Sources */,
+				B6E1FCF7DB140B83969A58AF /* ShareSheet.swift in Sources */,
+				865A40327BC7ADF77CA999C9 /* LensStudioCanvasView.swift in Sources */,
+				7AA51757BFD441C794E3818D /* LensStudioView+ControlsPanel.swift in Sources */,
+				1208EAA31549A40FE7AFE65C /* LensStudioView.swift in Sources */,
+				3377A61CA258AA6A9A5148EF /* AboutSheetView.swift in Sources */,
+				2E5E0901D277D2D78263A221 /* BenchmarkSheetView.swift in Sources */,
+				98F0F608011D207334480E55 /* ExportSheetView.swift in Sources */,
+				33AA1DA329D64B952946377F /* PhotoInfoSheetView.swift in Sources */,
+				265DC056E7CF8A4BC00A1384 /* EffectsTabView.swift in Sources */,
+				FA2244284D72EFA51EF7C050 /* FilmTabView.swift in Sources */,
+				E12D7A12FFCCDF4E1EB98D67 /* PrintTabView.swift in Sources */,
+				1A339947692F9F6444EBCA7B /* ProRAWTabView.swift in Sources */,
+				03C331B5D15426484F77DD07 /* ScannerTabView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		1C9FDA849B6AD8E4A706194E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		26D9D48DC73579A75B561D56 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		2AFF60741DAD157AA9B2EFF9 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = SOLBEApp/SOLBE.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = SOLBEApp/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.shibten.solbe;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		D844E6F6D66F97FA442AB65F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = SOLBEApp/SOLBE.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = SOLBEApp/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.shibten.solbe;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		88651694C9EF2D25BD8E75A6 /* Build configuration list for PBXProject "SOLBE" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1C9FDA849B6AD8E4A706194E /* Debug */,
+				26D9D48DC73579A75B561D56 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E4CD63A3AB89A5560BC46EEC /* Build configuration list for PBXNativeTarget "SOLBE" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2AFF60741DAD157AA9B2EFF9 /* Debug */,
+				D844E6F6D66F97FA442AB65F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		FAECC373B386D81D53FC384B /* XCLocalSwiftPackageReference "Packages/SpektrafilmCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/SpektrafilmCore;
+		};
+		54D212F2FED8A6CAA97D9E91 /* XCLocalSwiftPackageReference "../OpticalBokehKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../OpticalBokehKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		CDFD3650DDD85AE9E879B424 /* SpektrafilmCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SpektrafilmCore;
+		};
+		31AFD3299BEFF7AC874AE111 /* OpticalBokehKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OpticalBokehKit;
+		};
+/* End XCSwiftPackageProductDependency section */
+
+	};
+	rootObject = 45D0DB05B5E88E3D361D956D /* Project object */;
+}

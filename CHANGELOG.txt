@@ -1,0 +1,23 @@
+SOLBE 1.0.0 — 2026-12-30
+
+Initial release for iPhone. Memory Safety Limit is off by default.
+Lens blur requires both Depth Pro 2 S and H+. Film processing works without them.
+GitHub Actions builds and attaches the IPA to the tagged release.
+
+Changes by shibten
+By 2026-12-10 (first repository snapshot), shibten had ported the
+spektrafilm 0.3.3 film engine to Swift and Metal, built the iOS user
+interface and added OpticalBokehKit for lens simulation.
+On 2026-12-26, shibten updated export metadata, chart recovery and
+the in-app license viewer.
+
+Data changes recorded 2026-12-25
+Based on spektrafilm 0.3.3 by Andrea Volpato
+https://github.com/andreavolpato/spektrafilm
+Profiles and derived LUTs are licensed CC BY-SA 4.0 (SPEKTRAFILM_LICENSE.txt).
+
+The 28 film and paper profiles and the filters are unchanged copies.
+No precomputed film-profile LUTs were added. SOLBE generates rendering
+tables at runtime. Separately, shibten converted the Hanatos spectral
+upsampling table irradiance_xy_tc.npy to little-endian FP16 with an HS25
+header and exported color matching, illuminant and color space data to JSON.

@@ -1,0 +1,429 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+import Metal
+import OpticalBokehKit
+import os
+import Photos
+import PhotosUI
+import SpektrafilmCore
+import SwiftUI
+import UniformTypeIdentifiers
+
+extension EditorViewModel {
+    // MARK: - Adaptive Preview Size
+
+    /// Reports the preview canvas size; re-decodes the preview only when the size bucket changes.
+    func updatePreviewCanvas(size: CGSize, displayScale: CGFloat) {
+        let pixels = Double(max(size.width, size.height) * max(displayScale, 1.0))
+        guard pixels.isFinite, pixels > 0 else { return }
+        let target = Int(pixels.rounded(.up))
+        let bucket = Self.previewLongEdgeBuckets.first { $0 >= target } ?? Self.maxPreviewLongEdge
+        guard bucket != previewLongEdge else { return }
+        previewLongEdge = bucket
+        guard activeSource != nil, bucket != decodedPreviewLongEdge, !isExporting else { return }
+        scheduleRAWDecodeAndSimulate()
+    }
+
+    // MARK: - Scene Phase
+
+    func scenePhaseChanged(_ phase: ScenePhase) {
+        scenePhase = phase
+        switch phase {
+        case .background:
+            cancelExportDepthPreload(releaseAll: true)
+            if isExporting {
+                exportWentToBackground = true
+            }
+        case .active:
+            if needsRenderWhenActive && !isExporting {
+                needsRenderWhenActive = false
+                scheduleSimulation(immediate: true)
+            } else {
+                scheduleExportDepthPreload()
+            }
+        default:
+            break
+        }
+    }
+
+    // MARK: - Debounced RAW Decode & Simulation
+
+    internal func scheduleRAWDecodeAndSimulate(immediate: Bool = false, ensureResources: Bool = false) {
+        guard !isExporting else { return }
+        decodeTask?.cancel()
+        guard let source = activeSource else { return }
+        let bypassFilm = bypassFilmSimulation
+        let currentDecodeParams = effectiveProRAWParams(forBypass: bypassFilm)
+        let applier = rawProfileApplier(for: currentDecodeParams)
+        let baseParams = applier?.decodeParams(currentDecodeParams) ?? currentDecodeParams
+        let cachedBase = applier == nil ? nil : previewDNGBase
+        let maxLongEdge = previewLongEdge
+        let sourceID = committedSourceID
+        let initialAllowLatest = allowLatestRAWDecoder
+        let explicitlyRequestsRAW9 = currentDecodeParams.decoderVersion.map(ProRAWDecoder.isRAW9Version) ?? false
+
+        decodeTask = Task { [weak self] in
+            if !immediate {
+                try? await Task.sleep(nanoseconds: 120_000_000)
+            }
+            guard !Task.isCancelled, let self, sourceID == self.committedSourceID else { return }
+            self.isDecodingRAW = true
+
+            do {
+                var useLatestDecoder = explicitlyRequestsRAW9 && initialAllowLatest
+                if ensureResources && explicitlyRequestsRAW9 {
+                    self.isDownloadingRAWResources = true
+                    do {
+                        try await Self.runDetached {
+                            try Task.checkCancellation()
+                            try await Self.downloadRAWResourcesIfNeeded(
+                                source: source,
+                                requestedDecoderVersion: currentDecodeParams.decoderVersion,
+                                preferLatestDecoder: true
+                            )
+                        }
+                        useLatestDecoder = true
+                        if sourceID == self.committedSourceID {
+                            self.allowLatestRAWDecoder = true
+                        }
+                    } catch is CancellationError {
+                        self.isDownloadingRAWResources = false
+                        throw CancellationError()
+                    } catch {
+                        useLatestDecoder = false
+                    }
+                    guard !Task.isCancelled, sourceID == self.committedSourceID else { return }
+                    self.isDownloadingRAWResources = false
+                }
+
+                let resolvedUseLatest = useLatestDecoder
+                // Serialize preview decodes: CIRAWFilter cannot be interrupted, so a new decode waits
+                // for the previous one and is skipped if it was cancelled in the meantime.
+                let previous = self.previewDecodeWork
+                let work = Task.detached(priority: .userInitiated) { () throws -> DecodedImageResult in
+                    _ = await previous?.result
+                    try Task.checkCancellation()
+                    if let cachedBase, cachedBase.params == baseParams, cachedBase.longEdge == maxLongEdge,
+                       cachedBase.preferLatestDecoder == resolvedUseLatest {
+                        return cachedBase.decoded
+                    }
+                    return try Self.decode(
+                        source: source,
+                        params: baseParams,
+                        maxLongEdge: maxLongEdge,
+                        preferLatestDecoder: resolvedUseLatest,
+                        rawInDisplayP3: applier != nil
+                    )
+                }
+                self.previewDecodeWork = work
+                let decoded = try await withTaskCancellationHandler {
+                    try await work.value
+                } onCancel: {
+                    work.cancel()
+                }
+
+                let preview = try await Self.runDetached {
+                    try applier?.apply(to: decoded.buffer) ?? decoded.buffer
+                }
+                guard !Task.isCancelled, sourceID == self.committedSourceID else { return }
+                if applier != nil {
+                    self.previewDNGBase = PreviewDNGBase(params: baseParams, longEdge: maxLongEdge,
+                                                         preferLatestDecoder: resolvedUseLatest, decoded: decoded)
+                } else {
+                    self.previewDNGBase = nil
+                }
+                if self.decodedBypassFilm != bypassFilm {
+                    self.sourceRevision &+= 1
+                    self.depthPrewarmTask?.cancel()
+                    self.cachedDepthKey = nil
+                    self.cachedDepthTexture = nil
+                }
+                self.decodedBypassFilm = bypassFilm
+                self.previewInputBuffer = preview
+                self.decodedPreviewLongEdge = maxLongEdge
+                self.decodedProRAWParams = currentDecodeParams
+                self.cachedPreviewBokehKey = nil
+                self.cachedPreviewBokehBuffer = nil
+                self.sourceInputColorSpace = decoded.inputColorSpace
+                self.sourceInputCCTFDecoding = decoded.inputCCTFDecoding
+                self.isLocalToneMapSupported = decoded.isLocalToneMapSupported
+                if let temp = decoded.asShotTemperature {
+                    self.asShotTemperature = temp
+                }
+                if let tint = decoded.asShotTint {
+                    self.asShotTint = tint
+                }
+                self.rawDecoderVersion = decoded.decoderVersion
+                self.supportedRAWDecoderVersions = decoded.supportedDecoderVersions
+                if let actual = decoded.decoderVersion,
+                   self.proRAWParams.decoderVersion != nil,
+                   self.proRAWParams.decoderVersion != actual {
+                    self.suppressReactiveUpdates = true
+                    self.proRAWParams.decoderVersion = actual
+                    self.suppressReactiveUpdates = false
+                    self.decodedProRAWParams.decoderVersion = actual
+                }
+
+                let origImage = try await Self.runDetached {
+                    ImagePixelConverter.makePreviewUIImage(
+                        from: preview,
+                        colorSpaceName: decoded.inputColorSpace,
+                        isCCTFEncoded: decoded.inputCCTFDecoding
+                    )
+                }
+
+                guard !Task.isCancelled, sourceID == self.committedSourceID else { return }
+                self.originalUIImage = origImage
+                // Keep the busy indicator while a newer import is still in flight.
+                self.isDecodingRAW = self.pendingLoadGeneration != nil
+                self.scheduleSimulation(immediate: true)
+            } catch is CancellationError {
+                return
+            } catch {
+                if !Task.isCancelled && sourceID == self.committedSourceID {
+                    self.isDecodingRAW = self.pendingLoadGeneration != nil
+                    self.errorMessage = Self.userMessage(for: error)
+                    // Still show a render of the current image.
+                    if self.previewInputBuffer != nil {
+                        self.scheduleSimulation(immediate: true)
+                    }
+                }
+            }
+        }
+    }
+
+    internal func scheduleSimulation(immediate: Bool = false) {
+        renderTask?.cancel()
+        guard let rawInputBuffer = previewInputBuffer, let source = activeSource,
+              !bypassChangesRAWDecode || decodedBypassFilm == bypassFilmSimulation,
+              decodedProRAWParams.exposureEV == activeProRAWParams.exposureEV else { return }
+
+        let activeLens = lensSettings
+        let bypassFilm = bypassFilmSimulation
+        let rev = sourceRevision
+        let bokehKey = PreviewBokehCacheKey(
+            sourceRevision: rev,
+            proRAWParams: decodedProRAWParams,
+            previewLongEdge: decodedPreviewLongEdge,
+            lensRenderKey: activeLens.renderKey
+        )
+        let cachedBokeh: ImageBuffer? = (activeLens.isActive && cachedPreviewBokehKey == bokehKey)
+            ? cachedPreviewBokehBuffer
+            : nil
+        let needsBokehPass = activeLens.isActive && cachedBokeh == nil
+
+        var rawSimParams = effectiveFilmParams
+        if rawSimParams.io.filmAspectRatio != nil {
+            rawSimParams.io.crop = false
+        }
+        if activeLens.isActive {
+            // OpticalBokehKit outputs Linear Display P3 HDR directly; SpektrafilmCore ingests it without round-tripping to BT.2020.
+            rawSimParams.io.inputColorSpace = "Display P3"
+            rawSimParams.io.inputCCTFDecoding = false
+        } else {
+            rawSimParams.io.inputColorSpace = sourceInputColorSpace
+            rawSimParams.io.inputCCTFDecoding = sourceInputCCTFDecoding
+        }
+        rawSimParams.settings.previewMode = false
+
+        let capturedRawParams = rawSimParams
+        let capturedSourceColorSpace = sourceInputColorSpace
+        let capturedSourceCCTF = sourceInputCCTFDecoding
+        let capturedEXIF = opticalEXIF
+        let capturedDepthKey = cachedDepthKey
+        let capturedDepthTex = cachedDepthTexture
+
+        struct PreviewOutcome: @unchecked Sendable {
+            let uiImage: UIImage?
+            let histogram: RGBHistogramData?
+            let elapsedSeconds: Double
+            let backendName: String
+            let computedBokehBuffer: ImageBuffer?
+            let computedDepthTexture: MTLTexture?
+            let computedDepthKey: DepthCacheKey?
+            let resolvedFocusMeters: Float?
+        }
+
+        renderTask = Task { [weak self] in
+            if !immediate {
+                try? await Task.sleep(nanoseconds: 55_000_000)
+            }
+            let capturedParams = ParamsBuilder.digestParams(capturedRawParams, applyStocksSpecifics: false)
+            guard !Task.isCancelled, let self else { return }
+            if self.scenePhase == .background {
+                // GPU work is not permitted in the background; render once the app is active again.
+                self.needsRenderWhenActive = true
+                self.isRendering = false
+                self.isApplyingLens = false
+                return
+            }
+            self.isRendering = true
+            self.isApplyingLens = needsBokehPass
+
+            let shouldComputeHist = self.showHistogram
+            do {
+                let outcome: PreviewOutcome = try await Self.runDetached {
+                    try Task.checkCancellation()
+
+                    let fullFrame: ImageBuffer
+                    var newBokehBuffer: ImageBuffer? = nil
+                    var newDepthTex: MTLTexture? = nil
+                    var newDepthKey: DepthCacheKey? = nil
+                    var resolvedFocus: Float? = nil
+                    var lensElapsed = 0.0
+
+                    if activeLens.isActive, let error = LensEmulationEngine.shared.depthModels.importError {
+                        throw error
+                    }
+                    if let cachedBokeh {
+                        fullFrame = cachedBokeh
+                    } else if activeLens.isActive {
+                        let depthTex: MTLTexture
+                        let neededKey = DepthCacheKey(sourceRevision: rev, variant: activeLens.previewDepthVariant)
+                        if let existing = capturedDepthTex, capturedDepthKey == neededKey {
+                            depthTex = existing
+                        } else {
+                            let cg = try ProRAWDecoder.makeDepthSDRCGImage(
+                                fromSource: source, maxLongEdge: Self.depthInputLongEdge(for: activeLens.previewDepthVariant)
+                            )
+                            depthTex = try LensEmulationEngine.shared.estimateDepthTexture(
+                                from: cg,
+                                focalLength35mmEquiv: capturedEXIF.effectiveFocalLength35mmEquiv,
+                                variant: activeLens.previewDepthVariant
+                            )
+                            newDepthTex = depthTex
+                            newDepthKey = neededKey
+                        }
+                        try Task.checkCancellation()
+                        let bokehRes = try LensEmulationEngine.shared.applyBokehToBuffer(
+                            sourceBuffer: rawInputBuffer,
+                            sourceColorSpace: capturedSourceColorSpace,
+                            isCCTFEncoded: capturedSourceCCTF,
+                            depthMetersTexture: depthTex,
+                            settings: activeLens,
+                            exif: capturedEXIF,
+                            quality: .balanced
+                        )
+                        fullFrame = bokehRes.buffer
+                        newBokehBuffer = bokehRes.buffer
+                        resolvedFocus = bokehRes.resolvedFocusMeters
+                        lensElapsed = bokehRes.elapsedSeconds
+                    } else {
+                        fullFrame = rawInputBuffer
+                    }
+
+                    try Task.checkCancellation()
+                    let filmInputBuffer = fullFrame.cropped(to: capturedParams.io.filmAspectRatio)
+                    let outputBuffer: ImageBuffer
+                    let outputSpace: String
+                    let outputCCTF: Bool
+                    let simElapsed: Double
+                    let backendName: String
+                    if bypassFilm {
+                        outputBuffer = filmInputBuffer
+                        outputSpace = activeLens.isActive ? "Display P3" : capturedSourceColorSpace
+                        outputCCTF = activeLens.isActive ? false : capturedSourceCCTF
+                        simElapsed = 0.0
+                        backendName = "Bypass"
+                    } else {
+                        var previewParams = capturedParams
+                        previewParams.settings.useDyeCloudPreviewProxy = true
+                        let result = try await MetalSimulationBackend.shared.simulate(
+                            image: filmInputBuffer,
+                            params: previewParams
+                        )
+                        outputBuffer = result.image
+                        outputSpace = capturedParams.io.outputColorSpace
+                        outputCCTF = capturedParams.io.outputCCTFEncoding
+                        simElapsed = result.totalElapsedTime
+                        backendName = result.backendName
+                    }
+                    try Task.checkCancellation()
+                    let uiImage = ImagePixelConverter.makePreviewUIImage(
+                        from: outputBuffer,
+                        colorSpaceName: outputSpace,
+                        isCCTFEncoded: outputCCTF
+                    )
+                    let hist: RGBHistogramData? = shouldComputeHist
+                        ? ImagePixelConverter.computeHistogram(
+                            from: outputBuffer,
+                            colorSpaceName: outputSpace,
+                            isCCTFEncoded: outputCCTF
+                        )
+                        : nil
+                    return PreviewOutcome(
+                        uiImage: uiImage,
+                        histogram: hist,
+                        elapsedSeconds: simElapsed + lensElapsed,
+                        backendName: backendName,
+                        computedBokehBuffer: newBokehBuffer,
+                        computedDepthTexture: newDepthTex,
+                        computedDepthKey: newDepthKey,
+                        resolvedFocusMeters: resolvedFocus
+                    )
+                }
+
+                guard !Task.isCancelled else { return }
+                if let newBokeh = outcome.computedBokehBuffer, self.sourceRevision == rev {
+                    self.cachedPreviewBokehKey = bokehKey
+                    self.cachedPreviewBokehBuffer = newBokeh
+                }
+                if let newDepth = outcome.computedDepthTexture, let newKey = outcome.computedDepthKey, self.sourceRevision == rev {
+                    self.cachedDepthKey = newKey
+                    self.cachedDepthTexture = newDepth
+                }
+                if let resolved = outcome.resolvedFocusMeters {
+                    self.resolvedFocusDistanceMeters = resolved
+                }
+
+                self.renderedUIImage = outcome.uiImage
+                if let hist = outcome.histogram {
+                    self.histogram = hist
+                    self.histogramNeedsRefresh = false
+                } else if self.showHistogram, let cgImg = outcome.uiImage?.cgImage {
+                    self.histogramNeedsRefresh = false
+                    self.histogramGeneration &+= 1
+                    let gen = self.histogramGeneration
+                    Task.detached(priority: .utility) { [weak self] in
+                        let computed = ImagePixelConverter.computeHistogram(from: cgImg)
+                        await MainActor.run { [weak self] in
+                            guard let self, self.histogramGeneration == gen else { return }
+                            self.histogram = computed
+                        }
+                    }
+                } else {
+                    self.histogramNeedsRefresh = true
+                }
+                let ms = Int((outcome.elapsedSeconds * 1000.0).rounded())
+                if let entry = activeLens.selectedEntry {
+                    let fStr = activeLens.fNumber < 1.0
+                        ? String(format: "f/%.2f", activeLens.fNumber)
+                        : String(format: "f/%.1f", activeLens.fNumber)
+                    self.renderTimingLabel = "\(ms) ms · \(entry.shortName) \(fStr)"
+                } else {
+                    self.renderTimingLabel = "\(ms) ms · \(outcome.backendName)"
+                }
+                self.isApplyingLens = false
+                self.isRendering = false
+                self.scheduleExportDepthPreload()
+            } catch is CancellationError {
+                if !Task.isCancelled {
+                    self.isApplyingLens = false
+                    self.isRendering = false
+                }
+            } catch {
+                if !Task.isCancelled {
+                    self.isApplyingLens = false
+                    self.isRendering = false
+                    if case MetalEngineError.backgroundExecutionNotPermitted = error {
+                        self.needsRenderWhenActive = true
+                    } else {
+                        self.errorMessage = Self.userMessage(for: error)
+                    }
+                }
+            }
+        }
+    }
+
+}

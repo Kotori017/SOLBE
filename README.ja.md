@@ -1,0 +1,51 @@
+# SOLBE
+
+[English](README.md) · [shibten / SOLBE](https://github.com/shibten/SOLBE)
+
+SOLBE（Simulated Optics, Lens Bokeh & Emulsion）は、フィルム現像のシミュレーションと、1 枚の写真からのレンズボケ再現を行う iPhone アプリです。
+
+追加ファイルを入れなくても、フィルム処理だけで使えます。RAW や通常の写真を読み込み、フィルムと印画紙を選んで露出やプリントを調整し、書き出せます。読み込みメニューの「テストチャート」から、色票とグレーの階調も試せます。
+
+レンズボケは、ピントを合わせたい場所をタップして絞りを変えると、前景と背景のぼけ方を調整できる機能です。ただしボケ機能を使うには Apple Depth Pro 2 の S と H+ の両方が必要で、これらの重みは変換版も含めて [Apple Machine Learning Research Model license](https://github.com/apple-aiml-research/ml-depth-pro-2/blob/main/LICENSE_MODEL) により非商用の科学研究・学術開発に限定されています。そのため Depth Pro 2 のモデルは配布しておらず、ほかの深度モデルにも対応していません。
+
+## 入れ方と必要なファイル
+
+対応環境は iOS 26 以上の iPhone です。ボケ機能を使うなら、GPU に Neural Accelerator があり、メモリが 12 GB 以上の機種（iPhone 17 Pro／17 Pro Max、iPhone Air など）を想定しています。実機で動作を確かめたのは iPhone 17 Pro だけです。ほかの機種では処理に時間がかかることがあります。既定では元の解像度で書き出します。メモリ不足で落ちる場合は、書き出し画面で「メモリ保護（解像度上限）」をオンにすると、必要に応じて解像度を下げて書き出します。
+
+IPA と配布できるアーカイブは [Releases](https://github.com/shibten/SOLBE/releases) に置いてあります。IPA は仮署名なので、自分の Apple ID や証明書で署名して入れてください。
+
+サイドロード時の注意点:
+
+- SideStore 0.7.0 と無料の Apple ID で入れると Increased Memory Limit が外れ、メモリ上限が約 3.3 GB になって書き出し中に落ちることがあります。同じ IPA を iloader で入れると解消することを確認しています（[SideStore #1616](https://github.com/SideStore/SideStore/issues/1616)）。
+- LiveContainer で使う場合は、SOLBE の個別設定で「Fix File Picker」をオンにしてください。使えるメモリ上限は SOLBE 側ではなく LiveContainer 本体の署名で決まります。
+
+レンズ機能で使う `.aar` ファイルは Android のライブラリではなく Apple Archive です。アプリで写真を 1 枚読み込んでからレンズ画面を開き、「ファイル」から取り込みます。ボケ付きで書き出すには次の 4 つがすべて必要です。
+
+- `lenspacks_hc3.aar`（Releases で配布）: Hasselblad HC 50 II・80・150 のレンズデータ
+- `lama_w1.aar`（Releases で配布）: 書き出し時の背景補完に使う LaMa モデル
+- `depthpro2-s_w1.aar`（非配布・非商用の研究目的限定）: 512 px プレビュー用の Depth Pro 2 S
+- `depthpro2-h_t2_w8.aar`（非配布・非商用の研究目的限定）: 2048／2560 px 書き出し用の Depth Pro 2 H+
+
+Depth Pro 2 の変換・梱包手順は研究用途向けの記録として [ARCHIVES.md](ARCHIVES.md) にまとめています。
+
+## 自分でビルドする
+
+Mac、Xcode 27 以上（iOS 27 SDK）、Metal Toolchain、Python 3.10 以上、iOS 26 以上の iPhone が必要です。Swift パッケージとフィルム用テーブルはリポジトリに入っているため、ビルド時に Python 版のフィルムエンジンやモデルを取得する必要はありません。
+
+- アプリの入口は `ios/SOLBEApp/SOLBEApp.swift` です。
+- `ios/Packages/SpektrafilmCore` はフィルム現像を行う spektrafilm の Swift 移植版です。
+- `OpticalBokehKit` はレンズのボケを描画します。
+- `depth_generator/optical_sim` にはレンズデータと変換スクリプトがあります。
+
+1. リポジトリのルートで、Metal Toolchain が未導入なら `xcodebuild -downloadComponent MetalToolchain` を実行します。
+2. 実機で動かす場合は `ios/Scripts/generate_xcodeproj.py` の `PRODUCT_BUNDLE_IDENTIFIER` を自分の値に変え、`python3 ios/Scripts/generate_xcodeproj.py` を実行して `ios/SOLBE.xcodeproj` を開きます。
+3. SOLBE ターゲットの Signing & Capabilities で自分の開発チームを選び、Increased Memory Limit が有効なプロファイルで署名して実機実行します。
+4. arm64 の Release 用 IPA を作るときは `bash ios/Scripts/build_ipa.sh` を実行します。プロジェクトを再生成し、`ios/build` の前回の出力を上書きして仮署名の `ios/build/SOLBE.ipa` を作ります。インストール時は自分の証明書とプロファイルで署名し直してください。
+
+なお、リリースの IPA はタグから [リリース用ワークフロー](.github/workflows/release.yml) で自動ビルド・添付しています。
+
+## 謝辞とライセンス
+
+SOLBE（shibten 作）は [Andrea Volpato 作の spektrafilm](https://github.com/andreavolpato/spektrafilm) を基にした非公式の [GPLv3](LICENSE) アプリです。フィルム・印画紙プロファイルと派生 LUT は [CC BY-SA 4.0](SPEKTRAFILM_LICENSE.txt) です。詳細は[変更点](CHANGELOG.txt)と[データの出典・謝辞](THIRD_PARTY_NOTICES.md)を見てください。記載の商標は各権利者に帰属し、SOLBE は各社と無関係です。
+
+[LaMa](https://github.com/advimman/lama) と [john-rocky（Daisuke Majima）による Core ML 版](https://huggingface.co/mlboydaisuke/LaMa-CoreML) は [Apache 2.0](APACHE-2.0.txt) です。SOLBE では 63 テンソルを FP32 のまま残して FP16 化し、コンパイル後に Apple Archive にしています（[取得元 ZIP とハッシュ](THIRD_PARTY_NOTICES.md#lama)）。
