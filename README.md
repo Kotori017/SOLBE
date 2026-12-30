@@ -65,7 +65,7 @@ For direct scans, choose a Noritsu HS-1800, Fujifilm SP-3000, Hasselblad Flextig
 - Edges of thin foreground objects such as fences and branches can look jagged.
 - Highlight bokeh is only redrawn behind the focus plane, not in front of it.
 - Spectra are estimated from RGB, so saturated colors are more prone to error. A method that computes each layer's exposure directly from sensor values is being prototyped.
-- DIR coupler strength is the same for every negative stock, so differences between stocks are not reproduced.
+- DIR coupler strength is not tuned per stock; every negative stock uses the same values.
 
 ## Install
 
