@@ -10,7 +10,7 @@ SOLBE（Simulated Optics, Lens Bokeh & Emulsion）は、フィルム現像のシ
 
 ## 入れ方と必要なファイル
 
-対応環境は iOS 26 以上の iPhone です。ボケ機能を使うなら、GPU に Neural Accelerator があり、メモリが 12 GB 以上の機種（iPhone 17 Pro／17 Pro Max、iPhone Air など）を想定しています。実機で動作を確かめたのは iPhone 17 Pro だけです。ほかの機種では処理に時間がかかることがあります。既定では元の解像度で書き出します。メモリ不足で落ちる場合は、書き出し画面で「メモリ保護（解像度上限）」をオンにすると、必要に応じて解像度を下げて書き出します。
+iOS 26 以上の iPhone で動きます。ボケ機能は、GPU に Neural Accelerator があり、メモリが 12 GB 以上の機種（iPhone 17 Pro、iPhone Air など）向けです。動作確認は iPhone 17 Pro だけで行っています。書き出し中に落ちる場合は、書き出し画面で「メモリ保護（解像度上限）」をオンにしてください。
 
 IPA と配布できるアーカイブは [Releases](https://github.com/shibten/SOLBE/releases) に置いてあります。IPA は仮署名なので、自分の Apple ID や証明書で署名して入れてください。
 

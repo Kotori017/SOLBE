@@ -10,7 +10,7 @@ For lens blur, tap where you want to focus and change the aperture to adjust for
 
 ## Install
 
-SOLBE requires an iPhone running iOS 26 or newer. Bokeh is meant for models with GPU Neural Accelerators and at least 12 GB of memory, such as iPhone 17 Pro, 17 Pro Max and iPhone Air. I have only tested it on an iPhone 17 Pro. Processing may be slower on other models. SOLBE exports at the original resolution by default. If the app runs out of memory and crashes, turn on **Memory Safety Limit** on the export screen to lower the resolution when needed.
+SOLBE requires an iPhone running iOS 26 or newer. Bokeh is meant for models with GPU Neural Accelerators and at least 12 GB of memory, such as iPhone 17 Pro and iPhone Air. Tested on iPhone 17 Pro only. If exports crash, turn on **Memory Safety Limit** on the export screen.
 
 The IPA and distributable archives are on the [Releases](https://github.com/shibten/SOLBE/releases) page. The IPA is ad hoc signed, so sign it with your own Apple ID or certificate before installing.
 
