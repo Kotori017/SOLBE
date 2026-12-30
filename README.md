@@ -88,13 +88,13 @@ Release IPAs are built from the release tag and attached automatically by the [r
 
 ## Known issues
 
-Blur size comes from Depth Pro 2's distance estimates, so depth errors turn directly into blur errors. On export, depth runs at 2048 px on the long side by default, or 2560 px. That is coarse next to a 12 or 48 MP photo, and thin edges like hair, branches, and fences are a weak spot.
-
-Where foreground and background light mix on an edge pixel, the depth model still outputs a single distance, often somewhere in between. If foreground and background aren't separated cleanly, the original edge shape stays visible even when the surroundings blur.
-
-Blur already produced by the iPhone lens is only subtracted in size, using the difference of squared radii, before adding the HC lens blur. Its shape isn't cancelled out. A residual kernel to cancel the shape was tried, but not adopted. Redrawing highlight bokeh on export only covers areas behind the focus plane; foreground highlights aren't redrawn.
-
-Three RGB values don't uniquely determine a spectrum, so saturated colors are more prone to error. A path that computes each layer's exposure directly from sensor values has been prototyped, but isn't in the app. DIR coupler inhibition strength is an estimate, and the same values are used across all negative stocks.
+- Blur amount depends on Depth Pro 2's distance accuracy.
+- Export depth runs at 2048 or 2560 px on the long side, struggling with thin edges like hair and branches.
+- Intermediate depth on mixed foreground/background edges can leave the original edge shape behind.
+- No residual kernel is used, so the shape of the iPhone lens's existing blur remains.
+- Highlight bokeh redrawing only covers areas behind the focus plane, not the foreground.
+- Spectra are estimated from RGB, so saturated colors are more prone to error.
+- DIR coupler strength is an estimate shared across all negative stocks.
 
 ## Licenses
 
