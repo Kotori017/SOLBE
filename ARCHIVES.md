@@ -32,7 +32,7 @@ Include [Apache 2.0](APACHE-2.0.txt) and the [modification notice](THIRD_PARTY_N
 
 ## Depth Pro 2 research protocol
 
-**Restricted to non-commercial scientific research and academic development.** Review Apple's [model terms](https://github.com/apple-aiml-research/ml-depth-pro-2/blob/main/LICENSE_MODEL) before any access or conversion. The same limits apply to converted models. This is a reproducibility record for eligible researchers. No weights are provided. **This Colab sequence was not run for this release.** The scripts fetch the upstream default branch, so API and dependency compatibility may change.
+**Restricted to non-commercial scientific research and academic development.** Review Apple's [model terms](https://github.com/apple-aiml-research/ml-depth-pro-2/blob/main/LICENSE_MODEL) before any access or conversion. The same limits apply to converted models. **This Colab sequence was not run for this release.** The scripts fetch the upstream default branch, so API and dependency compatibility may change.
 
 1. In a fresh Colab runtime, place `colab_export_s512.py`, `colab_export_h2048_2560_w8.py` and `rewrite_h_fp16attn.py` from `depth_generator/optical_sim/scripts/` together under `/content/`. Do not reuse slot files from another run.
 2. Run this single shell cell. The first script clones Apple's repository and installs its package and coremltools 9.0. Only proceed if the runtime and model access comply with the license. Record the upstream revision. S has five FP16 preview functions. H has ten W8A16 functions across two resolutions and automatically invokes the rewrite script.
