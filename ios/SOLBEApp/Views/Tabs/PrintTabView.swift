@@ -76,9 +76,15 @@ struct PrintTabView: View {
     @State private var adjustingColor = false
     @State private var adjustingGamma = false
 
+    #if os(macOS)
+    private static let padHintText: LocalizedStringKey = "Drag to adjust"
+    #else
+    private static let padHintText: LocalizedStringKey = "Press and hold, then drag"
+    #endif
+
     @ViewBuilder private var padHint: some View {
         if !didUsePrintPad {
-            Label("Press and hold, then drag", systemImage: "hand.draw")
+            Label(Self.padHintText, systemImage: "hand.draw")
                 .font(DarkroomFont.note)
                 .foregroundStyle(DarkroomTheme.textSecondary)
         }

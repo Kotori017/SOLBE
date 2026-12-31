@@ -477,6 +477,16 @@
         }
       }
     },
+    "Drag to adjust": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ドラッグして調整"
+          }
+        }
+      }
+    },
     "Press and hold, then drag": {
       "localizations": {
         "ja": {

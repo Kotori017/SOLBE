@@ -98,7 +98,7 @@ struct MacRootView: View {
                     .foregroundStyle(library.canvas.isOriginalPinned ? DarkroomTheme.accent : DarkroomTheme.textSecondary)
                     .contentShape(Rectangle())
             }
-            .disabled(library.loadedID == nil)
+            .disabled(!library.canEdit)
             Button {
                 DarkroomHaptics.detent()
                 library.reset()

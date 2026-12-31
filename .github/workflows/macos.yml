@@ -3,7 +3,6 @@ name: macOS app
 on:
   push:
     branches: ['claude/**']
-  pull_request:
   workflow_dispatch:
 
 permissions:
