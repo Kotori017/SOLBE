@@ -1,3 +1,8 @@
+SOLBE 1.0.2 — 2026-12-31
+
+Added Simplified Chinese localization for the UI and photo permission prompts, alongside English and Japanese (PR #2 by cr-zhichen).
+Photo processing is unchanged from 1.0.1. You can install over 1.0.1, and previously imported .aar files continue to work.
+
 SOLBE 1.0.1 — 2026-12-31
 
 Updated the app icon to vermilion (#FF6738) and mint bokeh circles on a navy background, and aligned iOS AccentColor to the same #FF6738 UI accent color.
