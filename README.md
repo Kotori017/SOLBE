@@ -98,10 +98,8 @@ Release IPAs are built from the release tag and attached automatically by the [r
 ## Known issues
 
 - Bokeh accuracy depends on Depth Pro 2's accuracy. Multi-camera input or LiDAR is worth exploring.
-- Depth maps are 2048 or 2560 px on the long side and struggle with thin edges like hair and branches.
 - Depth estimation cannot fully separate intermediate edge depths into foreground and background, which can leave the original edge behind. A neural-network separation prototype was tried but not adopted.
 - Measuring the original lens's blur (PSF) and solving for a residual kernel to convert it into the target lens's blur was prototyped, but is not currently adopted. The shape of the input lens's blur remains.
-- Highlight bokeh redrawing only covers areas behind the focus plane, not the foreground.
 - Spectra are estimated from RGB, so saturated colors are more prone to error. A prototype that computes each film layer's exposure directly from sensor values is in progress (unfinished).
 - DIR coupler strength is an estimate shared across all negative stocks.
 
