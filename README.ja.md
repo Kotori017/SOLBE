@@ -75,6 +75,17 @@ IPA と配布できるアーカイブは [Releases](https://github.com/shibten/S
 - SideStore 0.7.0 と無料の Apple ID で入れると Increased Memory Limit が外れ、メモリ上限が約 3.3 GB になって書き出し中に落ちることがあります。同じ IPA を iloader で入れると解消することを確認しています（[SideStore #1616](https://github.com/SideStore/SideStore/issues/1616)）。
 - LiveContainer で使う場合は、SOLBE の個別設定で「Fix File Picker」をオンにしてください。使えるメモリ上限は SOLBE 側ではなく LiveContainer 本体の署名で決まります。
 
+## Mac 版
+
+Apple シリコン搭載で macOS 26 以上の Mac で動きます。計算と操作部品は iPhone 版と同じで、写真を大きく見るレイアウト、下の写真一覧、写真ごとの編集の自動保存、キーボードショートカットを加えています。
+
+- 写真、フォルダ、「写真」アプリの写真を追加できます。元の写真ファイルには書き込みません。
+- 編集内容は `~/Library/Application Support/SOLBE Mac Library` に保存されます。
+- ショートカットの一覧は ⌘/ で開きます。
+- `bash ios/Scripts/build_mac.sh` で `ios/build/SOLBE-Mac.zip` を作ります（Xcode 27 以上）。開発時は `ios/SOLBEMac.xcodeproj` を開きます。
+- Apple の公証を受けていないため、初回は開こうとした後に「システム設定」→「プライバシーとセキュリティ」の「このまま開く」で許可してください。
+- ボケ機能には iPhone 版と同じ追加ファイルが必要です。Mac でのボケの動作は未確認です。
+
 ## ビルド
 
 Mac、Xcode 27 以上（iOS 27 SDK）、Metal Toolchain、Python 3.10 以上、iOS 26 以上の iPhone が必要です。Swift パッケージとフィルム用テーブルはリポジトリに入っているため、ビルド時に Python 版のフィルムエンジンやモデルを取得する必要はありません。

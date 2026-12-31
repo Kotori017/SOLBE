@@ -1,3 +1,10 @@
+Mac app — unreleased
+
+Changes by Kotori017, 2026-12-31
+Added a Mac app (ios/SOLBEMac) that shares the iPhone app's processing and controls,
+with a photo list, per-photo saved edits, undo and keyboard shortcuts.
+Photo processing and the iPhone app's behavior are unchanged.
+
 SOLBE 1.0.1 — 2026-12-31
 
 Updated the app icon to vermilion (#FF6738) and mint bokeh circles on a navy background, and aligned iOS AccentColor to the same #FF6738 UI accent color.

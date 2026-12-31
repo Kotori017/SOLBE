@@ -75,6 +75,17 @@ Sideloading notes:
 - With SideStore 0.7.0 and a free Apple ID, the Increased Memory Limit entitlement can get dropped, capping memory at around 3.3 GB and causing export crashes. Installing the same IPA with iloader fixed this in testing ([SideStore #1616](https://github.com/SideStore/SideStore/issues/1616)).
 - In LiveContainer, enable "Fix File Picker" in SOLBE's app-specific settings before importing files. The memory limit follows how LiveContainer itself is signed, not SOLBE's entitlement.
 
+## Mac app
+
+Runs on Apple silicon Macs with macOS 26 or later. It shares the processing and controls of the iPhone app and adds a layout built around a large photo, a photo list along the bottom, automatically saved edits per photo, and keyboard shortcuts.
+
+- Add photos, folders, or pictures from the Photos app. Original files are never written to.
+- Edits are stored in `~/Library/Application Support/SOLBE Mac Library`.
+- Press ⌘/ for the list of shortcuts.
+- `bash ios/Scripts/build_mac.sh` creates `ios/build/SOLBE-Mac.zip` (Xcode 27 or later). For development, open `ios/SOLBEMac.xcodeproj`.
+- The app is not notarized. After the first attempt to open it, allow it with "Open Anyway" in System Settings → Privacy & Security.
+- Bokeh needs the same additional files as on the iPhone and has not been verified on a Mac yet.
+
 ## Build
 
 Requires a Mac with Xcode 27+ (iOS 27 SDK), Metal Toolchain, Python 3.10+, and an iPhone running iOS 26+. The Swift packages and film tables are included in this repo, so building the app does not require the Python film engine or any model downloads.

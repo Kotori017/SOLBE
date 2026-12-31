@@ -58,6 +58,26 @@ jobs:
           [ -f mac-build.log ] || exit 0
           grep -E "error:" mac-build.log | sort -u | sed "s|$PWD/||" | head -45 | while IFS= read -r line; do echo "::error::$line"; done
 
+  package:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Build the release app
+        run: |
+          xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
+          bash ios/Scripts/build_mac.sh > package.log 2>&1 || { grep -E "error" package.log | sort -u | head -50; exit 1; }
+          tail -2 package.log
+      - name: Test the film engine
+        run: swift test -j 4 --package-path ios/Packages/SpektrafilmCore 2>&1 | tail -40
+        shell: bash -eo pipefail {0}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: SOLBE-Mac
+          path: ios/build/SOLBE-Mac.zip
+
   iphone:
     runs-on: xcode-27
     timeout-minutes: 60
