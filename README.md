@@ -66,6 +66,8 @@ For prints, enlarger light passes through the negative (orange mask included), a
 
 For direct scans, choose a Noritsu HS-1800, Fujifilm SP-3000, Hasselblad Flextight X5, or drum scanner profile. These are estimated from published specs and sample scans.
 
+For negative direct scans, inversion uses per-stock, per-scanner red, green, and blue gamma values to reduce color shifts in grays across brightness levels. The values are derived from the slope of standard-developed gray read through each scanner's spectral bands using each stock's characteristic curves and dye data, and can be adjusted in the Scanner tab.
+
 For reversal stocks, a fixed per-scanner color correction acts like a scanner ICC profile and maps transmitted light closer to how the slide looks by eye. The coefficients are fitted from Ektachrome 100 dye data and shared across all reversal stocks.
 
 ## Install

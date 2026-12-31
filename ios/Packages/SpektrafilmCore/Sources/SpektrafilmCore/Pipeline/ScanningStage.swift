@@ -79,6 +79,7 @@ struct ScannerSamplingAxis {
 }
 
 public final class ScanningStage {
+    private(set) var levelEndpoints: ScannerLevelEndpoints?
     private let film: Profile
     private let filmRender: FilmRenderingParams
     private let printProfile: Profile
@@ -168,6 +169,7 @@ public final class ScanningStage {
         if io.scanFilm {
             return digitalScan(densityChannels)
         }
+        levelEndpoints = colorReferenceService.printEndpoints()
         var rgb = densityToRGB(densityChannels, useLUT: settings.useScannerLUT)
         rgb = applyBlurAndUnsharp(rgb)
         if io.outputCCTFEncoding {
@@ -229,7 +231,7 @@ public final class ScanningStage {
             midgraySpectralDensity: enlargerService?.densitySpectralMidgray ?? bd,
             wavelengths: wls
         )
-        let invGamma = SIMD3<Double>(repeating: 1.0 / max(spec.nominalNegativeGamma, 0.1))
+        let invGamma = scanner.inverseGamma(film: film)
 
         // Match GPU order: box-downsample linear T first, then apply nonlinear inversion on the proxy.
         var bal: (gain: SIMD3<Double>, offset: SIMD3<Double>) = (
@@ -285,27 +287,22 @@ public final class ScanningStage {
             toneContrast: scanner.toneContrast,
             isPositive: film.isPositive
         )
-        var bwScaleM = 1.0
-        var bwOffsetQ = 0.0
-        if scanner.blackCorrection || scanner.whiteCorrection {
-            let endpoints = spec.endpointDensities(film: film)
-            let bwAdjusted = ScannerAutoBalance.applyBlackWhiteLevels(
-                balanceGain: bal.gain,
-                balanceOffset: bal.offset,
-                scanner: scanner,
-                baseDensity: bdVec,
-                filmBaseBandDensity: endpoints.base,
-                filmMaxBandDensity: endpoints.maximum,
-                spec: spec,
-                invGamma: invGamma,
-                isPositive: film.isPositive,
-                toneGamma: tone.gamma,
-                toneDMax: tone.dMax,
-                toneStrength: tone.strength
-            )
-            bwScaleM = bwAdjusted.scaleM
-            bwOffsetQ = bwAdjusted.offsetQ
-        }
+        let endpoints = spec.endpointDensities(film: film)
+        let bwAdjusted = ScannerAutoBalance.applyBlackWhiteLevels(
+            balanceGain: bal.gain,
+            balanceOffset: bal.offset,
+            scanner: scanner,
+            baseDensity: bdVec,
+            filmBaseBandDensity: endpoints.base,
+            filmMaxBandDensity: endpoints.maximum,
+            spec: spec,
+            invGamma: invGamma,
+            isPositive: film.isPositive,
+            toneGamma: tone.gamma,
+            toneDMax: tone.dMax,
+            toneStrength: tone.strength
+        )
+        levelEndpoints = bwAdjusted.endpoints
 
         let colorGain = enlargerService.map {
             ScannerAutoBalance.colorShiftGain(
@@ -331,9 +328,9 @@ public final class ScanningStage {
             if !film.isPositive && tone.gamma > 0.0 && tone.strength > 0.0 {
                 rgb = ScannerAutoBalance.applyToneCurve(rgb, gamma: tone.gamma, dMax: tone.dMax, strength: tone.strength)
             }
-            balanced[b] = min(max(rgb.x * bwScaleM + bwOffsetQ, 0.0), 16.0)
-            balanced[b + 1] = min(max(rgb.y * bwScaleM + bwOffsetQ, 0.0), 16.0)
-            balanced[b + 2] = min(max(rgb.z * bwScaleM + bwOffsetQ, 0.0), 16.0)
+            balanced[b] = min(max(rgb.x * bwAdjusted.scaleM + bwAdjusted.offsetQ, 0.0), 16.0)
+            balanced[b + 1] = min(max(rgb.y * bwAdjusted.scaleM + bwAdjusted.offsetQ, 0.0), 16.0)
+            balanced[b + 2] = min(max(rgb.z * bwAdjusted.scaleM + bwAdjusted.offsetQ, 0.0), 16.0)
         }
         var out = DoubleImage(width: imgT.width, height: imgT.height, channels: 3, data: balanced)
 

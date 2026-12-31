@@ -31,20 +31,6 @@ struct PrintTabView: View {
         return viewModel.params.print.data.densityCurves
     }
 
-    /// Cubic slider response for the ±100 CC filter shifts: fine near 0 (half travel = 12.5 CC),
-    /// the full range still reachable at the ends.
-    static let filterShiftMapping = DarkroomSlider.PositionMapping(
-        positionForValue: { v in
-            let t = min(max(v / 100.0, -1.0), 1.0)
-            let u = t < 0 ? -pow(-t, 1.0 / 3.0) : pow(t, 1.0 / 3.0)
-            return (u + 1.0) / 2.0
-        },
-        valueForPosition: { p in
-            let u = min(max(p, 0.0), 1.0) * 2.0 - 1.0
-            return 100.0 * u * u * u
-        }
-    )
-
     private var paperContrast: some View {
         VStack(alignment: .leading, spacing: 14) {
             DarkroomSlider(
@@ -68,8 +54,6 @@ struct PrintTabView: View {
                 linkedPadActive: adjustingGamma
             )
         }
-        .disabled(viewModel.params.io.scanFilm)
-        .opacity(viewModel.params.io.scanFilm ? 0.5 : 1.0)
     }
 
     @AppStorage("didUsePrintPad") private var didUsePrintPad = false
@@ -84,39 +68,6 @@ struct PrintTabView: View {
         }
     }
 
-    private var colorPad: some View {
-        DichroicColorPadView(
-            yShift: $viewModel.params.enlarger.yFilterShift,
-            mShift: $viewModel.params.enlarger.mFilterShift,
-            onEditing: { editing in
-                adjustingColor = editing
-                if !editing { didUsePrintPad = true }
-            }
-        )
-    }
-
-    @ViewBuilder
-    private var colorShifts: some View {
-        DarkroomSlider(
-            title: "Yellow Shift (Y)",
-            value: $viewModel.params.enlarger.yFilterShift,
-            range: -100...100,
-            defaultValue: 0.0,
-            format: "%.1f",
-            positionMapping: Self.filterShiftMapping,
-            linkedPadActive: adjustingColor
-        )
-        DarkroomSlider(
-            title: "Magenta Shift (M)",
-            value: $viewModel.params.enlarger.mFilterShift,
-            range: -100...100,
-            defaultValue: 0.0,
-            format: "%.1f",
-            positionMapping: Self.filterShiftMapping,
-            linkedPadActive: adjustingColor
-        )
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if !viewModel.params.io.scanFilm {
@@ -124,9 +75,15 @@ struct PrintTabView: View {
 
                 padHint
                 HStack(spacing: 10) {
-                    PrintGammaPadView(
-                        fast: $viewModel.params.printRender.densityCurvesMorph.gammaFactorFast,
-                        slow: $viewModel.params.printRender.densityCurvesMorph.gammaFactorSlow,
+                    let morph = viewModel.params.printRender.densityCurvesMorph
+                    GammaPadView(
+                        title: "GAMMA",
+                        vertical: $viewModel.params.printRender.densityCurvesMorph.gammaFactorFast,
+                        horizontal: $viewModel.params.printRender.densityCurvesMorph.gammaFactorSlow,
+                        verticalLabel: "F",
+                        horizontalLabel: "S",
+                        readout: String(format: "F %.2f  S %.2f", morph.gammaFactorFast, morph.gammaFactorSlow),
+                        scale: .paper,
                         logExposure: viewModel.params.print.data.logExposure,
                         densityCurves: livePrintCurves,
                         onEditing: { editing in
@@ -134,7 +91,7 @@ struct PrintTabView: View {
                             if !editing { didUsePrintPad = true }
                         }
                     )
-                    colorPad
+                    FilterShiftControls(viewModel: viewModel, adjustingColor: $adjustingColor, part: .pad)
                 }
             }
 
@@ -146,11 +103,6 @@ struct PrintTabView: View {
                     Text("Enlarger and print paper simulation are bypassed. Change mode in the Film tab.")
                         .font(DarkroomFont.note)
                         .foregroundStyle(DarkroomTheme.textSecondary)
-                    padHint
-                    colorPad
-                        .frame(maxWidth: 180)
-                    colorShifts
-                    paperContrast
                 }
             }
 
@@ -160,7 +112,7 @@ struct PrintTabView: View {
                     isModified: viewModel.isPrintFiltrationModified,
                     onReset: { viewModel.resetPrintFiltrationSection() }
                 ) {
-                    colorShifts
+                    FilterShiftControls(viewModel: viewModel, adjustingColor: $adjustingColor, part: .sliders)
                     ExpertDisclosure {
                         DarkroomPickerRow(title: "Enlarger Illuminant", selection: $viewModel.enlargerIlluminant) {
                             ForEach(illuminants, id: \.self) { ill in

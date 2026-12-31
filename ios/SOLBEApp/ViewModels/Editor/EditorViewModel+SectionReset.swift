@@ -20,7 +20,7 @@ extension EditorViewModel {
             return cached
         }
         var base = RuntimePhotoParams(film: params.film, print: params.print)
-        base.io.scanFilm = params.film.isPositive
+        base.setDigitalScan(params.film.isPositive)
         base.enlarger.illuminant = params.enlarger.illuminant
         base = ParamsBuilder.digestParams(base, applyStocksSpecifics: true)
         cachedBaselineStockKey = key
@@ -250,13 +250,25 @@ extension EditorViewModel {
     }
 
     // Scanner sections
+    var isScannerColorModified: Bool {
+        params.enlarger.yFilterShift != 0 || params.enlarger.mFilterShift != 0
+            || (params.film.isNegative && params.scanner.negativeGammaRatio != SIMD3<Double>(repeating: 1))
+    }
+
+    func resetScannerColorSection() {
+        var updated = params
+        updated.enlarger.yFilterShift = 0
+        updated.enlarger.mFilterShift = 0
+        if updated.film.isNegative { updated.scanner.negativeGammaRatio = SIMD3(repeating: 1) }
+        params = updated
+    }
+
     var isScannerToneModified: Bool {
         let def = ScannerParams()
         let defOptics = params.defaultScannerOptics
-        return params.scanner.whiteCorrection != defOptics.whiteCorrection
-            || params.scanner.blackCorrection != defOptics.blackCorrection
-            || params.scanner.whiteLevel != def.whiteLevel
-            || params.scanner.blackLevel != def.blackLevel
+        return params.scanner.autoLevels != defOptics.autoLevels
+            || params.scanner.whiteLevelShift != def.whiteLevelShift
+            || params.scanner.blackLevelShift != def.blackLevelShift
             || params.scanner.toneContrast != def.toneContrast
     }
 
@@ -272,10 +284,9 @@ extension EditorViewModel {
         let def = ScannerParams()
         var updated = params
         let defOptics = updated.defaultScannerOptics
-        updated.scanner.whiteCorrection = defOptics.whiteCorrection
-        updated.scanner.blackCorrection = defOptics.blackCorrection
-        updated.scanner.whiteLevel = def.whiteLevel
-        updated.scanner.blackLevel = def.blackLevel
+        updated.scanner.autoLevels = defOptics.autoLevels
+        updated.scanner.whiteLevelShift = def.whiteLevelShift
+        updated.scanner.blackLevelShift = def.blackLevelShift
         updated.scanner.toneContrast = def.toneContrast
         params = updated
     }

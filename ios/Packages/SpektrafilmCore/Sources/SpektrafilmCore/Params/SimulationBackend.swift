@@ -10,6 +10,7 @@ public struct SimulationResult: Sendable, Equatable {
     public let backendName: String
     public let metadata: [String: String]
     public let autoExposureEV: Double?
+    public let levelEndpoints: ScannerLevelEndpoints?
 
     public init(
         image: ImageBuffer,
@@ -17,7 +18,8 @@ public struct SimulationResult: Sendable, Equatable {
         totalElapsedTime: Double = 0.0,
         backendName: String,
         metadata: [String: String] = [:],
-        autoExposureEV: Double? = nil
+        autoExposureEV: Double? = nil,
+        levelEndpoints: ScannerLevelEndpoints? = nil
     ) {
         self.image = image
         self.timings = timings
@@ -25,6 +27,7 @@ public struct SimulationResult: Sendable, Equatable {
         self.backendName = backendName
         self.metadata = metadata
         self.autoExposureEV = autoExposureEV
+        self.levelEndpoints = levelEndpoints
     }
 }
 

@@ -236,6 +236,7 @@ extension EditorViewModel {
 
         struct PreviewOutcome: @unchecked Sendable {
             let uiImage: UIImage?
+            let levelEndpoints: ScannerLevelEndpoints?
             let histogram: RGBHistogramData?
             let elapsedSeconds: Double
             let backendName: String
@@ -316,11 +317,13 @@ extension EditorViewModel {
                     try Task.checkCancellation()
                     let filmInputBuffer = fullFrame.cropped(to: capturedParams.io.filmAspectRatio)
                     let outputBuffer: ImageBuffer
+                    let endpoints: ScannerLevelEndpoints?
                     let outputSpace: String
                     let outputCCTF: Bool
                     let simElapsed: Double
                     let backendName: String
                     if bypassFilm {
+                        endpoints = nil
                         outputBuffer = filmInputBuffer
                         outputSpace = activeLens.isActive ? "Display P3" : capturedSourceColorSpace
                         outputCCTF = activeLens.isActive ? false : capturedSourceCCTF
@@ -333,6 +336,7 @@ extension EditorViewModel {
                             image: filmInputBuffer,
                             params: previewParams
                         )
+                        endpoints = result.levelEndpoints
                         outputBuffer = result.image
                         outputSpace = capturedParams.io.outputColorSpace
                         outputCCTF = capturedParams.io.outputCCTFEncoding
@@ -354,6 +358,7 @@ extension EditorViewModel {
                         : nil
                     return PreviewOutcome(
                         uiImage: uiImage,
+                        levelEndpoints: endpoints,
                         histogram: hist,
                         elapsedSeconds: simElapsed + lensElapsed,
                         backendName: backendName,
@@ -377,6 +382,7 @@ extension EditorViewModel {
                     self.resolvedFocusDistanceMeters = resolved
                 }
 
+                if self.sourceRevision == rev { self.levelEndpoints = outcome.levelEndpoints }
                 self.renderedUIImage = outcome.uiImage
                 if let hist = outcome.histogram {
                     self.histogram = hist

@@ -43,8 +43,6 @@ public struct ScannerProfileSpec: Sendable {
     public let fixedUnmixingRow0: SIMD3<Double>
     public let fixedUnmixingRow1: SIMD3<Double>
     public let fixedUnmixingRow2: SIMD3<Double>
-    /// Nominal negative characteristic-curve gamma assumed by the scanner inversion stage (C-41 ≈ 0.62; confidence: 中).
-    public let nominalNegativeGamma: Double
     /// Output-referred negative S-curve midtone slope (print/lab emulation anchored at 18.4% midgray; 0 disables).
     /// Grounded in RA-4 print sensitometry (`γ_neg × γ_paper ≈ 1.3–1.55`) and Bartleson-Breneman / Hunt surround gamma.
     public let outputToneGamma: Double
@@ -178,7 +176,6 @@ public struct ScannerProfileSpec: Sendable {
                 fixedUnmixingRow0: SIMD3( 1.028, -0.028,  0.000),
                 fixedUnmixingRow1: SIMD3(-0.022,  1.050, -0.028),
                 fixedUnmixingRow2: SIMD3( 0.000, -0.032,  1.032),
-                nominalNegativeGamma: 0.62,
                 outputToneGamma: 1.40,
                 outputToneDMax: 2.20,
                 autoBalanceStrength: 0.65,
@@ -216,7 +213,6 @@ public struct ScannerProfileSpec: Sendable {
                 fixedUnmixingRow0: SIMD3( 1.028, -0.028,  0.000),
                 fixedUnmixingRow1: SIMD3(-0.022,  1.050, -0.028),
                 fixedUnmixingRow2: SIMD3( 0.000, -0.032,  1.032),
-                nominalNegativeGamma: 0.62,
                 outputToneGamma: 1.55,
                 outputToneDMax: 2.25,
                 autoBalanceStrength: 0.85,
@@ -254,7 +250,6 @@ public struct ScannerProfileSpec: Sendable {
                 fixedUnmixingRow0: SIMD3( 1.075, -0.075,  0.000),
                 fixedUnmixingRow1: SIMD3(-0.060,  1.150, -0.090),
                 fixedUnmixingRow2: SIMD3( 0.000, -0.110,  1.110),
-                nominalNegativeGamma: 0.62,
                 outputToneGamma: 1.25,
                 outputToneDMax: 2.35,
                 autoBalanceStrength: 0.35,
@@ -292,7 +287,6 @@ public struct ScannerProfileSpec: Sendable {
                 fixedUnmixingRow0: SIMD3( 1.062, -0.062,  0.000),
                 fixedUnmixingRow1: SIMD3(-0.050,  1.125, -0.075),
                 fixedUnmixingRow2: SIMD3( 0.000, -0.090,  1.090),
-                nominalNegativeGamma: 0.62,
                 outputToneGamma: 1.20,
                 outputToneDMax: 2.45,
                 autoBalanceStrength: 0.0,
@@ -309,6 +303,11 @@ public struct ScannerProfileSpec: Sendable {
     }
 }
 
+public struct ScannerLevelEndpoints: Sendable, Equatable {
+    public let yWhite: Double
+    public let yBlack: Double
+}
+
 public struct ScannerParams: Codable, Sendable, Equatable {
     public struct Optics: Codable, Sendable, Equatable {
         public var lensBlurUM: Double
@@ -318,9 +317,8 @@ public struct ScannerParams: Codable, Sendable, Equatable {
         public var unsharpMaskEnabled: Bool
         public var unsharpMaskSigmaUM: Double
         public var unsharpMaskAmount: Double
-        /// Lab scanners set black/white points automatically on digital scans; the print path leaves them off.
-        public var whiteCorrection: Bool
-        public var blackCorrection: Bool
+        /// Scanner profiles enable automatic black and white points.
+        public var autoLevels: Bool
 
         public init(
             lensBlurUM: Double,
@@ -330,8 +328,7 @@ public struct ScannerParams: Codable, Sendable, Equatable {
             unsharpMaskEnabled: Bool,
             unsharpMaskSigmaUM: Double,
             unsharpMaskAmount: Double,
-            whiteCorrection: Bool,
-            blackCorrection: Bool
+            autoLevels: Bool
         ) {
             self.lensBlurUM = lensBlurUM
             self.chromaNREnabled = chromaNREnabled
@@ -340,14 +337,13 @@ public struct ScannerParams: Codable, Sendable, Equatable {
             self.unsharpMaskEnabled = unsharpMaskEnabled
             self.unsharpMaskSigmaUM = unsharpMaskSigmaUM
             self.unsharpMaskAmount = unsharpMaskAmount
-            self.whiteCorrection = whiteCorrection
-            self.blackCorrection = blackCorrection
+            self.autoLevels = autoLevels
         }
 
         enum CodingKeys: String, CodingKey {
             case lensBlurUM, chromaNREnabled, chromaNRAmount, chromaNRSigmaUM
             case unsharpMaskEnabled, unsharpMaskSigmaUM, unsharpMaskAmount
-            case whiteCorrection, blackCorrection
+            case autoLevels = "auto_levels"
         }
 
         public init(from decoder: Decoder) throws {
@@ -359,8 +355,7 @@ public struct ScannerParams: Codable, Sendable, Equatable {
             unsharpMaskEnabled = try c.decode(Bool.self, forKey: .unsharpMaskEnabled)
             unsharpMaskSigmaUM = try c.decode(Double.self, forKey: .unsharpMaskSigmaUM)
             unsharpMaskAmount = try c.decode(Double.self, forKey: .unsharpMaskAmount)
-            whiteCorrection = try c.decodeIfPresent(Bool.self, forKey: .whiteCorrection) ?? false
-            blackCorrection = try c.decodeIfPresent(Bool.self, forKey: .blackCorrection) ?? false
+            autoLevels = try c.decodeIfPresent(Bool.self, forKey: .autoLevels) ?? false
         }
     }
 
@@ -374,8 +369,7 @@ public struct ScannerParams: Codable, Sendable, Equatable {
                 unsharpMaskEnabled: unsharpMaskEnabled,
                 unsharpMaskSigmaUM: unsharpMaskSigmaUM,
                 unsharpMaskAmount: unsharpMaskAmount,
-                whiteCorrection: whiteCorrection,
-                blackCorrection: blackCorrection
+                autoLevels: autoLevels
             )
         }
         set {
@@ -386,8 +380,7 @@ public struct ScannerParams: Codable, Sendable, Equatable {
             unsharpMaskEnabled = newValue.unsharpMaskEnabled
             unsharpMaskSigmaUM = newValue.unsharpMaskSigmaUM
             unsharpMaskAmount = newValue.unsharpMaskAmount
-            whiteCorrection = newValue.whiteCorrection
-            blackCorrection = newValue.blackCorrection
+            autoLevels = newValue.autoLevels
         }
     }
 
@@ -395,12 +388,17 @@ public struct ScannerParams: Codable, Sendable, Equatable {
 
     public var scannerModel: ScannerModel
     public var lensBlurUM: Double
-    public var whiteCorrection: Bool
-    public var blackCorrection: Bool
-    public var whiteLevel: Double
-    public var blackLevel: Double
+    public var autoLevels: Bool
+    public var whiteLevelShift: Double? {
+        didSet { if whiteLevelShift?.isFinite == false { whiteLevelShift = 0 } }
+    }
+    public var blackLevelShift: Double? {
+        didSet { if blackLevelShift?.isFinite == false { blackLevelShift = 0 } }
+    }
     /// Relative output tone-curve contrast strength (`0.0` = flat linear, `1.0` = scanner lab default, `1.5` = high contrast).
     public var toneContrast: Double
+    /// Per-channel preference relative to standard development, retained across stocks and scanners.
+    public var negativeGammaRatio = SIMD3<Double>(repeating: 1)
     public var chromaNREnabled: Bool
     public var chromaNRAmount: Double
     public var chromaNRSigmaUM: Double
@@ -411,10 +409,10 @@ public struct ScannerParams: Codable, Sendable, Equatable {
     enum CodingKeys: String, CodingKey {
         case scannerModel = "scanner_model"
         case lensBlurUM = "lens_blur_um"
-        case whiteCorrection = "white_correction"
-        case blackCorrection = "black_correction"
-        case whiteLevel = "white_level"
-        case blackLevel = "black_level"
+        case autoLevels = "auto_levels"
+        case whiteLevelShift = "white_level_shift"
+        case blackLevelShift = "black_level_shift"
+        case negativeGammaRatio = "negative_gamma_ratio"
         case toneContrast = "tone_contrast"
         case chromaNREnabled = "chroma_nr_enabled"
         case chromaNRAmount = "chroma_nr_amount"
@@ -430,10 +428,14 @@ public struct ScannerParams: Codable, Sendable, Equatable {
         let model = try c.decodeIfPresent(String.self, forKey: .scannerModel)
         self.scannerModel = model.flatMap(ScannerModel.init(rawValue:)) ?? .hs1800
         self.lensBlurUM = max(try c.decodeIfPresent(Double.self, forKey: .lensBlurUM) ?? def.lensBlurUM, 0.0)
-        self.whiteCorrection = try c.decodeIfPresent(Bool.self, forKey: .whiteCorrection) ?? def.whiteCorrection
-        self.blackCorrection = try c.decodeIfPresent(Bool.self, forKey: .blackCorrection) ?? def.blackCorrection
-        self.whiteLevel = try c.decodeIfPresent(Double.self, forKey: .whiteLevel) ?? def.whiteLevel
-        self.blackLevel = try c.decodeIfPresent(Double.self, forKey: .blackLevel) ?? def.blackLevel
+        self.autoLevels = try c.decodeIfPresent(Bool.self, forKey: .autoLevels) ?? def.autoLevels
+        let whiteLevelShift = try c.decodeIfPresent(Double.self, forKey: .whiteLevelShift)
+        self.whiteLevelShift = whiteLevelShift?.isFinite == false ? 0 : whiteLevelShift
+        let blackLevelShift = try c.decodeIfPresent(Double.self, forKey: .blackLevelShift)
+        self.blackLevelShift = blackLevelShift?.isFinite == false ? 0 : blackLevelShift
+        var ratio = (try? c.decode(SIMD3<Double>.self, forKey: .negativeGammaRatio)) ?? def.negativeGammaRatio
+        for ch in 0..<3 where !ratio[ch].isFinite || ratio[ch] <= 0 { ratio[ch] = 1 }
+        self.negativeGammaRatio = ratio
         self.toneContrast = min(max(try c.decodeIfPresent(Double.self, forKey: .toneContrast) ?? def.toneContrast, 0.0), 3.0)
         self.chromaNREnabled = try c.decodeIfPresent(Bool.self, forKey: .chromaNREnabled) ?? false
         self.chromaNRAmount = max(try c.decodeIfPresent(Double.self, forKey: .chromaNRAmount) ?? 0.0, 0.0)
@@ -441,6 +443,59 @@ public struct ScannerParams: Codable, Sendable, Equatable {
         self.unsharpMaskEnabled = try c.decodeIfPresent(Bool.self, forKey: .unsharpMaskEnabled) ?? def.unsharpMaskEnabled
         self.unsharpMaskSigmaUM = max(try c.decodeIfPresent(Double.self, forKey: .unsharpMaskSigmaUM) ?? def.unsharpMaskSigmaUM, 0.0)
         self.unsharpMaskAmount = max(try c.decodeIfPresent(Double.self, forKey: .unsharpMaskAmount) ?? def.unsharpMaskAmount, 0.0)
+    }
+
+    private static let autoWhite = 0.98
+    private static let autoBlack = 0.01
+
+    // nil follows the scanner profile. Explicit zero always leaves the material endpoint alone.
+    var hasLevelCorrection: Bool {
+        (whiteLevelShift.map { $0 != 0 } ?? autoLevels) || (blackLevelShift.map { $0 != 0 } ?? autoLevels)
+    }
+
+    public func defaultLevelShifts(for ends: ScannerLevelEndpoints) -> (white: Double, black: Double) {
+        guard autoLevels else { return (0, 0) }
+        return (Self.autoWhite - CCTF.encodeSRGB(ends.yWhite), Self.autoBlack - CCTF.encodeSRGB(ends.yBlack))
+    }
+
+    func levelTransform(yWhite: Double, yBlack: Double) -> (m: Double, q: Double) {
+        guard hasLevelCorrection else { return (1, 0) }
+        func target(_ y: Double, auto: Double, shift: Double?) -> Double {
+            guard let shift else { return autoLevels ? CCTF.decodeSRGB(auto) : y }
+            return shift == 0 ? y : CCTF.decodeSRGB(CCTF.encodeSRGB(y) + shift)
+        }
+        let white = target(yWhite, auto: Self.autoWhite, shift: whiteLevelShift)
+        let black = target(yBlack, auto: Self.autoBlack, shift: blackLevelShift)
+        // Preserve the original automatic mapping, including its denominator.
+        let m = (white - black) / (yWhite - yBlack + (autoLevels ? 1e-10 : 0))
+        return (m, black - m * yBlack)
+    }
+
+    public static let negativeGammaRange = 0.20...1.00
+
+    public func referenceGamma(film: Profile) -> SIMD3<Double> {
+        let gamma = ScannerProfileSpec.negativeGamma[scannerModel]?[film.info.stock] ?? SIMD3(repeating: 1)
+        return film.isBW ? SIMD3(repeating: gamma.y) : gamma
+    }
+
+    public func negativeGamma(film: Profile) -> SIMD3<Double> {
+        let ratio = film.isBW ? SIMD3(repeating: negativeGammaRatio.y) : negativeGammaRatio
+        var gamma = referenceGamma(film: film) * ratio
+        let range = Self.negativeGammaRange
+        for ch in 0..<3 { gamma[ch] = min(max(gamma[ch], range.lowerBound), range.upperBound) }
+        return gamma
+    }
+
+    public mutating func setNegativeGamma(_ value: Double, channel: Int, film: Profile) {
+        let range = Self.negativeGammaRange
+        let actual = min(max(value, range.lowerBound), range.upperBound)
+        let index = film.isBW ? 1 : channel
+        negativeGammaRatio[index] = actual / referenceGamma(film: film)[index]
+    }
+
+    func inverseGamma(film: Profile) -> SIMD3<Double> {
+        let one = SIMD3<Double>(repeating: 1)
+        return film.isPositive ? one : one / negativeGamma(film: film)
     }
 
     public mutating func applyProfileDefaults(for model: ScannerModel) {
@@ -453,18 +508,16 @@ public struct ScannerParams: Codable, Sendable, Equatable {
         unsharpMaskEnabled = s.unsharpMaskEnabled
         unsharpMaskSigmaUM = s.unsharpMaskSigmaUM
         unsharpMaskAmount = s.unsharpMaskAmount
-        whiteCorrection = true
-        blackCorrection = true
+        autoLevels = true
     }
 
     /// Neutral optics represent the print path without a scanner.
     public init(
         scannerModel: ScannerModel = .hs1800,
         lensBlurUM: Double = 0.0,
-        whiteCorrection: Bool = false,
-        blackCorrection: Bool = false,
-        whiteLevel: Double = 0.98,
-        blackLevel: Double = 0.01,
+        autoLevels: Bool = false,
+        whiteLevelShift: Double? = nil,
+        blackLevelShift: Double? = nil,
         toneContrast: Double = 1.0,
         chromaNREnabled: Bool = false,
         chromaNRAmount: Double = 0.0,
@@ -475,10 +528,9 @@ public struct ScannerParams: Codable, Sendable, Equatable {
     ) {
         self.scannerModel = scannerModel
         self.lensBlurUM = max(lensBlurUM, 0.0)
-        self.whiteCorrection = whiteCorrection
-        self.blackCorrection = blackCorrection
-        self.whiteLevel = whiteLevel
-        self.blackLevel = blackLevel
+        self.autoLevels = autoLevels
+        self.whiteLevelShift = whiteLevelShift?.isFinite == false ? 0 : whiteLevelShift
+        self.blackLevelShift = blackLevelShift?.isFinite == false ? 0 : blackLevelShift
         self.toneContrast = min(max(toneContrast, 0.0), 3.0)
         self.chromaNREnabled = chromaNREnabled
         self.chromaNRAmount = max(chromaNRAmount, 0.0)

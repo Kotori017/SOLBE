@@ -171,6 +171,7 @@ final class EditorViewModel {
     var asShotTint: Double = 0.0
 
     let renderState = EditorRenderState()
+    var levelEndpoints: ScannerLevelEndpoints?
     var originalUIImage: UIImage?
     var renderedUIImage: UIImage? {
         get { renderState.renderedUIImage }

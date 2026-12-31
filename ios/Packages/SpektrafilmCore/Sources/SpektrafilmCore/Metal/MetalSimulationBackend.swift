@@ -9,17 +9,20 @@ public struct TextureSimulationResult: @unchecked Sendable {
     public let timings: [String: Double]
     public let totalElapsedTime: Double
     public let backendName: String
+    public let levelEndpoints: ScannerLevelEndpoints?
 
     public init(
         texture: MTLTexture,
         timings: [String: Double] = [:],
         totalElapsedTime: Double = 0.0,
-        backendName: String
+        backendName: String,
+        levelEndpoints: ScannerLevelEndpoints? = nil
     ) {
         self.texture = texture
         self.timings = timings
         self.totalElapsedTime = totalElapsedTime
         self.backendName = backendName
+        self.levelEndpoints = levelEndpoints
     }
 }
 
@@ -160,7 +163,8 @@ public final class MetalSimulationBackend: SimulationBackend, @unchecked Sendabl
                 texture: res.texture,
                 timings: res.timings,
                 totalElapsedTime: res.totalElapsedTime,
-                backendName: "Metal GPU"
+                backendName: "Metal GPU",
+                levelEndpoints: res.levelEndpoints
             )
         } catch {
             await serialGate.release()

@@ -4,6 +4,9 @@ import SpektrafilmCore
 struct ScannerTabView: View {
     @Bindable var viewModel: EditorViewModel
     @State private var isGamutCollapsed = true
+    @State private var adjustingColor = false
+    @State private var adjustingGamma = false
+    @AppStorage("didUsePrintPad") private var didUsePrintPad = false
 
     /// Only the spaces the exporter can write, so the preview always matches the export.
     private let colorSpaceOptions: [(value: String, label: String)] = ExportColorSpace.allCases.map { ($0.rawValue, $0.rawValue) }
@@ -23,6 +26,86 @@ struct ScannerTabView: View {
         .init(id: .flextightX5, title: "X5", tag: "FLEXTIGHT", stripe: .cyan),
         .init(id: .drum, title: "DRUM", tag: "PMT", stripe: .pink),
     ]
+
+    private func gammaRatio(_ channel: Int) -> Binding<Double> {
+        let film = viewModel.params.film
+        let reference = viewModel.params.scanner.referenceGamma(film: film)[channel]
+        return Binding(
+            get: { viewModel.params.scanner.negativeGamma(film: film)[channel] / reference },
+            set: { viewModel.params.scanner.setNegativeGamma($0 * reference, channel: channel, film: film) }
+        )
+    }
+
+    /// Red against blue moves shadow and highlight casts apart. Green keeps its own slider.
+    private var gammaPad: some View {
+        let film = viewModel.params.film
+        // Slides are not inverted, so the pad rests at neutral and ignores touches.
+        let active = film.isNegative
+        let neutral = SIMD3<Double>(repeating: 1)
+        let gamma = active ? viewModel.params.scanner.negativeGamma(film: film) : neutral
+        let reference = active ? viewModel.params.scanner.referenceGamma(film: film) : neutral
+        return GammaPadView(
+            title: "R / B GAMMA",
+            vertical: active ? gammaRatio(0) : .constant(1),
+            horizontal: active ? gammaRatio(2) : .constant(1),
+            verticalLabel: "R",
+            horizontalLabel: "B",
+            readout: String(format: "R %.2f  B %.2f", gamma.x, gamma.z),
+            scale: .negative,
+            logExposure: film.data.logExposure,
+            densityCurves: film.data.densityCurves.map { row in
+                row.indices.map { $0 < 3 ? row[$0] * reference[$0] / gamma[$0] : row[$0] }
+            },
+            onEditing: { editing in
+                adjustingGamma = editing
+                if !editing { didUsePrintPad = true }
+            }
+        )
+        .disabled(!active)
+        .allowsHitTesting(active)
+        .opacity(active ? 1 : 0.5)
+    }
+
+    private func gammaSlider(_ title: LocalizedStringKey, channel: Int) -> some View {
+        let film = viewModel.params.film
+        return DarkroomSlider(
+            title: title,
+            value: Binding(
+                get: { viewModel.params.scanner.negativeGamma(film: film)[channel] },
+                set: { viewModel.params.scanner.setNegativeGamma($0, channel: channel, film: film) }
+            ),
+            range: ScannerParams.negativeGammaRange,
+            defaultValue: viewModel.params.scanner.referenceGamma(film: film)[channel],
+            format: "%.2f",
+            linkedPadActive: adjustingGamma && channel != 1
+        )
+    }
+
+    private func levelSlider(
+        _ title: LocalizedStringKey, shift: Binding<Double?>, initial: Double?, range: ClosedRange<Double>
+    ) -> some View {
+        let value = Binding<Double>(
+            get: { shift.wrappedValue ?? initial ?? 0 },
+            set: { position in
+                // Zero is a deliberate override even on a print whose starting position is zero.
+                if position == initial && position != 0 {
+                    shift.wrappedValue = nil
+                } else if abs(position) < 0.005 {
+                    shift.wrappedValue = 0
+                } else {
+                    shift.wrappedValue = position
+                }
+            }
+        )
+        // A flat tone curve or high gamma can put the starting position beyond the usual range.
+        let start = initial ?? 0
+        return DarkroomSlider(
+            title: title, value: value, range: min(range.lowerBound, start)...max(range.upperBound, start), defaultValue: initial,
+            format: "%+.2f", onReset: { shift.wrappedValue = nil }
+        )
+        .disabled(initial == nil || viewModel.bypassFilmSimulation)
+        .opacity(initial == nil ? 0.5 : 1)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -52,6 +135,39 @@ struct ScannerTabView: View {
                 )
             }
 
+            if viewModel.params.io.scanFilm {
+                DarkroomSection(
+                    title: "Color",
+                    systemImage: "paintpalette",
+                    isModified: viewModel.isScannerColorModified,
+                    onReset: { viewModel.resetScannerColorSection() }
+                ) {
+                    if !didUsePrintPad {
+                        Label("Press and hold, then drag", systemImage: "hand.draw")
+                            .font(DarkroomFont.note)
+                            .foregroundStyle(DarkroomTheme.textSecondary)
+                    }
+                    let showsGammaPad = !viewModel.params.film.isBW
+                    HStack(spacing: 10) {
+                        if showsGammaPad { gammaPad }
+                        FilterShiftControls(viewModel: viewModel, adjustingColor: $adjustingColor, part: .pad)
+                            .frame(maxWidth: showsGammaPad ? .infinity : 180)
+                    }
+                    FilterShiftControls(viewModel: viewModel, adjustingColor: $adjustingColor, part: .sliders)
+                    if viewModel.params.film.isNegative {
+                        if viewModel.params.film.isBW {
+                            gammaSlider("Gamma", channel: 1)
+                        } else {
+                            ExpertDisclosure {
+                                gammaSlider("Red Gamma", channel: 0)
+                                gammaSlider("Green Gamma", channel: 1)
+                                gammaSlider("Blue Gamma", channel: 2)
+                            }
+                        }
+                    }
+                }
+            }
+
             DarkroomSection(
                 title: "Tone & Balance",
                 systemImage: "slider.vertical.3",
@@ -72,33 +188,11 @@ struct ScannerTabView: View {
                 .disabled(toneDisabled)
                 .opacity(toneDisabled ? 0.5 : 1.0)
 
-                Group {
-                    DarkroomToggle(
-                        title: "White Point Correction",
-                        isOn: $viewModel.params.scanner.whiteCorrection
-                    )
-                    if viewModel.params.scanner.whiteCorrection {
-                        DarkroomSlider(
-                            title: "White Level",
-                            value: $viewModel.params.scanner.whiteLevel,
-                            range: 0.80...1.05,
-                            defaultValue: 0.98
-                        )
-                    }
-
-                    DarkroomToggle(
-                        title: "Black Point Correction",
-                        isOn: $viewModel.params.scanner.blackCorrection
-                    )
-                    if viewModel.params.scanner.blackCorrection {
-                        DarkroomSlider(
-                            title: "Black Level",
-                            value: $viewModel.params.scanner.blackLevel,
-                            range: 0.00...0.15,
-                            defaultValue: 0.01
-                        )
-                    }
-                }
+                let defaults = viewModel.levelEndpoints.map { viewModel.params.scanner.defaultLevelShifts(for: $0) }
+                levelSlider("White Level", shift: $viewModel.params.scanner.whiteLevelShift,
+                            initial: defaults?.white, range: -0.20...0.20)
+                levelSlider("Black Level", shift: $viewModel.params.scanner.blackLevelShift,
+                            initial: defaults?.black, range: -0.10...0.15)
             }
 
             DarkroomSection(

@@ -100,8 +100,9 @@ public enum ParamsBuilder {
             out.debug.deactivateSpatialEffects = true
             out.debug.deactivateStochasticEffects = true
             out.camera.autoExposure = false
-            out.scanner.whiteCorrection = false
-            out.scanner.blackCorrection = false
+            out.scanner.autoLevels = false
+            out.scanner.whiteLevelShift = 0
+            out.scanner.blackLevelShift = 0
             out.scanner.chromaNREnabled = false
             out.scanner.unsharpMaskEnabled = false
             out.scanner.unsharpMaskAmount = 0.0

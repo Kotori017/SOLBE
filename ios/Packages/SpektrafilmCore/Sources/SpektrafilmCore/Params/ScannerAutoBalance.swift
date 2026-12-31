@@ -145,9 +145,7 @@ public enum ScannerAutoBalance {
         return out
     }
 
-    /// Computes the post-tone-curve affine luminance map `y' = scaleM * y + offsetQ` for scanner
-    /// Black Point / White Point level correction (`blackCorrection`, `whiteCorrection`, `blackLevel`,
-    /// `whiteLevel`) strictly after LATD auto-balance and the output S-curve, mirroring the Print path.
+    /// Map luminance after LATD auto-balance and the output S-curve.
     public static func applyBlackWhiteLevels(
         balanceGain: SIMD3<Double>,
         balanceOffset: SIMD3<Double>,
@@ -161,10 +159,7 @@ public enum ScannerAutoBalance {
         toneGamma: Double = 0.0,
         toneDMax: Double = 2.20,
         toneStrength: Double = 0.0
-    ) -> (scaleM: Double, offsetQ: Double) {
-        guard scanner.blackCorrection || scanner.whiteCorrection else {
-            return (1.0, 0.0)
-        }
+    ) -> (scaleM: Double, offsetQ: Double, endpoints: ScannerLevelEndpoints) {
         let lumaW = SIMD3<Double>(0.2126, 0.7152, 0.0722)
         let dBlackBand = isPositive ? filmMaxBandDensity : filmBaseBandDensity
         let tBlack = SIMD3<Double>(
@@ -231,17 +226,8 @@ public enum ScannerAutoBalance {
             yWhite = max(min(yMax, 1.0), yBlack + 0.1)
         }
 
-        var wLevel = CCTF.decodeSRGB(scanner.whiteLevel)
-        var bLevel = CCTF.decodeSRGB(scanner.blackLevel)
-        if scanner.blackCorrection && !scanner.whiteCorrection {
-            wLevel = yWhite
-        }
-        if scanner.whiteCorrection && !scanner.blackCorrection {
-            bLevel = yBlack
-        }
-        let m = (wLevel - bLevel) / (yWhite - yBlack + 1e-10)
-        let q = bLevel - m * yBlack
-        return (m, q)
+        let (m, q) = scanner.levelTransform(yWhite: yWhite, yBlack: yBlack)
+        return (m, q, ScannerLevelEndpoints(yWhite: yWhite, yBlack: yBlack))
     }
 
     /// Apply after LATD. Positive film uses T = 10^(-D), so a positive key subtracts density.

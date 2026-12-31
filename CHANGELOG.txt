@@ -1,3 +1,11 @@
+SOLBE 1.0.5 — 2027-01-01
+
+Updated negative direct-scan inversion from a fixed 0.62 gamma to per-stock, per-scanner red, green, and blue gamma values derived from the slope of standard-developed gray read through each scanner's spectral bands using each stock's characteristic curves and dye data. Gray color shifts across brightness levels are reduced, and negative direct scans look different from 1.0.4 even with the same settings; reversal direct scans and paper prints keep the same default look.
+Added Scanner tab controls to adjust those gamma defaults with an R / B Gamma pad moving red vertically and blue horizontally, plus red, green, and blue sliders under Expert. For reversal stocks, the pad is shown but disabled. For direct scans, moved the Y / M color pad and sliders from the Print tab to the Scanner tab.
+Replaced the white-point and black-point correction toggles with white-level and black-level sliders where 0 applies no correction. For direct scans, the initial position is computed per photo to match the 1.0.4 default correction, and double-tapping resets to that initial position.
+Fixed a bug where turning Digital Scan on and then off left a scanner selected while printing; turning it off now resets to no scanner.
+Previously imported .aar files continue to work.
+
 SOLBE 1.0.4 — 2027-01-01
 
 Updated lens cards to show manufacturer on the top line, lens name and wide-open f-number in the middle, and sensor format with 35mm-equivalent focal length on the bottom (omitting the equivalent focal length for Full Frame).
