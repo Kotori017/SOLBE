@@ -12,8 +12,10 @@ struct ExportSheetView: View {
     @AppStorage(ExportPreferenceKeys.autoDownscaleHighRes) private var autoDownscaleHighRes: Bool = false
     @AppStorage(ExportPreferenceKeys.memorySafetyGuard) private var memorySafetyEnabled: Bool = false
     @AppStorage(ExportPreferenceKeys.includeDepthMap) private var includeDepthMap: Bool = false
+    #if os(iOS)
     @State private var shareURLs: [URL] = []
     @State private var showShareSheet = false
+    #endif
     @State private var showLastExport = false
     @State private var exportError: String?
     @State private var estimatedBytes: Int64?
@@ -158,6 +160,9 @@ struct ExportSheetView: View {
         .sheet(isPresented: $showLastExport) {
             BenchmarkSheetView(viewModel: viewModel)
         }
+        #if os(macOS)
+        .frame(width: 460, height: 640)
+        #else
         .sheet(isPresented: $showShareSheet) {
             if !shareURLs.isEmpty {
                 ShareSheet(activityItems: shareURLs) {
@@ -169,6 +174,7 @@ struct ExportSheetView: View {
                 }
             }
         }
+        #endif
         .alert("Export Failed", isPresented: Binding(
             get: { exportError != nil },
             set: { if !$0 { exportError = nil } }
@@ -595,12 +601,23 @@ struct ExportSheetView: View {
 
                 Button {
                     DarkroomHaptics.tick()
+                    #if os(macOS)
+                    guard let destination = ExportDestinationPanel.choose(
+                        baseName: viewModel.exportBaseName, format: selectedFormat
+                    ) else { return }
+                    viewModel.beginExport { await runFolderExport(to: destination) }
+                    #else
                     viewModel.beginExport { await runShareExport() }
+                    #endif
                 } label: {
                     HStack(spacing: 7) {
                         Image(systemName: "square.and.arrow.up")
                             .font(.system(size: 12.5, weight: .medium))
+                        #if os(macOS)
+                        Text("Save to Folder…")
+                        #else
                         Text("Share / Save to Files")
+                        #endif
                             .font(.system(size: 13, weight: .medium))
                     }
                     .frame(maxWidth: .infinity)
@@ -646,6 +663,26 @@ struct ExportSheetView: View {
         }
     }
 
+    #if os(macOS)
+    private func runFolderExport(to destination: URL) async {
+        do {
+            let urls = try await viewModel.exportToTemporaryFile(
+                format: selectedFormat,
+                colorSpace: selectedColorSpace,
+                quality: quality,
+                autoDownscaleHighRes: autoDownscaleHighRes,
+                memorySafetyEnabled: memorySafetyEnabled,
+                includeDepthMap: viewModel.lensSettings.isActive && includeDepthMap
+            )
+            try ExportDestinationPanel.move(urls, to: destination)
+            dismiss()
+        } catch {
+            if !(error is CancellationError) {
+                exportError = EditorViewModel.userMessage(for: error)
+            }
+        }
+    }
+    #else
     private func runShareExport() async {
         do {
             let urls = try await viewModel.exportToTemporaryFile(
@@ -664,6 +701,7 @@ struct ExportSheetView: View {
             }
         }
     }
+    #endif
 }
 
 // MARK: - Darkroom Instrument Circular Export Progress Overlay

@@ -4,7 +4,9 @@ import Metal
 import OpticalBokehKit
 import SpektrafilmCore
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 @MainActor
 @Observable
@@ -65,11 +67,22 @@ final class LensStudioViewModel {
     @ObservationIgnored private var renderTask: Task<Void, Never>?
     @ObservationIgnored private var activePreviewWork: Task<LensPreviewFrame, Error>?
 
+    /// Off on the Mac, where opening the lens controls must not switch a lens on.
+    @ObservationIgnored private let autoSelectsLens: Bool
+    /// Off on the Mac, where the editor's own render shows the lens.
+    @ObservationIgnored private let rendersPreview: Bool
+
     var originalImage: UIImage { snapshot.originalImage }
     var exif: OpticalEXIFMetadata { snapshot.exif }
 
-    init(snapshot: EditorViewModel.LensStudioInputSnapshot) {
+    init(
+        snapshot: EditorViewModel.LensStudioInputSnapshot,
+        autoSelectsLens: Bool = true,
+        rendersPreview: Bool = true
+    ) {
         self.snapshot = snapshot
+        self.autoSelectsLens = autoSelectsLens
+        self.rendersPreview = rendersPreview
         let lenses = LensEmulationEngine.shared.availableCatalogEntries
         let models = LensEmulationEngine.shared.depthModels
         let hasLaMa = DepthModelStore.installedInpaintModelURL != nil
@@ -78,7 +91,7 @@ final class LensStudioViewModel {
         self.hasInpaintModel = hasLaMa
 
         var initial = snapshot.currentSettings
-        if initial.selectedLensID == nil,
+        if autoSelectsLens, initial.selectedLensID == nil,
            let bestMatch = LensCatalogEntry.closest(
                toFocalLength35mmEquiv: Double(snapshot.exif.effectiveFocalLength35mmEquiv),
                in: lenses
@@ -98,7 +111,7 @@ final class LensStudioViewModel {
     private func refreshAvailableLenses() {
         let lenses = LensEmulationEngine.shared.availableCatalogEntries
         availableLenses = lenses
-        guard draft.selectedLensID == nil,
+        guard autoSelectsLens, draft.selectedLensID == nil,
               let bestMatch = LensCatalogEntry.closest(
                   toFocalLength35mmEquiv: Double(snapshot.exif.effectiveFocalLength35mmEquiv),
                   in: lenses
@@ -108,6 +121,14 @@ final class LensStudioViewModel {
         updated.fNumber = Self.clampedFNumber(updated.fNumber, for: bestMatch)
         suppressUpdates = true
         draft = updated
+        suppressUpdates = false
+    }
+
+    /// Takes over settings changed elsewhere (undo, paste, reset) without treating them as an edit here.
+    func syncDraft(_ settings: LensEmulationSettings) {
+        guard draft != settings else { return }
+        suppressUpdates = true
+        draft = settings
         suppressUpdates = false
     }
 
@@ -357,7 +378,7 @@ final class LensStudioViewModel {
         let targetVariant = neededKey.variant
         do {
             // 1. Upload linear RAW preview buffer to GPU Linear Display P3 texture once
-            if sourceLinearP3Texture == nil {
+            if rendersPreview, sourceLinearP3Texture == nil {
                 let tex = try await Task.detached(priority: .userInitiated) {
                     try LensEmulationEngine.shared.uploadToLinearP3Texture(
                         buffer: snap.previewBuffer,
@@ -408,7 +429,7 @@ final class LensStudioViewModel {
     private func scheduleRender(immediate: Bool) {
         renderTask?.cancel()
         activePreviewWork?.cancel()
-        guard draft.isActive,
+        guard rendersPreview, draft.isActive,
               let srcTex = sourceLinearP3Texture,
               let depthTex = currentDepthTexture else {
             return

@@ -13,6 +13,9 @@
 		FE572A32A85A60FA124E8256 /* EditorPreferenceKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DB087DB2A39D0B90A7F6C5F /* EditorPreferenceKeys.swift */; };
 		F77C60A4B304F2BD7D18D531 /* LensCatalogEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92B1D03A5E17AF0B74957E36 /* LensCatalogEntry.swift */; };
 		5ADE263EBDF9448EC7F804BB /* LensEmulationSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61381FB09DC9129F81B58995 /* LensEmulationSettings.swift */; };
+		617CCFE3391219DF13A77A8C /* PhotoEdit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67F433171701CC3D32C228DC /* PhotoEdit.swift */; };
+		4A55B7DD10CFCF5122B30622 /* PlatformImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFC4B5E96ABA0E6C2953BDAD /* PlatformImage.swift */; };
+		E15E8B608E963AA65979C9FF /* PlatformServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37155C6ED72E712D3453193 /* PlatformServices.swift */; };
 		F3D002E979FC643AF9CA9A5B /* DepthModelStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C9B9A04AD65C91407925DDD /* DepthModelStore.swift */; };
 		050E1DD734456286D0EF0E91 /* ExportDurationEstimator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B91ADDE4CFB2A656C0D1D1B2 /* ExportDurationEstimator.swift */; };
 		99C18C4C1C977F558FD48E98 /* ImagePixelConverter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49CD203EFDE3346868928906 /* ImagePixelConverter.swift */; };
@@ -78,6 +81,9 @@
 		8DB087DB2A39D0B90A7F6C5F /* EditorPreferenceKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorPreferenceKeys.swift; sourceTree = "<group>"; };
 		92B1D03A5E17AF0B74957E36 /* LensCatalogEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LensCatalogEntry.swift; sourceTree = "<group>"; };
 		61381FB09DC9129F81B58995 /* LensEmulationSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LensEmulationSettings.swift; sourceTree = "<group>"; };
+		67F433171701CC3D32C228DC /* PhotoEdit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoEdit.swift; sourceTree = "<group>"; };
+		BFC4B5E96ABA0E6C2953BDAD /* PlatformImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformImage.swift; sourceTree = "<group>"; };
+		A37155C6ED72E712D3453193 /* PlatformServices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformServices.swift; sourceTree = "<group>"; };
 		8C9B9A04AD65C91407925DDD /* DepthModelStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DepthModelStore.swift; sourceTree = "<group>"; };
 		B91ADDE4CFB2A656C0D1D1B2 /* ExportDurationEstimator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportDurationEstimator.swift; sourceTree = "<group>"; };
 		49CD203EFDE3346868928906 /* ImagePixelConverter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImagePixelConverter.swift; sourceTree = "<group>"; };
@@ -171,6 +177,7 @@
 			isa = PBXGroup;
 			children = (
 				F54F6481D4E7AFF3BDB56164 /* Models */,
+				B23FE49E9E945CD19C53FFDF /* Platform */,
 				CF148AFE6A6182361DCCDD07 /* Resources */,
 				165A0982A98C5B2D11EC8C0F /* Services */,
 				358BDF92DDF139101422EA82 /* ViewModels */,
@@ -189,8 +196,18 @@
 				8DB087DB2A39D0B90A7F6C5F /* EditorPreferenceKeys.swift */,
 				92B1D03A5E17AF0B74957E36 /* LensCatalogEntry.swift */,
 				61381FB09DC9129F81B58995 /* LensEmulationSettings.swift */,
+				67F433171701CC3D32C228DC /* PhotoEdit.swift */,
 			);
 			path = Models;
+			sourceTree = "<group>";
+		};
+		B23FE49E9E945CD19C53FFDF /* Platform */ = {
+			isa = PBXGroup;
+			children = (
+				BFC4B5E96ABA0E6C2953BDAD /* PlatformImage.swift */,
+				A37155C6ED72E712D3453193 /* PlatformServices.swift */,
+			);
+			path = Platform;
 			sourceTree = "<group>";
 		};
 		CF148AFE6A6182361DCCDD07 /* Resources */ = {
@@ -408,6 +425,9 @@
 				FE572A32A85A60FA124E8256 /* EditorPreferenceKeys.swift in Sources */,
 				F77C60A4B304F2BD7D18D531 /* LensCatalogEntry.swift in Sources */,
 				5ADE263EBDF9448EC7F804BB /* LensEmulationSettings.swift in Sources */,
+				617CCFE3391219DF13A77A8C /* PhotoEdit.swift in Sources */,
+				4A55B7DD10CFCF5122B30622 /* PlatformImage.swift in Sources */,
+				E15E8B608E963AA65979C9FF /* PlatformServices.swift in Sources */,
 				F3D002E979FC643AF9CA9A5B /* DepthModelStore.swift in Sources */,
 				050E1DD734456286D0EF0E91 /* ExportDurationEstimator.swift in Sources */,
 				99C18C4C1C977F558FD48E98 /* ImagePixelConverter.swift in Sources */,

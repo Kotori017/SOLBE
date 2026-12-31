@@ -3,7 +3,7 @@ import Foundation
 import OpticalBokehKit
 
 /// Non-destructive physical lens emulation settings inserted before film simulation in Linear Display P3 HDR.
-struct LensEmulationSettings: Equatable, Sendable, Encodable {
+struct LensEmulationSettings: Equatable, Sendable, Codable {
     var selectedLensID: String? = nil
     var focusPoint: CGPoint = CGPoint(x: 0.5, y: 0.5)
     var fNumber: Double = 2.0

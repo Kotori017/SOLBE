@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Generate ios/SOLBE.xcodeproj for SOLBE iOS without external tools."""
+"""Generate ios/SOLBE.xcodeproj (iPhone) and ios/SOLBEMac.xcodeproj (Mac) without external tools."""
 
 from __future__ import annotations
 
 import hashlib
 import os
+from dataclasses import dataclass, field
 from pathlib import Path
 
 IOS_DIR = Path(__file__).resolve().parent.parent
@@ -14,12 +15,63 @@ LOCAL_PACKAGES: list[tuple[str, str]] = [
     ("../OpticalBokehKit", "OpticalBokehKit"),
 ]
 OPAQUE_RESOURCE_FOLDERS = {"LensPacks", "CoreMLModels"}
-XCODEPROJ_DIR = IOS_DIR / "SOLBE.xcodeproj"
-PBXPROJ_PATH = XCODEPROJ_DIR / "project.pbxproj"
-SCHEME_DIR = XCODEPROJ_DIR / "xcshareddata" / "xcschemes"
-SCHEME_PATH = SCHEME_DIR / "SOLBE.xcscheme"
 # Requests com.apple.developer.kernel.increased-memory-limit for full-resolution 48MP exports.
 ENTITLEMENTS_REL_PATH = "SOLBEApp/SOLBE.entitlements"
+
+
+@dataclass(frozen=True)
+class App:
+    """One generated project. A setting of None in an override removes the iPhone value."""
+
+    project: str
+    source_dirs: tuple[Path, ...]
+    packages: tuple[tuple[str, str], ...]
+    excluded: frozenset[str] = frozenset()
+    project_overrides: dict[str, str | None] = field(default_factory=dict)
+    target_overrides: dict[str, str | list[str] | None] = field(default_factory=dict)
+
+
+IPHONE_APP = App("SOLBE", (APP_DIR,), tuple(LOCAL_PACKAGES))
+
+# The Mac app shares everything in SOLBEApp except the iPhone's root layout, canvases and app files.
+MAC_APP = App(
+    "SOLBEMac",
+    (APP_DIR, IOS_DIR / "SOLBEMac"),
+    (*LOCAL_PACKAGES, ("Packages/SOLBELibrary", "SOLBELibrary")),
+    excluded=frozenset({
+        "SOLBEApp/SOLBEApp.swift",
+        "SOLBEApp/Info.plist",
+        "SOLBEApp/Resources/Assets.xcassets",
+        "SOLBEApp/Views/DarkroomRootView.swift",
+        "SOLBEApp/Views/PreviewCanvasView.swift",
+        "SOLBEApp/Views/LensStudio/LensStudioCanvasView.swift",
+        "SOLBEApp/Views/Components/ShareSheet.swift",
+    }),
+    project_overrides={
+        "IPHONEOS_DEPLOYMENT_TARGET": None,
+        "TARGETED_DEVICE_FAMILY": None,
+        "MACOSX_DEPLOYMENT_TARGET": "26.0",
+        "ARCHS": "arm64",
+        "SDKROOT": "macosx",
+        "SUPPORTED_PLATFORMS": "macosx",
+    },
+    target_overrides={
+        "IPHONEOS_DEPLOYMENT_TARGET": None,
+        "TARGETED_DEVICE_FAMILY": None,
+        "CODE_SIGN_ENTITLEMENTS": None,
+        "CODE_SIGN_IDENTITY": "-",
+        "COMBINE_HIDPI_IMAGES": "YES",
+        "LD_RUNPATH_SEARCH_PATHS": ["$(inherited)", "@executable_path/../Frameworks"],
+        "MACOSX_DEPLOYMENT_TARGET": "26.0",
+        "PRODUCT_BUNDLE_IDENTIFIER": "io.github.kotori017.solbe-mac",
+        "SUPPORTED_PLATFORMS": "macosx",
+    },
+)
+
+
+def with_overrides(settings: dict, overrides: dict) -> dict:
+    merged = {**settings, **overrides}
+    return {key: value for key, value in merged.items() if value is not None}
 
 
 def make_id(key: str) -> str:
@@ -36,10 +88,14 @@ def pbx_quote(value: str) -> str:
     return f'"{escaped}"'
 
 
-def collect_app_files() -> tuple[list[Path], Path | None, list[Path], list[Path], Path | None]:
-    """Scan SOLBEApp for Swift sources, Assets.xcassets, folder resources, xcstrings, and Info.plist."""
-    if not APP_DIR.exists():
-        raise FileNotFoundError(f"Missing SOLBEApp directory at {APP_DIR}")
+def collect_app_files(app: App) -> tuple[list[Path], Path | None, list[Path], list[Path], Path | None]:
+    """Scan the app's folders for Swift sources, Assets.xcassets, folder resources, xcstrings, and Info.plist."""
+    for source_dir in app.source_dirs:
+        if not source_dir.exists():
+            raise FileNotFoundError(f"Missing source directory at {source_dir}")
+
+    def is_excluded(path: Path) -> bool:
+        return path.relative_to(IOS_DIR).as_posix() in app.excluded
 
     swift_files: list[Path] = []
     assets_dir: Path | None = None
@@ -47,11 +103,12 @@ def collect_app_files() -> tuple[list[Path], Path | None, list[Path], list[Path]
     xcstrings_files: list[Path] = []
     info_plist: Path | None = None
 
-    for root, dirs, files in os.walk(APP_DIR):
+    for root, dirs, files in (entry for source_dir in app.source_dirs for entry in os.walk(source_dir)):
         root_path = Path(root)
         # Do not descend into .xcassets or opaque resource bundles/folders
         if "Assets.xcassets" in dirs:
-            assets_dir = root_path / "Assets.xcassets"
+            if not is_excluded(root_path / "Assets.xcassets"):
+                assets_dir = root_path / "Assets.xcassets"
             dirs.remove("Assets.xcassets")
         for folder_name in sorted(OPAQUE_RESOURCE_FOLDERS):
             if folder_name in dirs:
@@ -60,6 +117,8 @@ def collect_app_files() -> tuple[list[Path], Path | None, list[Path], list[Path]
         dirs.sort()
         for fname in sorted(files):
             fpath = root_path / fname
+            if is_excluded(fpath):
+                continue
             if fname.endswith(".swift"):
                 swift_files.append(fpath)
             elif fname.endswith(".xcstrings"):
@@ -117,10 +176,10 @@ def build_group_tree(
     return groups, file_refs
 
 
-def generate_pbxproj() -> str:
-    swift_files, assets_dir, resource_folders, xcstrings_files, info_plist = collect_app_files()
+def generate_pbxproj(app: App) -> tuple[str, str]:
+    swift_files, assets_dir, resource_folders, xcstrings_files, info_plist = collect_app_files(app)
     if not swift_files:
-        raise RuntimeError(f"No .swift files found under {APP_DIR}")
+        raise RuntimeError(f"No .swift files found for {app.project}")
 
     # Track all file references under SOLBEApp
     all_files: list[tuple[Path, str, str]] = []
@@ -173,7 +232,7 @@ def generate_pbxproj() -> str:
             make_id(f"pkgprod:{product_name}"),
             make_id(f"buildfile:pkg:{product_name}"),
         )
-        for rel_path, product_name in LOCAL_PACKAGES
+        for rel_path, product_name in app.packages
     ]
 
     # Add Products group to root group
@@ -457,6 +516,8 @@ def generate_pbxproj() -> str:
         "TARGETED_DEVICE_FAMILY": "1,2",
     }
 
+    common_project_settings = with_overrides(common_project_settings, app.project_overrides)
+
     proj_debug = {
         **common_project_settings,
         "DEBUG_INFORMATION_FORMAT": "dwarf",
@@ -495,6 +556,7 @@ def generate_pbxproj() -> str:
         "SWIFT_VERSION": "5.9",
         "TARGETED_DEVICE_FAMILY": "1,2",
     }
+    target_common = with_overrides(target_common, app.target_overrides)
 
     lines.append("/* Begin XCBuildConfiguration section */")
     lines.extend(render_cfg(proj_debug_cfg_id, "Debug", proj_debug))
@@ -567,7 +629,7 @@ def generate_pbxproj() -> str:
     return "\n".join(lines), target_id
 
 
-def generate_scheme(target_id: str) -> str:
+def generate_scheme(app: App, target_id: str) -> str:
     return f"""<?xml version="1.0" encoding="UTF-8"?>
 <Scheme
    LastUpgradeVersion = "1600"
@@ -588,7 +650,7 @@ def generate_scheme(target_id: str) -> str:
                BlueprintIdentifier = "{target_id}"
                BuildableName = "SOLBE.app"
                BlueprintName = "SOLBE"
-               ReferencedContainer = "container:SOLBE.xcodeproj">
+               ReferencedContainer = "container:{app.project}.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -617,7 +679,7 @@ def generate_scheme(target_id: str) -> str:
             BlueprintIdentifier = "{target_id}"
             BuildableName = "SOLBE.app"
             BlueprintName = "SOLBE"
-            ReferencedContainer = "container:SOLBE.xcodeproj">
+            ReferencedContainer = "container:{app.project}.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -634,7 +696,7 @@ def generate_scheme(target_id: str) -> str:
             BlueprintIdentifier = "{target_id}"
             BuildableName = "SOLBE.app"
             BlueprintName = "SOLBE"
-            ReferencedContainer = "container:SOLBE.xcodeproj">
+            ReferencedContainer = "container:{app.project}.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>
@@ -650,11 +712,16 @@ def generate_scheme(target_id: str) -> str:
 
 
 def main() -> None:
-    pbxproj_content, target_id = generate_pbxproj()
-    SCHEME_DIR.mkdir(parents=True, exist_ok=True)
-    PBXPROJ_PATH.write_text(pbxproj_content, encoding="utf-8", newline="\n")
-    SCHEME_PATH.write_text(generate_scheme(target_id), encoding="utf-8", newline="\n")
-    print(f"Generated {XCODEPROJ_DIR}")
+    for app in (IPHONE_APP, MAC_APP):
+        xcodeproj_dir = IOS_DIR / f"{app.project}.xcodeproj"
+        scheme_dir = xcodeproj_dir / "xcshareddata" / "xcschemes"
+        pbxproj_content, target_id = generate_pbxproj(app)
+        scheme_dir.mkdir(parents=True, exist_ok=True)
+        (xcodeproj_dir / "project.pbxproj").write_text(pbxproj_content, encoding="utf-8", newline="\n")
+        (scheme_dir / f"{app.project}.xcscheme").write_text(
+            generate_scheme(app, target_id), encoding="utf-8", newline="\n"
+        )
+        print(f"Generated {xcodeproj_dir}")
 
 
 if __name__ == "__main__":

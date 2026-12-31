@@ -4,15 +4,25 @@ import Observation
 import OpticalBokehKit
 import SpektrafilmCore
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 @MainActor
 @Observable
 final class EditorViewModel {
     nonisolated static let minPreviewLongEdge = 1200
-    nonisolated static let maxPreviewLongEdge = 2560
     /// Preview long-edge buckets; the preview is re-decoded only when the bucket changes.
+    #if os(macOS)
+    nonisolated static let previewLongEdgeBuckets: [Int] = {
+        let base = [1200, 1600, 2048, 2560]
+        // An 8 GB Mac keeps the iPhone ceiling.
+        return ProcessInfo.processInfo.physicalMemory > 9_000_000_000 ? base + [3840, 5120] : base
+    }()
+    #else
     nonisolated static let previewLongEdgeBuckets = [1200, 1600, 2048, 2560]
+    #endif
+    nonisolated static let maxPreviewLongEdge = previewLongEdgeBuckets.last ?? 2560
     /// Reduced long edges tried, in order, when a full-resolution export does not fit in memory.
     nonisolated static let reducedExportLongEdges = [6048, 4032, 3024]
     /// Rough peak bytes per pixel of a full-resolution export (decode + Metal pipeline + encode).
@@ -79,9 +89,9 @@ final class EditorViewModel {
     internal var supportsAppleBypass = false
 
     internal var usesAppleBypass: Bool { bypassFilmSimulation && supportsAppleBypass }
-    private var bypassToneOverrides: RAWBypassToneOverrides?
+    internal var bypassToneOverrides: RAWBypassToneOverrides?
 
-    struct RAWBypassToneOverrides: Equatable, Sendable {
+    struct RAWBypassToneOverrides: Codable, Equatable, Sendable {
         var exposureEV: Double
         var localToneMapAmount: Double
         var boostAmount: Double
@@ -250,6 +260,9 @@ final class EditorViewModel {
     /// Final memory trace snapshot retained after export finishes for the Benchmark Log card.
     var lastExportMemorySnapshot: ExportMemoryTraceSnapshot?
 
+    /// File name without extension offered when exporting to a folder (Mac).
+    var exportBaseName = "SOLBE"
+
     var nativeWidth: Int = 0
     var nativeHeight: Int = 0
     internal var currentMetadata: ImageMetadata?
@@ -266,7 +279,7 @@ final class EditorViewModel {
     /// decoder (never crossing between camera-native profiles and generic `.dng` decoders).
     var isAutoRAW9ExportActive: Bool {
         guard sourceKind == .bayerRAW, proRAWParams.decoderVersion == nil else { return false }
-        if #available(iOS 27.0, *) {
+        if #available(iOS 27.0, macOS 27.0, *) {
             return ProRAWDecoder.matchingRAW9Version(
                 for: rawDecoderVersion,
                 in: supportedRAWDecoderVersions
@@ -336,7 +349,7 @@ final class EditorViewModel {
     @ObservationIgnored private var memoryWarningRevision: Int?
     @ObservationIgnored internal var cachedBaselineStockKey: String?
     @ObservationIgnored internal var cachedBaselineParams: RuntimePhotoParams?
-    @ObservationIgnored internal var memoryWarningObserver: NSObjectProtocol?
+    @ObservationIgnored internal var memoryWarningObserver: Any?
 
     struct DepthCacheKey: Equatable, Sendable {
         let modelRevision = LensEmulationEngine.shared.depthModelRevision
@@ -475,14 +488,8 @@ final class EditorViewModel {
             ImportStagingStore.purgeStaleStagedImports(olderThan: 24 * 60 * 60)
             ImportStagingStore.purgeExports()
         }
-        memoryWarningObserver = NotificationCenter.default.addObserver(
-            forName: UIApplication.didReceiveMemoryWarningNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.handleMemoryWarning()
-            }
+        memoryWarningObserver = MemoryPressure.observe { [weak self] in
+            self?.handleMemoryWarning()
         }
     }
 

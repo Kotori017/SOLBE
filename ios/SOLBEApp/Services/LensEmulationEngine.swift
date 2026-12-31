@@ -6,7 +6,9 @@ import Foundation
 import Metal
 import OpticalBokehKit
 import SpektrafilmCore
+#if canImport(UIKit)
 import UIKit
+#endif
 import os
 
 private struct BridgeConvertUniforms {
@@ -345,7 +347,7 @@ final class LensEmulationEngine: @unchecked Sendable {
 
     private func depthManager(for resolved: LensDepthVariant) throws -> DepthPro2ModelManager {
         if resolved == .huge2560 {
-            let available = os_proc_available_memory()
+            let available = ProcessMemoryBudget.available()
             // Mac QA measured approximately 4.2 GiB peak for 2560. A zero budget means unknown.
             if available > 0, Double(available) < 4.2 * 1024 * 1024 * 1024 {
                 throw LensEmulationError.insufficientDepthMemory

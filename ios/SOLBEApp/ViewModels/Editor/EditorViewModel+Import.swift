@@ -136,7 +136,9 @@ extension EditorViewModel {
         }
     }
 
-    func importFromFileURL(_ url: URL) async {
+    /// Returns true when the photo was loaded and is the current one.
+    @discardableResult
+    func importFromFileURL(_ url: URL, policy: LoadEditPolicy = .carryOver, hooks: LoadHooks = LoadHooks()) async -> Bool {
         let generation = beginLoad()
         errorMessage = nil
 
@@ -171,36 +173,53 @@ extension EditorViewModel {
             }
         } catch {
             try? FileManager.default.removeItem(at: stagedURL)
-            guard generation == loadGeneration else { return }
+            guard generation == loadGeneration else { return false }
             finishLoad()
             if !(error is CancellationError) {
                 errorMessage = Self.userMessage(for: error)
             }
             resyncPreviewAfterFailedLoad()
-            return
+            return false
         }
-        await loadImage(from: .fileURL(stagedURL), isSample: false, generation: generation)
+        return await loadImage(from: .fileURL(stagedURL), isSample: false, generation: generation,
+                               policy: policy, hooks: hooks)
     }
 
-    internal func loadImage(from source: ActiveImageSource, isSample: Bool, generation: Int) async {
+    @discardableResult
+    internal func loadImage(
+        from source: ActiveImageSource, isSample: Bool, generation: Int,
+        policy: LoadEditPolicy = .carryOver, hooks: LoadHooks = LoadHooks()
+    ) async -> Bool {
         guard generation == loadGeneration else {
             discardStagedFile(of: source)
-            return
+            return false
         }
         decodeTask?.cancel()
         renderTask?.cancel()
         isDecodingRAW = true
         isRendering = false
 
-        let meteringParams = params
         let maxLongEdge = previewLongEdge
+        let restored = policy.restored
 
         do {
+            let startParams: RuntimePhotoParams
+            switch policy {
+            case .carryOver: startParams = params
+            case .defaults: startParams = Self.makeDefaultParams()
+            case .restore(let edit): startParams = try edit.resolvedParams(live: params)
+            }
+            let meteringParams = startParams
             // Policy: initial preview always decodes with RAW 8 (`preferLatestDecoder: false`) for both
             // stacked RAW (ProRAW / LinearRaw) and Bayer RAW so import & interactive editing stay fast.
             let useLatestDecoder = false
             // Decode into locals; nothing committed until the decode has succeeded and is still current.
-            let bypassFilm = bypassFilmSimulation
+            let bypassFilm: Bool
+            switch policy {
+            case .carryOver: bypassFilm = bypassFilmSimulation
+            case .defaults: bypassFilm = false
+            case .restore(let edit): bypassFilm = edit.bypassesFilm
+            }
             let (decoded, profile, base, preview, appleBypassSupported, effectiveParams, meter, filmEV) = try await Self.runDetached {
                 try Task.checkCancellation()
                 let profile = isSample ? nil : Self.extractDNGProfile(source: source)
@@ -209,13 +228,18 @@ extension EditorViewModel {
                 let meter = try Self.makeFilmMeter(source: source, profile: profile)
                 try Task.checkCancellation()
                 var initial = meteringParams
-                initial.io.filmAspectRatio = meter.aspect
+                if restored == nil { initial.io.filmAspectRatio = meter.aspect }
                 let filmEV = meter.ev(for: initial)
                 var effectiveParams = Self.defaultProRAWParams(
                     forBypass: bypassFilm, hasGainTable: profile?.hasUsableGainTable == true,
                     supportsAppleBypass: appleBypassSupported
                 )
                 if !bypassFilm { effectiveParams.exposureEV = filmEV }
+                if let restored {
+                    effectiveParams = bypassFilm
+                        ? (restored.bypassTone ?? RAWBypassToneOverrides(effectiveParams)).applying(to: restored.raw)
+                        : restored.raw
+                }
                 let appleBypass = bypassFilm && appleBypassSupported
                 let applier = (appleBypass ? nil : profile).map {
                     DNGProfileApplier(profile: $0, bypassFilm: bypassFilm,
@@ -238,7 +262,7 @@ extension EditorViewModel {
             }
             guard generation == loadGeneration else {
                 discardStagedFile(of: source)
-                return
+                return false
             }
 
             let origImage = try await Self.runDetached {
@@ -250,9 +274,10 @@ extension EditorViewModel {
             }
             guard generation == loadGeneration else {
                 discardStagedFile(of: source)
-                return
+                return false
             }
 
+            hooks.willReplace()
             // Drop any slider-triggered decode for the previous image before committing.
             decodeTask?.cancel()
             decodeTask = nil
@@ -268,17 +293,21 @@ extension EditorViewModel {
             sourceRevision &+= 1
 
             suppressReactiveUpdates = true
+            if case .carryOver = policy {} else {
+                params = startParams
+                bypassFilmSimulation = bypassFilm
+            }
             filmMeter = meter
             initialFilmEV = filmEV
-            proRAWParams = ProRAWDecodeParams(exposureEV: filmEV)
-            clearRAWBypassToneOverrides()
+            proRAWParams = restored?.raw ?? ProRAWDecodeParams(exposureEV: filmEV)
+            bypassToneOverrides = restored?.bypassTone
             sourceKind = isSample ? .sample : Self.mapKind(decoded.kind)
             isLocalToneMapSupported = isSample ? false : decoded.isLocalToneMapSupported
             asShotTemperature = decoded.asShotTemperature ?? 5500.0
             asShotTint = decoded.asShotTint ?? 0.0
             currentMetadata = decoded.metadata
             opticalEXIF = LensEmulationEngine.extractOpticalEXIF(from: decoded.metadata)
-            lensSettings = LensEmulationSettings.makeDefault()
+            lensSettings = restored?.lens ?? LensEmulationSettings.makeDefault()
             resolvedFocusDistanceMeters = nil
             cachedPreviewBokehKey = nil
             cachedPreviewBokehBuffer = nil
@@ -288,8 +317,10 @@ extension EditorViewModel {
             supportedRAWDecoderVersions = isSample ? [] : decoded.supportedDecoderVersions
             nativeWidth = decoded.nativeWidth
             nativeHeight = decoded.nativeHeight
-            params.io.filmAspectRatio = defaultFilmAspectRatio
-            params.camera.autoExposure = false
+            if restored == nil {
+                params.io.filmAspectRatio = defaultFilmAspectRatio
+                params.camera.autoExposure = false
+            }
             previewInputBuffer = preview
             decodedPreviewLongEdge = maxLongEdge
             decodedProRAWParams = effectiveParams
@@ -302,23 +333,28 @@ extension EditorViewModel {
 
             originalUIImage = origImage
             finishLoad()
+            hooks.didReplace()
             // Always render the committed buffer right away (never keep the previous photo's render
             // on screen), then refine at the new size bucket if the canvas changed during the load.
             scheduleSimulation(immediate: true)
             if previewLongEdge != decodedPreviewLongEdge || (bypassChangesRAWDecode && bypassFilm != bypassFilmSimulation) {
                 scheduleRAWDecodeAndSimulate()
+            } else if let version = proRAWParams.decoderVersion, ProRAWDecoder.isRAW9Version(version) {
+                scheduleRAWDecodeAndSimulate(immediate: true, ensureResources: true)
             }
             schedulePreviewDepthPrewarm()
+            return true
         } catch {
             discardStagedFile(of: source)
             // A superseded load stays silent and leaves the busy state to the newer load.
-            guard generation == loadGeneration else { return }
+            guard generation == loadGeneration else { return false }
             finishLoad()
             if !(error is CancellationError) {
                 errorMessage = Self.userMessage(for: error)
             }
             // Keep the previous image: restart the decode/render that was cancelled for it.
             resyncPreviewAfterFailedLoad()
+            return false
         }
     }
 

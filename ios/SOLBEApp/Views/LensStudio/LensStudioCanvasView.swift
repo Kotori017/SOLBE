@@ -1,6 +1,8 @@
 import OpticalBokehKit
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 // MARK: - Interactive Tap-to-Focus Canvas
 

@@ -1,12 +1,16 @@
 import OpticalBokehKit
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 struct LensStudioView: View {
     @Bindable var editorViewModel: EditorViewModel
+    #if os(iOS)
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    #endif
 
     @State internal var studioVM: LensStudioViewModel
     @State internal var showOpticalCharacter = false
@@ -32,7 +36,30 @@ struct LensStudioView: View {
         self._studioVM = State(initialValue: LensStudioViewModel(snapshot: snapshot))
     }
 
+    #if os(macOS)
+    /// The Mac shows only the controls, inside its inspector; the main canvas shows the photo.
+    init(editorViewModel: EditorViewModel, studioVM: LensStudioViewModel) {
+        self.editorViewModel = editorViewModel
+        self._studioVM = State(initialValue: studioVM)
+    }
+
     var body: some View {
+        withDialogs(controlsContent)
+    }
+    #else
+    var body: some View {
+        withDialogs(studio)
+        .preferredColorScheme(.dark)
+        .onAppear {
+            studioVM.start()
+        }
+        .onDisappear {
+            studioVM.cancelTasks()
+            editorViewModel.scheduleExportDepthPreload()
+        }
+    }
+
+    private var studio: some View {
         VStack(spacing: 0) {
             topBar
             Rectangle()
@@ -47,14 +74,11 @@ struct LensStudioView: View {
             }
         }
         .background(DarkroomTheme.background.ignoresSafeArea())
-        .preferredColorScheme(.dark)
-        .onAppear {
-            studioVM.start()
-        }
-        .onDisappear {
-            studioVM.cancelTasks()
-            editorViewModel.scheduleExportDepthPreload()
-        }
+    }
+    #endif
+
+    private func withDialogs(_ content: some View) -> some View {
+        content
         .fileImporter(
             isPresented: $showModelImporter,
             allowedContentTypes: DepthModelStore.importContentTypes,
@@ -77,6 +101,7 @@ struct LensStudioView: View {
         }
     }
 
+    #if os(iOS)
     // MARK: - Top Bar
 
     private var topBar: some View {
@@ -175,5 +200,5 @@ struct LensStudioView: View {
             }
         }
     }
-
+    #endif
 }

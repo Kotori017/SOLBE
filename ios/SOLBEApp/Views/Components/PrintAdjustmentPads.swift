@@ -1,10 +1,15 @@
 import CoreGraphics
 import Foundation
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#else
+import AppKit
+#endif
 
 // MARK: - Print layer gamma
 
+#if canImport(UIKit)
 private struct PadHoldGesture: UIGestureRecognizerRepresentable {
     let began: () -> Void
     let moved: (CGSize) -> Void
@@ -42,6 +47,47 @@ private struct PadHoldGesture: UIGestureRecognizerRepresentable {
         }
     }
 }
+
+#else
+/// Mouse and trackpad version: the pad follows the pointer from the press onwards.
+private struct PadHoldGesture: NSGestureRecognizerRepresentable {
+    let began: () -> Void
+    let moved: (CGSize) -> Void
+    let ended: () -> Void
+
+    final class Coordinator {
+        var origin = CGPoint.zero
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {
+        Coordinator()
+    }
+
+    func makeNSGestureRecognizer(context: Context) -> NSPressGestureRecognizer {
+        let press = NSPressGestureRecognizer()
+        press.minimumPressDuration = 0.05
+        press.allowableMovement = 10_000
+        return press
+    }
+
+    func handleNSGestureRecognizerAction(_ press: NSPressGestureRecognizer, context: Context) {
+        let point = context.converter.localLocation
+        switch press.state {
+        case .began:
+            context.coordinator.origin = point
+            began()
+            DarkroomHaptics.tick()
+        case .changed:
+            let origin = context.coordinator.origin
+            moved(CGSize(width: point.x - origin.x, height: point.y - origin.y))
+        case .ended, .cancelled, .failed:
+            ended()
+        default:
+            break
+        }
+    }
+}
+#endif
 
 private struct PadMarker: View {
     let vertical: String

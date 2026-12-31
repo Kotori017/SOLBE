@@ -79,8 +79,7 @@ extension EditorViewModel {
 
         // Long exports (Layered can take minutes): keep the screen from auto-locking, which would send the
         // app to the background and stop the GPU work or the Photos save.
-        let idleTimerWasDisabled = UIApplication.shared.isIdleTimerDisabled
-        UIApplication.shared.isIdleTimerDisabled = true
+        let sleepGuard = IdleSleepGuard(reason: "Exporting a photo")
         defer {
             let finalSnapshot = memorySampler.stop()
             lastExportMemorySnapshot = finalSnapshot
@@ -93,7 +92,7 @@ extension EditorViewModel {
                     lastExportTelemetryLog = memLog
                 }
             }
-            UIApplication.shared.isIdleTimerDisabled = idleTimerWasDisabled
+            sleepGuard.end()
             if exportPhase == .cancelling {
                 lastExportTelemetryLog = previousLog
                 lastExportMemorySnapshot = previousSnapshot
@@ -861,7 +860,7 @@ extension EditorViewModel {
         lensActive: Bool
     ) -> Int? {
         guard nativeWidth > 0, nativeHeight > 0 else { return nil }
-        let available = Double(os_proc_available_memory())
+        let available = Double(ProcessMemoryBudget.available())
         // 0 means the limit is unknown (e.g. simulator); do not reduce then.
         guard available > 0 else { return nil }
         var budget = available * 0.85

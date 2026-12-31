@@ -1,7 +1,9 @@
 import CoreGraphics
 import Foundation
 import SpektrafilmCore
+#if canImport(UIKit)
 import UIKit
+#endif
 
 internal enum ImagePixelConverter {
     @inline(__always)

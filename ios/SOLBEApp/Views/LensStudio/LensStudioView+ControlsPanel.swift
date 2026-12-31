@@ -1,6 +1,8 @@
 import OpticalBokehKit
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 extension LensStudioView {
     // MARK: - Controls Panel
@@ -8,32 +10,7 @@ extension LensStudioView {
     internal var controlsPanel: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    if studioVM.needsDepthModel {
-                        if studioVM.draft.isActive {
-                            Button("Lens off") { studioVM.selectLens(nil) }
-                                .font(DarkroomFont.action)
-                                .buttonStyle(.bordered)
-                        }
-                        depthModelImportSection
-                    } else {
-                        if let failure = studioVM.depthFailure {
-                            depthErrorPanel(failure)
-                                .id("depthFailure")
-                        }
-                        lensStripSection
-
-                        if studioVM.draft.isActive {
-                            apertureSection
-                            opticalCharacterSection
-                        } else {
-                            disabledNotice
-                        }
-                        exportDepthSection
-                        exportAIProcessingSection
-                    }
-                    installedDataSection
-                }
+                controlsContent
                 .padding(.horizontal, 16)
                 .padding(.top, 14)
                 .padding(.bottom, 22)
@@ -45,6 +22,35 @@ extension LensStudioView {
             }
         }
         .background(DarkroomTheme.panel)
+    }
+
+    internal var controlsContent: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if studioVM.needsDepthModel {
+                if studioVM.draft.isActive {
+                    Button("Lens off") { studioVM.selectLens(nil) }
+                        .font(DarkroomFont.action)
+                        .buttonStyle(.bordered)
+                }
+                depthModelImportSection
+            } else {
+                if let failure = studioVM.depthFailure {
+                    depthErrorPanel(failure)
+                        .id("depthFailure")
+                }
+                lensStripSection
+
+                if studioVM.draft.isActive {
+                    apertureSection
+                    opticalCharacterSection
+                } else {
+                    disabledNotice
+                }
+                exportDepthSection
+                exportAIProcessingSection
+            }
+            installedDataSection
+        }
     }
 
     private func depthErrorPanel(_ detail: String) -> some View {
@@ -296,7 +302,11 @@ extension LensStudioView {
             }
             Button("Cancel", role: .cancel) { pendingDeletion = nil }
         } message: { item in
+            #if os(macOS)
+            Text("\(item.detail) (\(Self.sizeFormatter.string(fromByteCount: item.bytes))) will be removed from this Mac. You can import it again later.")
+            #else
             Text("\(item.detail) (\(Self.sizeFormatter.string(fromByteCount: item.bytes))) will be removed from this iPhone. You can import it again from Files.")
+            #endif
         }
     }
 

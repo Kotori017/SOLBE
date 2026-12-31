@@ -14,9 +14,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  baseline:
+  mac:
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -26,5 +26,34 @@ jobs:
           xcodebuild -version
           sw_vers
           xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
-      - name: Build OpticalBokehKit for macOS
-        run: swift build --package-path OpticalBokehKit
+      - name: Test the photo library package
+        run: swift test --package-path ios/Packages/SOLBELibrary
+      - name: Build the Mac app
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/SOLBEMac.xcodeproj -scheme SOLBEMac -configuration Debug \
+            -destination 'generic/platform=macOS' -derivedDataPath build/mac \
+            -skipPackagePluginValidation build 2>&1 | tee mac-build.log | grep -E "error|warning: unre|BUILD" | sort -u | head -150
+      - name: Report errors
+        if: failure()
+        run: |
+          grep -E "error:" mac-build.log | sort -u | sed "s|$PWD/||" | head -45 | while IFS= read -r line; do echo "::error::$line"; done
+
+  iphone:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Build the iPhone app
+        run: |
+          set -o pipefail
+          xcrun -sdk iphoneos metal --version || xcodebuild -downloadComponent MetalToolchain
+          xcodebuild -project ios/SOLBE.xcodeproj -scheme SOLBE -configuration Debug \
+            -destination 'generic/platform=iOS' -derivedDataPath build/ios \
+            -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO build 2>&1 | tee ios-build.log | grep -E "error|BUILD" | sort -u | head -80
+      - name: Report errors
+        if: failure()
+        run: |
+          grep -E "error:" ios-build.log | sort -u | sed "s|$PWD/||" | head -45 | while IFS= read -r line; do echo "::error::$line"; done

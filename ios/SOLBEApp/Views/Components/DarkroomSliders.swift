@@ -1,11 +1,16 @@
 import CoreGraphics
 import Foundation
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#else
+import AppKit
+#endif
 
 /// Lightweight shared haptic generator for tactile darkroom dial detents.
 @MainActor
 enum DarkroomHaptics {
+    #if canImport(UIKit)
     private static let tickGenerator = UISelectionFeedbackGenerator()
     private static let detentGenerator = UIImpactFeedbackGenerator(style: .light)
 
@@ -16,6 +21,15 @@ enum DarkroomHaptics {
     static func detent() {
         detentGenerator.impactOccurred(intensity: 0.65)
     }
+    #else
+    static func tick() {
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .default)
+    }
+
+    static func detent() {
+        NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .default)
+    }
+    #endif
 }
 
 /// Precision tick-mark ruler slider inspired by mechanical camera exposure dials.
@@ -41,6 +55,11 @@ struct DarkroomSlider: View {
     @State private var isDragging = false
     @State private var scrubAccumulator: Double = 0.0
     @State private var lastTickBucket: Int = -1
+    #if os(macOS)
+    @State private var isEditingValue = false
+    @State private var valueText = ""
+    @FocusState private var isValueFieldFocused: Bool
+    #endif
 
     private let tickCount = 41
 
@@ -82,10 +101,15 @@ struct DarkroomSlider: View {
                     .tracking(0.2)
                     .foregroundStyle(isDragging ? DarkroomTheme.textPrimary : DarkroomTheme.textPrimary.opacity(0.92))
                 Spacer()
-                Text(formattedValue)
-                    .font(.system(size: 12, weight: isModified || isDragging || linkedPadActive ? .semibold : .regular, design: .monospaced))
-                    .monospacedDigit()
-                    .foregroundStyle(isModified || isDragging || linkedPadActive ? DarkroomTheme.accent : DarkroomTheme.textSecondary)
+                #if os(macOS)
+                if isEditingValue {
+                    valueField
+                } else {
+                    valueLabel
+                }
+                #else
+                valueLabel
+                #endif
             }
             .contentShape(Rectangle())
 
@@ -215,7 +239,23 @@ struct DarkroomSlider: View {
         }
         .padding(.vertical, 2)
         .contentShape(Rectangle())
+        #if os(macOS)
         .overlay {
+            if !isEditingValue { scrubOverlay }
+        }
+        #else
+        .overlay { scrubOverlay }
+        #endif
+    }
+
+    private var valueLabel: some View {
+        Text(formattedValue)
+            .font(.system(size: 12, weight: isModified || isDragging || linkedPadActive ? .semibold : .regular, design: .monospaced))
+            .monospacedDigit()
+            .foregroundStyle(isModified || isDragging || linkedPadActive ? DarkroomTheme.accent : DarkroomTheme.textSecondary)
+    }
+
+    private var scrubOverlay: some View {
             HorizontalScrubOverlay(
                 isEnabled: isEnabled,
                 onBegin: {
@@ -235,10 +275,60 @@ struct DarkroomSlider: View {
                 },
                 onDoubleTap: {
                     resetToDefault()
-                }
+                },
+                onEditValue: { beginValueEditing() },
+                onNudge: { direction, isLarge in nudge(direction, isLarge: isLarge) }
             )
-        }
     }
+
+    #if os(macOS)
+    private var valueField: some View {
+        TextField("", text: $valueText)
+            .textFieldStyle(.plain)
+            .font(.system(size: 12, weight: .semibold, design: .monospaced))
+            .multilineTextAlignment(.trailing)
+            .foregroundStyle(DarkroomTheme.accent)
+            .frame(width: 80)
+            .focused($isValueFieldFocused)
+            .onSubmit { commitValueText() }
+            .onExitCommand { isEditingValue = false }
+            .onChange(of: isValueFieldFocused) { _, focused in
+                if !focused, isEditingValue { commitValueText() }
+            }
+            .onAppear { isValueFieldFocused = true }
+    }
+
+    private func beginValueEditing() {
+        guard isEnabled else { return }
+        valueText = String(format: format, value).trimmingCharacters(in: .whitespaces)
+        isEditingValue = true
+    }
+
+    private func commitValueText() {
+        isEditingValue = false
+        // Full-width digits from a Japanese input method count as digits.
+        let halfWidth = valueText.applyingTransform(.fullwidthToHalfwidth, reverse: false) ?? valueText
+        let cleaned = halfWidth.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)
+        guard let entered = Double(cleaned), entered.isFinite else { return }
+        value = min(max(entered, range.lowerBound), range.upperBound)
+    }
+
+    private func nudge(_ direction: Double, isLarge: Bool) {
+        guard isEnabled else { return }
+        let factor = isLarge ? 10.0 : 1.0
+        let candidate: Double
+        if let positionMapping {
+            let position = min(max(normalizedPosition(for: value) + direction * factor * 0.01, 0), 1)
+            candidate = positionMapping.valueForPosition(position)
+        } else {
+            candidate = value + direction * factor * (step ?? span / 100)
+        }
+        value = min(max(candidate, range.lowerBound), range.upperBound)
+    }
+    #else
+    private func beginValueEditing() {}
+    private func nudge(_ direction: Double, isLarge: Bool) {}
+    #endif
 
     private func applyRelativeDelta(deltaX: CGFloat, usable: CGFloat) {
         let delta = Double(deltaX / usable) * (positionMapping == nil ? span : 1.0)
@@ -274,6 +364,7 @@ struct DarkroomSlider: View {
     }
 }
 
+#if canImport(UIKit)
 /// UIKit-backed horizontal-only pan & double-tap overlay.
 /// Failing in `gestureRecognizerShouldBegin` for vertical swipes lets enclosing `ScrollView`s
 /// scroll immediately with zero snagging, while horizontal swipes scrub smoothly and relatively.
@@ -283,6 +374,9 @@ private struct HorizontalScrubOverlay: UIViewRepresentable {
     var onIncrementalDelta: (CGFloat, CGFloat) -> Void
     var onEnd: () -> Void
     var onDoubleTap: () -> Void
+    // Mac only; unused here.
+    var onEditValue: () -> Void = {}
+    var onNudge: (Double, Bool) -> Void = { _, _ in }
 
     func makeCoordinator() -> Coordinator {
         Coordinator(
@@ -390,6 +484,107 @@ private struct HorizontalScrubOverlay: UIViewRepresentable {
         }
     }
 }
+
+#else
+/// The slider under the pointer, for nudging with the arrow keys.
+@MainActor
+enum SliderUnderPointer {
+    fileprivate static weak var view: ScrubTrackingView?
+
+    /// Returns false when no slider is under the pointer.
+    static func nudge(_ direction: Double, isLarge: Bool) -> Bool {
+        guard let view, view.isScrubEnabled, view.window?.isKeyWindow == true else { return false }
+        view.onNudge(direction, isLarge)
+        return true
+    }
+}
+
+/// Mouse version of the scrub overlay: drag to change, double-click to reset, click the number to type.
+/// Scroll events are not handled here, so they reach the enclosing scroll view.
+private struct HorizontalScrubOverlay: NSViewRepresentable {
+    var isEnabled: Bool
+    var onBegin: () -> Void
+    var onIncrementalDelta: (CGFloat, CGFloat) -> Void
+    var onEnd: () -> Void
+    var onDoubleTap: () -> Void
+    var onEditValue: () -> Void
+    var onNudge: (Double, Bool) -> Void
+
+    func makeNSView(context: Context) -> ScrubTrackingView { ScrubTrackingView() }
+
+    func updateNSView(_ view: ScrubTrackingView, context: Context) {
+        view.isScrubEnabled = isEnabled
+        view.onBegin = onBegin
+        view.onIncrementalDelta = onIncrementalDelta
+        view.onEnd = onEnd
+        view.onDoubleTap = onDoubleTap
+        view.onEditValue = onEditValue
+        view.onNudge = onNudge
+    }
+}
+
+fileprivate final class ScrubTrackingView: NSView {
+    var isScrubEnabled = true
+    var onBegin: () -> Void = {}
+    var onIncrementalDelta: (CGFloat, CGFloat) -> Void = { _, _ in }
+    var onEnd: () -> Void = {}
+    var onDoubleTap: () -> Void = {}
+    var onEditValue: () -> Void = {}
+    var onNudge: (Double, Bool) -> Void = { _, _ in }
+
+    private var lastX: CGFloat = 0
+    private var isScrubbing = false
+
+    override var isFlipped: Bool { true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
+                                       owner: self))
+    }
+
+    override func mouseEntered(with event: NSEvent) { SliderUnderPointer.view = self }
+
+    override func mouseExited(with event: NSEvent) {
+        if SliderUnderPointer.view === self { SliderUnderPointer.view = nil }
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        window?.makeFirstResponder(nil)
+        lastX = convert(event.locationInWindow, from: nil).x
+        isScrubbing = false
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard isScrubEnabled else { return }
+        let x = convert(event.locationInWindow, from: nil).x
+        if !isScrubbing {
+            guard abs(x - lastX) > 2 else { return }
+            isScrubbing = true
+            onBegin()
+        }
+        onIncrementalDelta(x - lastX, bounds.width)
+        lastX = x
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        if isScrubbing {
+            isScrubbing = false
+            onEnd()
+            return
+        }
+        guard isScrubEnabled else { return }
+        let point = convert(event.locationInWindow, from: nil)
+        if point.y < 18, point.x > bounds.width - 80 {
+            if event.clickCount == 1 { onEditValue() }
+        } else if event.clickCount == 2 {
+            onDoubleTap()
+        }
+    }
+}
+#endif
 
 struct DarkroomTripleSlider: View {
     let title: LocalizedStringKey

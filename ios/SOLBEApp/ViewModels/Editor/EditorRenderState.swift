@@ -1,6 +1,8 @@
 import Foundation
 import Observation
+#if canImport(UIKit)
 import UIKit
+#endif
 
 /// High-frequency preview render outputs isolated from `EditorViewModel` so root/toolbar/control views
 /// don't re-evaluate on every slider render frame.
