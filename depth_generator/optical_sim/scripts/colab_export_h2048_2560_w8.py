@@ -4,21 +4,32 @@ Derived from colab_export_h2048_w8.py (same export recipe, same rounding: sides 
 rounded up; 1:1 matches the 4:3 pixel count). 10 functions share one W8A16 weight store:
   2048 tier: res_1536x2048, res_2048x1536, res_1376x2048, res_2048x1376, res_1792x1792
   2560 tier: res_1920x2560, res_2560x1920, res_1728x2560, res_2560x1728, res_2240x2240
-Then rewrite_h_fp16attn.py (FP16 SDPA + conv_transpose -> conv+pixel_shuffle), as for depthpro2-h_w1.
+Each slot is exported in its own process to release memory, then passed through rewrite_h_fp16attn.py
+(FP16 SDPA + conv_transpose -> conv+pixel_shuffle) before merging. Rewriting the merged package instead
+stores one weight copy per function (~8.8 GB).
 Output: /content/depthpro2-h_2048_2560_w8.mlpackage.tar (package depthpro2-h_t2_w8.mlpackage).
 
 Uses:
   - Selective-FP32 on SDPA, softmax, layer_norm, reductions to avoid FP16 GPU collapse at 2048px.
   - W8A16 INT8 linear_symmetric per_channel weight quantization via coremltools.optimize.coreml
     to cut weight memory footprint & A19 Pro GPU bandwidth fetch (~1.7 GB -> ~870 MB).
+Use --aar with make_lens_archive.py alongside this script and lzfse installed to skip tar.
 """
+import argparse
 import gc
-import os
+import shutil
 import subprocess
 import sys
 import tarfile
 import time
 from pathlib import Path
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--aar", action="store_true", help="Write a SOLBE archive instead of tar")
+parser.add_argument("--slot", help=argparse.SUPPRESS)  # child process: export one res_<W>x<H>
+args = parser.parse_args()
+if args.aar:
+    from make_lens_archive import write_archive
 
 repo = Path("/content/ml-depth-pro-2")
 if not repo.exists():
@@ -73,9 +84,8 @@ assert all(h % 32 == 0 and w % 32 == 0 for h, w in SIZES)
 
 SLOTS_DIR = Path("/content/h2048_2560_w8_slots")
 SLOTS_DIR.mkdir(parents=True, exist_ok=True)
-MERGED_PKG = Path("/content/merged/depthpro2-h_t2_w8_fp32attn.mlpackage")
 FINAL_PKG = Path("/content/merged/depthpro2-h_t2_w8.mlpackage")
-MERGED_PKG.parent.mkdir(parents=True, exist_ok=True)
+FINAL_PKG.parent.mkdir(parents=True, exist_ok=True)
 OUT_TAR = Path("/content/depthpro2-h_2048_2560_w8.mlpackage.tar")
 
 q_cfg = cto.OptimizationConfig(
@@ -87,19 +97,8 @@ q_cfg = cto.OptimizationConfig(
     )
 )
 
-t_all = time.perf_counter()
-slot_paths = []
-slot_names = []
 
-for h, w in SIZES:
-    name = f"res_{w}x{h}"
-    out = SLOTS_DIR / f"{name}.mlpackage"
-    slot_names.append(name)
-    slot_paths.append(out)
-    if out.exists():
-        print(f"[skip] {name} already exists", flush=True)
-        continue
-
+def export_slot(h, w, out):
     t0 = time.perf_counter()
     model = load_model("depthpro2-h")
     frames = panning_frames(2, h, w)
@@ -133,31 +132,56 @@ for h, w in SIZES:
         },
     )
     tmp = SLOTS_DIR / f".tmp_{w}x{h}.mlpackage"
+    shutil.rmtree(tmp, ignore_errors=True)
     save(pkg_w8, tmp)
     tmp.rename(out)
-    del pkg_w8
-    gc.collect()
-    print(f"[slot] {name} quantized W8A16 done in {time.perf_counter() - t0:.1f}s (rd={rd})", flush=True)
+    print(f"[slot] {out.stem} quantized W8A16 done in {time.perf_counter() - t0:.1f}s (rd={rd})", flush=True)
+
+
+if args.slot:
+    h, w = next((h, w) for h, w in SIZES if f"res_{w}x{h}" == args.slot)
+    export_slot(h, w, SLOTS_DIR / f"{args.slot}.mlpackage")
+    sys.exit()
+
+t_all = time.perf_counter()
+slot_names = [f"res_{w}x{h}" for h, w in SIZES]
+slot_paths = []
+# rewrite_h_fp16attn.py must sit next to this script.
+rewrite = Path(__file__).with_name("rewrite_h_fp16attn.py")
+for name in slot_names:
+    exported = SLOTS_DIR / f"{name}.mlpackage"
+    rewritten = SLOTS_DIR / f"{name}_fp16attn.mlpackage"
+    slot_paths.append(rewritten)
+    if rewritten.exists():
+        print(f"[skip] {name} already exists", flush=True)
+        continue
+    if not exported.exists():
+        subprocess.check_call([sys.executable, __file__, "--slot", name])
+    tmp = SLOTS_DIR / f".tmp_{name}_fp16attn.mlpackage"
+    shutil.rmtree(tmp, ignore_errors=True)
+    subprocess.check_call([sys.executable, str(rewrite), str(exported), str(tmp), "both"])
+    tmp.rename(rewritten)
 
 t_merge = time.perf_counter()
+shutil.rmtree(FINAL_PKG, ignore_errors=True)
 merge_functions(
     slot_paths,
     slot_names,
-    MERGED_PKG,
-    "Depth Pro 2 H+ 2048/2560 tiers (selective-FP32 + W8A16 weight-quantized), functions: " + ", ".join(slot_names),
+    FINAL_PKG,
+    "Depth Pro 2 H+ 2048/2560 tiers (selective-FP32 + W8A16, SDPA FP16, convT->conv+pixel_shuffle), functions: "
+    + ", ".join(slot_names),
 )
-
-merged_bytes = sum(p.stat().st_size for p in MERGED_PKG.rglob("*") if p.is_file())
-print(f"[merge] {MERGED_PKG} -> {merged_bytes / 1e6:.1f} MB in {time.perf_counter() - t_merge:.1f}s", flush=True)
-
-# Same post-process as the current app model depthpro2-h_w1: SDPA runs in FP16,
-# conv_transpose -> 1x1 conv + pixel_shuffle. rewrite_h_fp16attn.py must sit next to this script.
-t_rw = time.perf_counter()
-subprocess.check_call([sys.executable, str(Path(__file__).with_name("rewrite_h_fp16attn.py")), str(MERGED_PKG), str(FINAL_PKG), "both"])
 final_bytes = sum(p.stat().st_size for p in FINAL_PKG.rglob("*") if p.is_file())
-print(f"[fp16attn] {FINAL_PKG} -> {final_bytes / 1e6:.1f} MB in {time.perf_counter() - t_rw:.1f}s", flush=True)
+print(f"[merge] {FINAL_PKG} -> {final_bytes / 1e6:.1f} MB in {time.perf_counter() - t_merge:.1f}s", flush=True)
+description = ct.models.MLModel(str(FINAL_PKG), skip_model_load=True).get_spec().description
+if final_bytes > 2e9 or {f.name for f in description.functions} != set(slot_names):
+    raise RuntimeError("Merged package has duplicated weights or missing functions")
 
-with tarfile.open(OUT_TAR, "w") as tf:
-    tf.add(FINAL_PKG, arcname=FINAL_PKG.name)
-
-print(f"[done] {OUT_TAR} ({OUT_TAR.stat().st_size / 1e6:.1f} MB) total={time.perf_counter() - t_all:.1f}s", flush=True)
+if args.aar:
+    archive = Path("/content") / (FINAL_PKG.stem + ".aar")
+    write_archive(archive, [FINAL_PKG])
+else:
+    archive = OUT_TAR
+    with tarfile.open(archive, "w") as tf:
+        tf.add(FINAL_PKG, arcname=FINAL_PKG.name)
+print(f"[done] {archive} ({archive.stat().st_size / 1e6:.1f} MB) total={time.perf_counter() - t_all:.1f}s", flush=True)

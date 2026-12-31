@@ -1,5 +1,6 @@
 import Accelerate
 import Foundation
+import Metal
 import XCTest
 @testable import SpektrafilmCore
 
@@ -288,7 +289,7 @@ final class DyeCloudGrainTests: XCTestCase {
             XCTAssertLessThan(maxDiff, 5e-3, "Digital scan GPU vs CPU parity failed for \(model.rawValue): \(maxDiff)")
         }
 
-        // Verify positive slide (no inversion) GPU vs CPU parity and >256 px box-downsample proxy path.
+        // Verify positive slide GPU vs CPU parity.
         var slideParams = try ParamsBuilder.createParams(
             filmProfile: "kodak_ektachrome_100",
             printProfile: "kodak_portra_endura"
@@ -1678,9 +1679,139 @@ final class DyeCloudGrainTests: XCTestCase {
         }
     }
 
-    /// Verifies that properly exposed 18.4% neutral midgray lands near sRGB 0.466 across all
-    /// 4 digital scanner models (including Drum with autoBalanceStrength == 0) on both negative
-    /// and positive stocks, matching between GPU and CPU.
+    func testDigitalScanPythonReferencesAndMetalLayout() throws {
+        XCTAssertEqual(MemoryLayout<DigitalScanInvertParamsGPU>.stride, 160)
+        XCTAssertEqual(MemoryLayout<DigitalScanInvertParamsGPU>.offset(of: \.isPositive), 148)
+        XCTAssertEqual(MemoryLayout<SIMD3<Float>>.stride, 16)
+        let t = SIMD3<Double>(0.2, 0.35, 0.08)
+        let hs = SIMD3<Double>(0.221302573426, 0.344096321063, 0.083171247956)
+        let references: [(ScannerModel, SIMD3<Double>)] = [
+            (.hs1800, hs), (.sp3000, hs),
+            (.flextightX5, SIMD3(0.142687686638, 0.382874636410, 0.045016299914)),
+            (.drum, SIMD3(0.180886308572, 0.368290816130, 0.057057000447))
+        ]
+        for (model, expected) in references {
+            let spec = ScannerProfileSpec.spec(for: model)
+            XCTAssertEqual(spec.slideRows.count, 13)
+            let rgb = ScannerAutoBalance.transmittanceToUnbalancedLinear(
+                t, baseDensity: .zero, spec: spec, invGamma: .zero, isPositive: true
+            )
+            for ch in 0..<3 { XCTAssertEqual(rgb[ch], expected[ch], accuracy: 1e-9) }
+        }
+        let spec = ScannerProfileSpec.spec(for: .hs1800)
+        let inv = SIMD3<Double>(repeating: 1 / spec.nominalNegativeGamma)
+        let negative = ScannerAutoBalance.transmittanceToUnbalancedLinear(
+            t, baseDensity: SIMD3(repeating: 0.5), spec: spec, invGamma: inv, isPositive: false
+        )
+        let legacy = [0.395105519533, 0.143274534209, 1.822462693676]
+        let dark = ScannerAutoBalance.transmittanceToUnbalancedLinear(
+            SIMD3(3.41935144995e-5, 3.76788510074e-6, 2.85928415129e-5), baseDensity: .zero, spec: spec, invGamma: inv, isPositive: true
+        )
+        let shadow = [2.64856869389e-5, 3.97073950493e-6, 2.93356091575e-5]
+        for ch in 0..<3 {
+            XCTAssertEqual(negative[ch], legacy[ch], accuracy: 1e-10)
+            XCTAssertEqual(dark[ch], shadow[ch], accuracy: 1e-12)
+        }
+        let film = try ProfileRepository.shared.profile(named: "kodak_ektachrome_100")
+        let ends = spec.endpointDensities(film: film)
+        let levels = ScannerAutoBalance.applyBlackWhiteLevels(
+            balanceGain: SIMD3(repeating: 1), balanceOffset: .zero,
+            scanner: ScannerParams(whiteCorrection: true, blackCorrection: true),
+            baseDensity: .zero, filmBaseBandDensity: ends.base, filmMaxBandDensity: ends.maximum,
+            spec: spec, invGamma: inv, isPositive: true
+        )
+        XCTAssertEqual(levels.scaleM, 1.16294788398, accuracy: 1e-8)
+        XCTAssertEqual(levels.offsetQ, 0.000492759258, accuracy: 1e-9)
+    }
+
+    // Bypass the spectral LUT's nominal density range: Velvia at 125% Dmax, zero transmission, and a
+    // saturated color with negative output under a color shift and black/white levels.
+    func testDigitalScanMetalSlideShadows() throws {
+        guard let device = MTLCreateSystemDefaultDevice() else { throw XCTSkip("Metal unavailable") }
+        let pipeline = try MetalEngine(device: device).pipeline(named: "digital_scan_invert_balance_kernel")
+        let desc = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .rgba32Float, width: 1, height: 1, mipmapped: false
+        )
+        desc.storageMode = .shared
+        desc.usage = [.shaderRead, .shaderWrite]
+        let src = try XCTUnwrap(device.makeTexture(descriptor: desc))
+        let dst = try XCTUnwrap(device.makeTexture(descriptor: desc))
+        let queue = try XCTUnwrap(device.makeCommandQueue())
+        let region = MTLRegionMake2D(0, 0, 1, 1)
+        let one = MTLSize(width: 1, height: 1, depth: 1)
+        let shift = SIMD3<Double>(1.2, 0.9, 1.1)
+        let cases: [(t: SIMD3<Double>, gain: SIMD3<Double>, m: Double, q: Double, accuracy: Double)] = [
+            (SIMD3(3.41935144995e-5, 3.76788510074e-6, 2.85928415129e-5), SIMD3(repeating: 1), 1, 0, 1e-9),
+            (.zero, SIMD3(repeating: 1), 1, 0, 0),
+            (SIMD3(0, 0.5, 0.5), SIMD3(repeating: 1), 1, 0, 1e-5),
+            (SIMD3(0.8, 0.02, 0.01), shift, 1.16, 0.0005, 1e-5),
+            (SIMD3(0.01, 0.6, 0.02), shift, 1.16, 0.0005, 1e-5),
+        ]
+        for model in [ScannerModel.hs1800, .flextightX5, .drum] {
+            let spec = ScannerProfileSpec.spec(for: model)
+            let rows = spec.slideRows.map { SIMD3<Float>($0) }
+            for c in cases {
+                var pixel = SIMD4<Float>(SIMD3<Float>(c.t), 1)
+                src.replace(region: region, mipmapLevel: 0, withBytes: &pixel, bytesPerRow: 16)
+                let command = try XCTUnwrap(queue.makeCommandBuffer())
+                let enc = try XCTUnwrap(command.makeComputeCommandEncoder())
+                enc.setComputePipelineState(pipeline)
+                enc.setTexture(src, index: 0)
+                enc.setTexture(dst, index: 1)
+                var params = DigitalScanInvertParamsGPU(
+                    baseDensity: .zero, unmixRow0: .zero, unmixRow1: .zero, unmixRow2: .zero,
+                    invGamma: .zero, balanceGain: SIMD3(repeating: 1), balanceOffset: .zero,
+                    colorGain: SIMD3<Float>(c.gain), toneGamma: 0, toneDMax: 0, toneStrength: 0,
+                    bwScaleM: Float(c.m), bwOffsetQ: Float(c.q), isPositive: 1
+                )
+                enc.setBytes(&params, length: MemoryLayout<DigitalScanInvertParamsGPU>.stride, index: 0)
+                rows.withUnsafeBytes { enc.setBytes($0.baseAddress!, length: $0.count, index: 1) }
+                enc.dispatchThreadgroups(one, threadsPerThreadgroup: one)
+                enc.endEncoding()
+                command.commit()
+                command.waitUntilCompleted()
+                XCTAssertNil(command.error)
+                dst.getBytes(&pixel, bytesPerRow: 16, from: region, mipmapLevel: 0)
+                let rgb = ScannerAutoBalance.transmittanceToUnbalancedLinear(
+                    c.t, baseDensity: .zero, spec: spec, invGamma: .zero, isPositive: true
+                )
+                for ch in 0..<3 {
+                    let expected = max(max(rgb[ch], 0) * c.gain[ch] * c.m + c.q, 0)
+                    XCTAssertEqual(Double(pixel[ch]), expected, accuracy: c.accuracy, "\(model) \(c.t) \(ch)")
+                }
+            }
+        }
+    }
+
+    func testDigitalScanSlideIgnoresFrameBalance() async throws {
+        var p = try makeBaseParams(filmFormatMM: 35)
+        p.film = try ProfileRepository.shared.profile(named: "kodak_ektachrome_100")
+        p.io.scanFilm = true
+        p.filmRender.grain.active = false
+        p.filmRender.halation.active = false
+        p.scanner = ScannerParams(scannerModel: .hs1800)
+        p = ParamsBuilder.digestParams(p)
+        let uniform = makeUniformImage(width: 64, height: 64, value: 0.184)
+        var split = uniform
+        for i in 0..<(32 * 64) {
+            split.data[i * 3] = 0.7
+            split.data[i * 3 + 1] = 0.45
+        }
+        let metal = MetalSimulationBackend.shared
+        var reference = [Float]()
+        for image in [uniform, split] {
+            let cpu = try await SimulationPipeline(params: p).simulate(image: image, params: p).image
+            let start = (48 * 64 + 32) * 3
+            if reference.isEmpty { reference = Array(cpu.data[start..<(start + 3)]) }
+            for ch in 0..<3 { XCTAssertEqual(cpu.data[start + ch], reference[ch], accuracy: 1e-5) }
+            if metal.isMetalAvailable {
+                let gpu = try await metal.simulate(image: image, params: p).image
+                for ch in 0..<3 { XCTAssertEqual(gpu.data[start + ch], reference[ch], accuracy: 5e-3) }
+            }
+        }
+    }
+
+    /// Negatives alone are anchored to the scanner's 18.4% reference.
     func testDigitalScanProperlyExposedMidgrayLandsAtMidgrayAllModels() async throws {
         let metal = MetalSimulationBackend.shared
         try XCTSkipIf(!metal.isMetalAvailable, "Metal device unavailable")
@@ -1688,7 +1819,7 @@ final class DyeCloudGrainTests: XCTestCase {
         let input = makeUniformImage(width: 64, height: 64, value: 0.184)
         let expectedSRGB = 0.4658 // sRGB_encode(0.184)
         let models: [ScannerModel] = [.hs1800, .sp3000, .flextightX5, .drum]
-        let stocks = ["kodak_portra_400", "kodak_vision3_500t", "kodak_ektachrome_100"]
+        let stocks = ["kodak_portra_400", "kodak_vision3_500t"]
 
         func meanRGB(_ buf: ImageBuffer) -> SIMD3<Double> {
             let n = buf.width * buf.height

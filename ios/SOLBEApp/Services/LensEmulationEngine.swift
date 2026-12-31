@@ -99,8 +99,22 @@ final class LensEmulationEngine: @unchecked Sendable {
         tierCacheLock.unlock()
     }
 
+    private let catalogLock = NSLock()
+    private var cachedCatalog: [LensCatalogEntry]?
+
     var availableCatalogEntries: [LensCatalogEntry] {
-        LensCatalogEntry.bundledCatalog.filter { lensPackURL(id: $0.id) != nil }
+        catalogLock.withLock {
+            if let cachedCatalog { return cachedCatalog }
+            let known = LensCatalogEntry.bundledCatalog
+            let ids = Set(known.map(\.id))
+            let custom = LensPackStore.installedLensIDs().filter { !ids.contains($0) }
+                .compactMap { LensCatalogEntry.installedEntry(id: $0) }
+            let entries = (known.filter { lensPackURL(id: $0.id) != nil } + custom).sorted {
+                ($0.focalLength35mmEquiv, $0.id) < ($1.focalLength35mmEquiv, $1.id)
+            }
+            cachedCatalog = entries
+            return entries
+        }
     }
 
     /// Imported lens data (`LensPackStore`). A bundled `LensPacks` folder is still honored as a fallback
@@ -114,6 +128,7 @@ final class LensEmulationEngine: @unchecked Sendable {
 
     /// Drops cached lens packs so freshly imported lens data is picked up.
     func reloadLensPacks() {
+        catalogLock.withLock { cachedCatalog = nil }
         lock.lock()
         previewRevision &+= 1
         _lensPacks.removeAll(keepingCapacity: false)

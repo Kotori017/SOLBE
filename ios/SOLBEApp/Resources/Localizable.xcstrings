@@ -1205,18 +1205,18 @@
         }
       }
     },
-    "%@ is not a recognized model. Choose depthpro2-s_w1.aar, depthpro2-h_t2_w8.aar, lama_w1.aar, lenspacks_hc3.aar, or a .mlmodelc.": {
+    "%@ is not a recognized model. Choose depthpro2-s_w1.aar, depthpro2-h_t2_w8.aar, lama_w1.aar, lenspacks_hc3.aar, a .mlpackage, or a .mlmodelc.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ は認識できないモデルです。depthpro2-s_w1.aar、depthpro2-h_t2_w8.aar、lama_w1.aar、lenspacks_hc3.aar、または .mlmodelc を選んでください。"
+            "value": "%@ は認識できないモデルです。depthpro2-s_w1.aar、depthpro2-h_t2_w8.aar、lama_w1.aar、lenspacks_hc3.aar、.mlpackage、または .mlmodelc を選んでください。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法识别模型 %@。请选择 depthpro2-s_w1.aar、depthpro2-h_t2_w8.aar、lama_w1.aar、lenspacks_hc3.aar 或 .mlmodelc。"
+            "value": "无法识别模型 %@。请选择 depthpro2-s_w1.aar、depthpro2-h_t2_w8.aar、lama_w1.aar、lenspacks_hc3.aar、.mlpackage 或 .mlmodelc。"
           }
         }
       }
@@ -7058,25 +7058,25 @@
         }
       }
     },
-    "No lens data. Import lenspacks_hc3.aar from Files.": {
+    "No lens data. Import a lenspacks archive from Files.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No lens data. Import lenspacks_hc3.aar from Files."
+            "value": "No lens data. Import a lenspacks archive from Files."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "レンズデータがありません。ファイルから lenspacks_hc3.aar を取り込んでください。"
+            "value": "レンズデータがありません。ファイルから lenspacks で始まるアーカイブを取り込んでください。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "缺少镜头数据。请从“文件”导入 lenspacks_hc3.aar。"
+            "value": "缺少镜头数据。请从“文件”导入名称以 lenspacks 开头的归档文件。"
           }
         }
       }
@@ -9887,25 +9887,25 @@
         }
       }
     },
-    "The model is incomplete (%@). Copy the whole .mlmodelc folder to iCloud Drive and wait until it finishes uploading.": {
+    "The model is incomplete (%@). Import the complete .aar, .mlpackage, or .mlmodelc again.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The model is incomplete (%@). Copy the whole .mlmodelc folder to iCloud Drive and wait until it finishes uploading."
+            "value": "The model is incomplete (%@). Import the complete .aar, .mlpackage, or .mlmodelc again."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "モデルが不完全です（%@）。.mlmodelc フォルダごとiCloud Driveにコピーし、アップロードが終わるまで待ってください。"
+            "value": "モデルが不完全です（%@）。完全な .aar、.mlpackage、または .mlmodelc をもう一度取り込んでください。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "模型不完整（%@）。请将整个 .mlmodelc 文件夹拷贝到 iCloud 云盘并等待上传完成。"
+            "value": "模型不完整（%@）。请重新导入完整的 .aar、.mlpackage 或 .mlmodelc。"
           }
         }
       }

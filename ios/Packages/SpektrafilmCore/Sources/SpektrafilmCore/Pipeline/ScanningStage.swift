@@ -225,9 +225,8 @@ public final class ScanningStage {
             }
         }
 
-        let dMidgraySpectral = enlargerService?.densitySpectralMidgray ?? bd
-        let bdVec = spec.spectralMidgrayReferenceDensity(
-            midgraySpectralDensity: dMidgraySpectral,
+        let bdVec = film.isPositive ? SIMD3<Double>.zero : spec.spectralMidgrayReferenceDensity(
+            midgraySpectralDensity: enlargerService?.densitySpectralMidgray ?? bd,
             wavelengths: wls
         )
         let invGamma = SIMD3<Double>(repeating: 1.0 / max(spec.nominalNegativeGamma, 0.1))
@@ -237,7 +236,7 @@ public final class ScanningStage {
             SIMD3<Double>(repeating: 1.0),
             SIMD3<Double>(repeating: 0.0)
         )
-        if spec.autoBalanceStrength > 0.0 {
+        if !film.isPositive && spec.autoBalanceStrength > 0.0 {
             let maxSide = ScannerAutoBalance.proxyMaxSide
             let scale = min(1.0, Double(maxSide) / Double(max(max(imgT.width, imgT.height), 1)))
             let pW = max(1, Int((Double(imgT.width) * scale).rounded()))

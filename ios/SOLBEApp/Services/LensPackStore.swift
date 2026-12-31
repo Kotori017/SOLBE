@@ -3,7 +3,7 @@ import OpticalBokehKit
 
 /// Lens data (`.lenspack` v3: 96 px PSFs, CoC axis to ±3.0 mm, 3 focus planes, ~160 MiB per lens) is not
 /// shipped in the app. Like the Depth Pro 2 model, it is imported once from the Files app as
-/// `lenspacks_hc3.aar` through `DepthModelStore.importModel`, and installed into
+/// `lenspacks*.aar` through `DepthModelStore.importModel`, and installed into
 /// `Application Support/LensPacks`. Until then Lens Studio lists no lenses and offers the import.
 /// (The older 64 px v2 packs live in `ios/TestData/LensPacks` for the kit's smoke tests only.)
 /// Archives are produced on the Mac with `Scripts/make_model_archive.sh <lenspacks_hc3 folder> <out>`.
@@ -77,7 +77,7 @@ enum LensPackStore {
         scan(extracted, depth: 1)
         guard !packs.isEmpty else { throw InstallError.noLensPacks }
 
-        for pack in packs { try validate(pack) }
+        for pack in packs { _ = try validate(pack) }
 
         let dest = installedDirectory
         try fm.createDirectory(at: dest, withIntermediateDirectories: true)
@@ -91,7 +91,7 @@ enum LensPackStore {
         }
     }
 
-    private static func validate(_ pack: URL) throws {
+    static func validate(_ pack: URL) throws -> LensPackManifest {
         let name = pack.lastPathComponent
         let manifestURL = pack.appendingPathComponent("manifest.json")
         guard let data = try? Data(contentsOf: manifestURL) else {
@@ -103,16 +103,76 @@ enum LensPackStore {
         } catch {
             throw InstallError.invalidPack(name, error.localizedDescription)
         }
-        guard manifest.format == "lenspack", manifest.version >= 2 else {
+        guard manifest.format == "lenspack", (2...3).contains(manifest.version) else {
             throw InstallError.invalidPack(name, "unsupported version \(manifest.version)")
         }
         guard "\(manifest.lens.id).lenspack" == name else {
             throw InstallError.invalidPack(name, "lens id \(manifest.lens.id)")
         }
-        let atlasURL = pack.appendingPathComponent(manifest.atlas.file)
+        let lens = manifest.lens
+        let atlas = manifest.atlas
+        guard lens.id.range(of: #"^[A-Za-z0-9][A-Za-z0-9_-]{0,95}\z"#, options: .regularExpression) != nil,
+              !lens.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              [lens.focalLengthMM, lens.nominalFocalLengthMM, lens.maxFNumber, lens.nominalFNumber,
+               lens.imageCircleRadiusMM, lens.minFocusDistanceM, lens.bflMM].allSatisfy({ $0.isFinite && $0 > 0 }),
+              Int(exactly: lens.focalLengthMM.rounded()) != nil,
+              lens.entrancePupilZMM.isFinite, lens.exitPupilZRelLastMM.isFinite, lens.apertureBlades >= 3,
+              atlas.file == "psf_atlas.bin", atlas.dtype == "float16", atlas.metalPixelFormat == "rgba16Float",
+              let focus = atlas.focusDistancesM else {
+            throw InstallError.invalidPack(name, "lens / atlas")
+        }
+        let stops = atlas.fNumbers
+        let coc = atlas.defocusCoCRadiusMM
+        let field = atlas.fieldHeightsNorm
+        let axes = [focus, stops, coc, field]
+        guard axes.allSatisfy({ axis in
+            !axis.isEmpty && axis.allSatisfy({ $0.isFinite }) &&
+                zip(axis, axis.dropFirst()).allSatisfy({ $0.0 < $0.1 })
+        }), focus[0] > 0, stops[0] == lens.maxFNumber,
+            stops.allSatisfy({ Int(exactly: (Double($0) * 100).rounded()) != nil }),
+            let firstCoC = coc.first, let lastCoC = coc.last, firstCoC < 0, lastCoC > 0, coc.contains(0),
+            field.first == 0, field.last == 1,
+            atlas.shape.count == 7, Array(atlas.shape.prefix(4)) == axes.map(\.count),
+            atlas.shape[4] == atlas.shape[5], (1...16384).contains(atlas.shape[4]), atlas.shape[6] == 4 else {
+            throw InstallError.invalidPack(name, "atlas axes / shape")
+        }
+        var bytes = 2
+        for dimension in atlas.shape {
+            guard dimension <= Int.max / bytes else { throw InstallError.invalidPack(name, "atlas size") }
+            bytes *= dimension
+        }
+        guard bytes == atlas.bytes, focus.count * min(2, stops.count) * coc.count * field.count <= 2048 else {
+            throw InstallError.invalidPack(name, "atlas bytes / slices")
+        }
+        func validSlices(_ values: [[[[Float]]]]?, positive: Bool) -> Bool {
+            guard let values, values.count == focus.count else { return false }
+            for plane in values {
+                guard plane.count == stops.count else { return false }
+                for aperture in plane {
+                    guard aperture.count == coc.count else { return false }
+                    for row in aperture {
+                        guard row.count == field.count,
+                              row.allSatisfy({ $0.isFinite && (positive ? $0 > 0 : $0 >= 0) }) else { return false }
+                    }
+                }
+            }
+            return true
+        }
+        guard validSlices(manifest.sliceHalfExtentV2, positive: true),
+              validSlices(manifest.sliceRelativeFluxV2, positive: false) else {
+            throw InstallError.invalidPack(name, "slice_half_extent_mm / slice_relative_flux")
+        }
+        if let optics = manifest.opticalCharacter {
+            guard optics.transmissionRGBP3.count == 3, optics.transmissionRGBP3.allSatisfy({ $0.isFinite }),
+                  optics.distortionLUTRadialScale.allSatisfy({ $0.isFinite }) else {
+                throw InstallError.invalidPack(name, "optical_character")
+            }
+        }
+        let atlasURL = pack.appendingPathComponent(atlas.file)
         let size = (try? atlasURL.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? -1
         guard size == manifest.atlas.bytes else {
             throw InstallError.invalidPack(name, "atlas \(size) bytes, expected \(manifest.atlas.bytes)")
         }
+        return manifest
     }
 }

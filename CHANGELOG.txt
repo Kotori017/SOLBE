@@ -1,3 +1,11 @@
+SOLBE 1.0.3 — 2026-12-31
+
+Added custom target lens support from JSON optical prescriptions. Bake .lenspack bundles with bake_hc_lenspacks.py, pack them into lenspacks*.aar on Windows or macOS with ios/Scripts/make_lens_archive.py, and import them alongside the bundled Hasselblad HC lenses.
+Added --aar output to the Depth Pro 2 Colab export scripts and on-device Core ML compilation on import, so Depth Pro 2 archives can be built and imported without a Mac.
+Fixed colab_export_h2048_2560_w8.py to run rewrite_h_fp16attn.py on each function before merging so weights stay shared across the 10 functions instead of duplicating into an ~8 GB package (Issue #4 by Deeprockz22). Each resolution now exports in a separate process to release memory, leftover .tmp_* directories are removed on the next run, and the merged package is checked for size and function names.
+Updated digital scanning for reversal stocks (Velvia, Provia, Ektachrome, Kodachrome) with a fixed per-scanner color correction fitted from Ektachrome 100 dye data and disabled per-photo auto balance. Negatives and paper prints are unchanged.
+Previously imported .aar files continue to work.
+
 SOLBE 1.0.2 — 2026-12-31
 
 Added Simplified Chinese localization for the UI and photo permission prompts, alongside English and Japanese (PR #2 by cr-zhichen).

@@ -344,7 +344,7 @@ public final class MetalEngine: @unchecked Sendable {
         let algo = params.io.outputGamutCompress.algorithm
         let gpuSupportedGamut = (algo == "off" || algo == "aces_rgc" || algo == "oklch" || algo == "oklrab" || algo == "jzazbz" || algo == "cam16ucs")
         let isDigitalScan = params.io.scanFilm
-        let digitalScanMidgraySpectralDensity: [Double]? = isDigitalScan
+        let digitalScanMidgraySpectralDensity: [Double]? = isDigitalScan && !params.film.isPositive
             ? simpleRGBToDensitySpectral(
                 DoubleImage(width: 1, height: 1, channels: 3, data: [0.184, 0.184, 0.184]),
                 params: params,

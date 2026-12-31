@@ -19,7 +19,9 @@ Simulated Optics, Lens Bokeh & Emulsion
 - `depthpro2-s_w1.aar`（非配布・非商用の研究目的限定）: 512 px プレビュー用の Depth Pro 2 S
 - `depthpro2-h_t2_w8.aar`（非配布・非商用の研究目的限定）: 2048／2560 px 書き出し用の Depth Pro 2 H+
 
-Depth Pro 2 の変換・梱包手順は [ARCHIVES.ja.md](ARCHIVES.ja.md) にまとめています。
+Depth Pro 2 は Colab で `.aar` まで作成でき、Mac は不要です。手順は [ARCHIVES.ja.md](ARCHIVES.ja.md) にまとめています。
+
+任意の目標レンズの設計データから自作レンズの `.aar` を作り、付属の Hasselblad HC 3 本に追加することもできます。手順は [ARCHIVES.ja.md の「自作レンズ」](ARCHIVES.ja.md#自作レンズ)を見てください。
 
 ## 入力
 
@@ -64,11 +66,13 @@ Depth Pro 2 で距離マップを作り、タップした合焦位置と F 値�
 
 直接スキャンでは、Noritsu HS-1800、Fujifilm SP-3000、Hasselblad Flextight X5、ドラムスキャナーから選べます。特性は公表仕様と作例から推定しています。
 
+リバーサル（Velvia、Provia、Ektachrome、Kodachrome）の直接スキャンでは、実機の ICC プロファイルに当たる機種別の固定色補正で、透過光を目視に近い色へ整えます。係数は Ektachrome 100 の染料データから算出し、全銘柄で共通です。写真ごとの自動の明るさ・色合わせは行わず、光源の色がそのまま残ります。調整は ProRAW タブの色温度と色被り補正を使います。
+
 ## インストール
 
 iOS 26 以上の iPhone で動きます。ボケ機能は、GPU に Neural Accelerator があり、メモリが 12 GB 以上の機種（iPhone 17 Pro、iPhone Air など）向けです。動作確認は iPhone 17 Pro だけで行っています。書き出し中に落ちる場合は、書き出し画面で「メモリ保護（解像度上限）」をオンにしてください。
 
-IPA と配布できるアーカイブは [Releases](https://github.com/shibten/SOLBE/releases) に置いてあります。IPA は仮署名なので、自分の Apple ID や証明書で署名して入れてください。
+IPA と配布できるアーカイブは [Releases](https://github.com/shibten/SOLBE/releases) に置いてあります。IPA は [AltStore](https://altstore.io/)、[SideStore](https://sidestore.io/)、[iloader](https://iloader.app/) などのツールを使い、自分の Apple ID（無料可）で署名し直してサイドロードします。
 
 サイドロード時の注意点:
 

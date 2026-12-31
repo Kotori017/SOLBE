@@ -78,8 +78,9 @@ final class LensStudioViewModel {
         self.hasInpaintModel = hasLaMa
 
         var initial = snapshot.currentSettings
-        if initial.selectedLensID == nil,
-           let bestMatch = LensCatalogEntry.closest(
+        if let selected = lenses.first(where: { $0.id == initial.selectedLensID }) {
+            initial.fNumber = Self.clampedFNumber(initial.fNumber, for: selected)
+        } else if let bestMatch = LensCatalogEntry.closest(
                toFocalLength35mmEquiv: Double(snapshot.exif.effectiveFocalLength35mmEquiv),
                in: lenses
            ) {
@@ -98,11 +99,14 @@ final class LensStudioViewModel {
     private func refreshAvailableLenses() {
         let lenses = LensEmulationEngine.shared.availableCatalogEntries
         availableLenses = lenses
-        guard draft.selectedLensID == nil,
-              let bestMatch = LensCatalogEntry.closest(
-                  toFocalLength35mmEquiv: Double(snapshot.exif.effectiveFocalLength35mmEquiv),
-                  in: lenses
-              ) else { return }
+        if let selected = lenses.first(where: { $0.id == draft.selectedLensID }) {
+            draft.fNumber = Self.clampedFNumber(draft.fNumber, for: selected)
+            return
+        }
+        guard let bestMatch = LensCatalogEntry.closest(
+            toFocalLength35mmEquiv: Double(snapshot.exif.effectiveFocalLength35mmEquiv),
+            in: lenses
+        ) else { return }
         var updated = draft
         updated.selectedLensID = bestMatch.id
         updated.fNumber = Self.clampedFNumber(updated.fNumber, for: bestMatch)
@@ -307,7 +311,7 @@ final class LensStudioViewModel {
         if fNumber < entry.maxFNumber || abs(fNumber - entry.maxFNumber) < 0.04 {
             return entry.maxFNumber
         }
-        return fNumber
+        return min(fNumber, entry.apertureStops.last ?? 5.6)
     }
 
     func toggleDepthOverlay() {

@@ -348,38 +348,31 @@ extension LensStudioView {
         }
     }
 
-    /// Lens data is not bundled in the app: shown only while `lenspacks_hc3.aar` is missing or importing.
-    @ViewBuilder
     private var lensDataRow: some View {
-        let catalogIDs = Set(LensCatalogEntry.bundledCatalog.map(\.id))
-        let installedCatalogCount = Set(studioVM.highResLensIDs).intersection(catalogIDs).count
-        let missingSome = installedCatalogCount < catalogIDs.count
-        if studioVM.needsLensData || missingSome || studioVM.isImportingDepthModel {
-            HStack(spacing: 8) {
-                if studioVM.needsLensData {
-                    Text("No lens data. Import lenspacks_hc3.aar from Files.")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(DarkroomTheme.textMuted)
-                        .lineLimit(2)
+        HStack(spacing: 8) {
+            if studioVM.needsLensData {
+                Text("No lens data. Import a lenspacks archive from Files.")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(DarkroomTheme.textMuted)
+                    .lineLimit(2)
+            }
+            Spacer()
+            if studioVM.isImportingDepthModel {
+                ProgressView().controlSize(.mini).tint(DarkroomTheme.accent)
+                Text(studioVM.depthModelImportStatus ?? String(localized: "Importing…"))
+                    .font(.system(size: 9.5))
+                    .foregroundStyle(DarkroomTheme.textMuted)
+                    .lineLimit(1)
+            } else {
+                Button {
+                    DarkroomHaptics.tick()
+                    showModelImporter = true
+                } label: {
+                    Label("Import Lens Data", systemImage: "square.and.arrow.down")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(DarkroomTheme.accent)
                 }
-                Spacer()
-                if studioVM.isImportingDepthModel {
-                    ProgressView().controlSize(.mini).tint(DarkroomTheme.accent)
-                    Text(studioVM.depthModelImportStatus ?? String(localized: "Importing…"))
-                        .font(.system(size: 9.5))
-                        .foregroundStyle(DarkroomTheme.textMuted)
-                        .lineLimit(1)
-                } else if studioVM.needsLensData || missingSome {
-                    Button {
-                        DarkroomHaptics.tick()
-                        showModelImporter = true
-                    } label: {
-                        Label("Import Lens Data", systemImage: "square.and.arrow.down")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(DarkroomTheme.accent)
-                    }
-                    .buttonStyle(.plain)
-                }
+                .buttonStyle(.plain)
             }
         }
     }
@@ -429,8 +422,9 @@ extension LensStudioView {
     // MARK: - Aperture & Focus
 
     private var apertureSection: some View {
-        let minF = studioVM.draft.selectedEntry?.maxFNumber ?? 1.738
-        let stops = quickFStops(for: minF)
+        let entry = studioVM.draft.selectedEntry
+        let customStops = entry?.apertureStops ?? []
+        let stops = customStops.isEmpty ? quickFStops(for: entry?.maxFNumber ?? 1.738) : customStops
 
         return DarkroomSection(title: "Aperture") {
             VStack(alignment: .leading, spacing: 6) {

@@ -574,16 +574,16 @@ extension MetalEngine {
                 swap(&texA, &texB)
             }
 
-            // Stage 3: deterministic 256 px proxy auto-balance anchored to the stock's physical 18.4% midgray density.
+            // Stage 3 (negatives only): deterministic 256 px proxy auto-balance anchored to the stock's physical 18.4% midgray density.
             let midgraySpectral = digitalScanMidgraySpectralDensity ?? params.film.data.baseDensity
-            let bdVec = spec.spectralMidgrayReferenceDensity(
+            let bdVec = params.film.isPositive ? SIMD3<Double>.zero : spec.spectralMidgrayReferenceDensity(
                 midgraySpectralDensity: midgraySpectral,
                 wavelengths: SpectralTables.shared.wavelengths
             )
             let invGamma = SIMD3<Double>(repeating: 1.0 / max(spec.nominalNegativeGamma, 0.1))
             var balanceGain = SIMD3<Double>(repeating: 1.0)
             var balanceOffset = SIMD3<Double>(repeating: 0.0)
-            if spec.autoBalanceStrength > 0.0 {
+            if !params.film.isPositive && spec.autoBalanceStrength > 0.0 {
                 let maxSide = ScannerAutoBalance.proxyMaxSide
                 let scale = min(1.0, Double(maxSide) / Double(max(max(width, height), 1)))
                 let pW = max(1, Int((Double(width) * scale).rounded()))
@@ -674,8 +674,12 @@ extension MetalEngine {
             let invPso = try pipeline(named: "digital_scan_invert_balance_kernel")
             let invSrc = texA
             let invDst = texB
+            let slideRows = spec.slideRows.map { SIMD3<Float>($0) }
             try batch.encodeCompute { enc in
                 enc.setComputePipelineState(invPso)
+                slideRows.withUnsafeBytes { bytes in
+                    enc.setBytes(bytes.baseAddress!, length: bytes.count, index: 1)
+                }
                 enc.setTexture(invSrc, index: 0)
                 enc.setTexture(invDst, index: 1)
                 enc.setBytes(&invParams, length: MemoryLayout<DigitalScanInvertParamsGPU>.stride, index: 0)

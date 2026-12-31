@@ -1412,20 +1412,31 @@ inline float3 apply_scanner_tone_curve(float3 rgb, float gamma, float dMax, floa
     return mix(v, curved, s);
 }
 
+// Fast math leaves pow(0, 1/3) undefined, so zero transmission is handled explicitly.
+static inline float slide_cbrt(float x) {
+    return x > 0.0f ? pow(x, 1.0f / 3.0f) : 0.0f;
+}
+
 kernel void digital_scan_invert_balance_kernel(
     texture2d<float, access::read> texLinearT [[texture(0)]],
     texture2d<float, access::write> texOut [[texture(1)]],
     constant DigitalScanInvertParams& p [[buffer(0)]],
+    constant float3* m [[buffer(1)]],
     uint2 gid [[thread_position_in_grid]]
 ) {
     if (gid.x >= texOut.get_width() || gid.y >= texOut.get_height()) return;
-    float3 T = max(texLinearT.read(gid).xyz, float3(1e-5f));
     float3 linRGB;
     if (p.isPositive != 0u) {
-        float3 tRef = max(exp2(-p.baseDensity * 3.3219280948873623f), float3(1e-5f));
-        float3 posLin = T * (0.184f / tRef);
-        linRGB = max(posLin * p.balanceGain + p.balanceOffset, float3(0.0f)) * p.colorGain;
+        float3 t = max(texLinearT.read(gid).xyz, float3(0.0f));
+        float r = t.x, g = t.y, b = t.z;
+        float3 rgb = m[0]*r + m[1]*g + m[2]*b;
+        rgb += m[3]*sqrt(r*g) + m[4]*sqrt(g*b) + m[5]*sqrt(r*b);
+        rgb += m[6]*slide_cbrt(r*g*g) + m[7]*slide_cbrt(g*b*b) + m[8]*slide_cbrt(r*b*b);
+        rgb += m[9]*slide_cbrt(g*r*r) + m[10]*slide_cbrt(b*g*g) + m[11]*slide_cbrt(b*r*r);
+        rgb += m[12]*slide_cbrt(r*g*b);
+        linRGB = max(rgb, float3(0.0f)) * p.colorGain;
     } else {
+        float3 T = max(texLinearT.read(gid).xyz, float3(1e-5f));
         float3 d = -log10(T) - p.baseDensity;
         float3 dUnmixed = float3(
             dot(p.unmixRow0, d),

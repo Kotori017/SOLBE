@@ -4,13 +4,8 @@ import OpticalBokehKit
 import UniformTypeIdentifiers
 
 /// Depth Pro 2 Core ML models are not shipped inside the app bundle.
-/// The user imports the original, uncompressed model once from the Files app (e.g. iCloud Drive);
-/// it is installed into `Application Support/CoreMLModels`, which survives app updates and Xcode reinstalls.
-///
-/// Accepted inputs (all end up as a bit-identical `<variant>.mlmodelc`):
-/// * `depthpro2-h_t2_w8.aar` – the `.mlmodelc` contents in one Apple Archive file (recommended, one ordinary file).
-/// * `depthpro2-h_t2_w8.mlmodelc` (package / folder) or `.mlpackage` (compiled on device).
-/// Archives are produced on the Mac with `Scripts/make_model_archive.sh`.
+/// Import a .mlmodelc or .mlpackage directly or inside a single .aar.
+/// Core ML compiles packages on device before installation in Application Support/CoreMLModels.
 ///
 /// The same route also installs the high-resolution lens data `lenspacks_hc3.aar`:
 /// `.lenspack` bundles that replace the bundled 64 px ones (see `LensPackStore`), and the optional LaMa
@@ -84,9 +79,9 @@ enum DepthModelStore {
             fmt.countStyle = .file
             switch self {
             case .unrecognizedModel(let name):
-                return String(localized: "\(name) is not a recognized model. Choose depthpro2-s_w1.aar, depthpro2-h_t2_w8.aar, lama_w1.aar, lenspacks_hc3.aar, or a .mlmodelc.")
+                return String(localized: "\(name) is not a recognized model. Choose depthpro2-s_w1.aar, depthpro2-h_t2_w8.aar, lama_w1.aar, lenspacks_hc3.aar, a .mlpackage, or a .mlmodelc.")
             case .incompleteModel(let detail):
-                return String(localized: "The model is incomplete (\(detail)). Copy the whole .mlmodelc folder to iCloud Drive and wait until it finishes uploading.")
+                return String(localized: "The model is incomplete (\(detail)). Import the complete .aar, .mlpackage, or .mlmodelc again.")
             case .notEnoughSpace(let needed, let available):
                 return String(localized: "Not enough storage: \(fmt.string(fromByteCount: needed)) needed, \(fmt.string(fromByteCount: available)) available.")
             case .nothingToImport(let name):
@@ -260,12 +255,15 @@ enum DepthModelStore {
             let pendingDownload = isDownloaded(url) ? 0 : archiveSize
             needed = pendingDownload + archiveSize + archiveSize / 8
         }
-        let margin: Int64 = 64 << 20
-        if let available = try? destDir.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-            .volumeAvailableCapacityForImportantUsage,
-           available > 0, needed + margin > available {
-            throw ImportError.notEnoughSpace(needed: needed + margin, available: available)
+        func checkSpace(_ bytes: Int64) throws {
+            let required = bytes + (64 << 20)
+            if let available = try? destDir.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+                .volumeAvailableCapacityForImportantUsage,
+               available > 0, required > available {
+                throw ImportError.notEnoughSpace(needed: required, available: available)
+            }
         }
+        try checkSpace(needed)
 
         // 3. Make sure iCloud has the data locally (explicit request + wait with progress / stall detection).
         switch source {
@@ -282,25 +280,15 @@ enum DepthModelStore {
         defer { try? fm.removeItem(at: staging) }
 
         // 4. Copy / extract into staging.
-        let compiled: URL
+        let staged: URL
         switch source {
-        case .modelDirectory(let url, let isPackage):
+        case .modelDirectory(let url, _):
             progress(.copying)
             let stagedCopy = staging.appendingPathComponent(url.lastPathComponent, isDirectory: true)
             try await step(.copying) { try await coordinatedRead([url]) { urls in
                 try FileManager.default.copyItem(at: urls[0], to: stagedCopy)
             } }
-            if isPackage {
-                progress(.compiling)
-                compiled = try await step(.compiling) {
-                    let tmpCompiled = try await MLModel.compileModel(at: stagedCopy)
-                    let target = staging.appendingPathComponent("compiled.mlmodelc", isDirectory: true)
-                    try FileManager.default.moveItem(at: tmpCompiled, to: target)
-                    return target
-                }
-            } else {
-                compiled = stagedCopy
-            }
+            staged = stagedCopy
 
         case .archive(let url):
             let extracted = staging.appendingPathComponent("extracted", isDirectory: true)
@@ -313,15 +301,32 @@ enum DepthModelStore {
                     }
                 }
             }
-            progress(.verifying)
             if target == .lensPacks {
+                progress(.verifying)
                 try await step(.installing) { try LensPackStore.install(from: extracted) }
                 return target
             }
-            compiled = try await step(.validating) { try locateModelRoot(in: extracted) }
+            staged = try await step(.validating) { try locateModelRoot(in: extracted) }
+        }
+
+        let compiled: URL
+        if staged.pathExtension.lowercased() == "mlpackage" {
+            // The package is now local. Reserve another copy for the compiler output.
+            try checkSpace(directorySize(at: staged))
+            progress(.compiling)
+            compiled = try await step(.compiling) {
+                let temporary = try await MLModel.compileModel(at: staged)
+                defer { try? fm.removeItem(at: temporary) }
+                let result = staging.appendingPathComponent("compiled.mlmodelc", isDirectory: true)
+                try fm.moveItem(at: temporary, to: result)
+                return result
+            }
+        } else {
+            compiled = staged
         }
 
         // 5. Validate and atomically install.
+        progress(.verifying)
         try await step(.validating) { try validateCompiledModel(at: compiled, requiresResolutions: target != .inpaintModel) }
         let finalURL = destDir.appendingPathComponent("\(installName).mlmodelc", isDirectory: true)
         try await step(.installing) {
@@ -424,17 +429,26 @@ enum DepthModelStore {
         throw ImportError.unrecognizedModel(rawName)
     }
 
-    /// Archives hold the `.mlmodelc` contents; also accept an archive of the `.mlmodelc` folder itself.
     private static func locateModelRoot(in extracted: URL) throws -> URL {
         let fm = FileManager.default
         if fm.fileExists(atPath: extracted.appendingPathComponent("model.mil").path) {
             return extracted
         }
-        let children = (try? fm.contentsOfDirectory(at: extracted, includingPropertiesForKeys: nil)) ?? []
-        if let nested = children.first(where: { $0.pathExtension.lowercased() == "mlmodelc" }) {
-            return nested
+        if fileSize(extracted.appendingPathComponent("Manifest.json")) > 0,
+           isDirectory(extracted.appendingPathComponent("Data")) {
+            // Core ML expects the package extension even for archives of the contents alone.
+            let package = extracted.appendingPathExtension("mlpackage")
+            try fm.moveItem(at: extracted, to: package)
+            return package
         }
-        throw ImportError.incompleteModel("missing model.mil")
+        let children = try fm.contentsOfDirectory(at: extracted, includingPropertiesForKeys: nil)
+        let models = children.filter {
+            ["mlmodelc", "mlpackage"].contains($0.pathExtension.lowercased()) && isDirectory($0)
+        }
+        guard models.count == 1, let model = models.first else {
+            throw ImportError.incompleteModel("expected one .mlmodelc or .mlpackage")
+        }
+        return model
     }
 
     // MARK: - iCloud download
@@ -553,15 +567,17 @@ enum DepthModelStore {
 
     private static func validateCompiledModel(at url: URL, requiresResolutions: Bool) throws {
         let fm = FileManager.default
-        for required in ["model.mil", "coremldata.bin", "metadata.json", "weights/weight.bin"] {
+        for required in ["model.mil", "coremldata.bin", "weights/weight.bin"] {
             let fileURL = url.appendingPathComponent(required)
             guard let size = (try? fm.attributesOfItem(atPath: fileURL.path))?[.size] as? NSNumber,
                   size.int64Value > 0 else {
                 throw ImportError.incompleteModel("missing \(required)")
             }
         }
-        let metadata = (try? String(contentsOf: url.appendingPathComponent("metadata.json"), encoding: .utf8)) ?? ""
-        guard !requiresResolutions || metadata.contains("res_") else {
+        // On-device compilation writes no metadata.json, so read the function names from the program itself.
+        guard try !requiresResolutions
+            || Data(contentsOf: url.appendingPathComponent("model.mil"), options: .mappedIfSafe)
+                .range(of: Data("func res_".utf8)) != nil else {
             throw ImportError.incompleteModel("no res_<W>x<H> functions")
         }
     }

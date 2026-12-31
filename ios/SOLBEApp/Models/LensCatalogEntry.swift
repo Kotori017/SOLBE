@@ -1,6 +1,6 @@
 import Foundation
 
-/// Descriptor for a bundled `.lenspack` optical profile.
+/// Descriptor for a bundled or installed `.lenspack` optical profile.
 struct LensCatalogEntry: Identifiable, Equatable, Sendable {
     let id: String
     let shortName: String
@@ -12,6 +12,7 @@ struct LensCatalogEntry: Identifiable, Equatable, Sendable {
     let focalLength35mmEquiv: Int
     let maxFNumber: Double
     let tag: String
+    let apertureStops: [Double]
 
     init(
         id: String,
@@ -22,7 +23,8 @@ struct LensCatalogEntry: Identifiable, Equatable, Sendable {
         focalLengthMM: Int,
         focalLength35mmEquiv: Int? = nil,
         maxFNumber: Double,
-        tag: String
+        tag: String,
+        apertureStops: [Double] = []
     ) {
         self.id = id
         self.shortName = shortName
@@ -33,6 +35,7 @@ struct LensCatalogEntry: Identifiable, Equatable, Sendable {
         self.focalLength35mmEquiv = focalLength35mmEquiv ?? focalLengthMM
         self.maxFNumber = maxFNumber
         self.tag = tag
+        self.apertureStops = apertureStops
     }
 
     static let bundledCatalog: [LensCatalogEntry] = [
@@ -74,6 +77,22 @@ struct LensCatalogEntry: Identifiable, Equatable, Sendable {
     static func entry(for id: String?) -> LensCatalogEntry? {
         guard let id else { return nil }
         return bundledCatalog.first { $0.id == id }
+            ?? LensEmulationEngine.shared.availableCatalogEntries.first { $0.id == id }
+    }
+
+    static func installedEntry(id: String) -> LensCatalogEntry? {
+        guard let url = LensPackStore.installedPackURL(id: id),
+              let manifest = try? LensPackStore.validate(url),
+              let focal = Int(exactly: manifest.lens.focalLengthMM.rounded()) else { return nil }
+        let lens = manifest.lens
+        let title = lens.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let shortName = title.count > 22 ? String(title.prefix(21)) + "…" : title
+        return LensCatalogEntry(
+            id: id, shortName: shortName, brand: String(id.prefix(18)), cardTitle: shortName,
+            fullName: title, focalLengthMM: max(1, focal), maxFNumber: Double(lens.maxFNumber),
+            tag: "\(max(1, focal))mm " + String(format: "f%.1f", lens.maxFNumber),
+            apertureStops: manifest.atlas.fNumbers.map(Double.init)
+        )
     }
 
     /// Selects the lens whose nominal 35mm-equivalent focal length is closest (in optical FoV ratio) to the photo's EXIF focal length.
