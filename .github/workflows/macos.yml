@@ -51,12 +51,15 @@ jobs:
       - name: Test the photo library package
         run: swift test --package-path ios/Packages/SOLBELibrary
       - name: Build the Mac app
+        id: build
+        if: ${{ !cancelled() }}
         run: |
           set -o pipefail
           xcodebuild -project ios/SOLBEMac.xcodeproj -scheme SOLBEMac -configuration Debug \
             -destination 'generic/platform=macOS' -derivedDataPath build/mac \
-            -skipPackagePluginValidation build 2>&1 | tee mac-build.log | grep -E "error|warning: unre|BUILD" | sort -u | head -150
+            -skipPackagePluginValidation -IDEBuildingContinueBuildingAfterErrors=YES build 2>&1 | tee mac-build.log | grep -E "error|warning: unre|BUILD" | sort -u | head -150
       - name: Drive the app with generated photos
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           mkdir -p smoke
           app=build/mac/Build/Products/Debug/SOLBEMac.app/Contents/MacOS/SOLBEMac

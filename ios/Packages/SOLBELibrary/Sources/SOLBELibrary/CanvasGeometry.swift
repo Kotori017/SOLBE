@@ -1,3 +1,6 @@
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 import Foundation
 
 /// Where the photo sits in the canvas. `zoom` is relative to the fitted size, `offset` is the
