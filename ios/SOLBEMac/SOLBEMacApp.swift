@@ -1,15 +1,102 @@
+import AppKit
 import SwiftUI
-import SOLBELibrary
 
 @main
 struct SOLBEMacApp: App {
-    @State private var viewModel = EditorViewModel()
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
         Window("SOLBE", id: "main") {
-            ControlsDockView(viewModel: viewModel, selectedTab: .constant(.film))
+            MacRootView(library: delegate.library, workspace: delegate.workspace)
                 .preferredColorScheme(.dark)
                 .tint(DarkroomTheme.accent)
+                .background(WindowReader { delegate.windowAppeared($0) })
+        }
+        .windowStyle(.titleBar)
+        .windowToolbarStyle(.unifiedCompact)
+        .defaultSize(width: 1440, height: 900)
+        .commands { MacCommands(library: delegate.library, workspace: delegate.workspace) }
+    }
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    let library: LibraryController
+    let workspace: Workspace
+    private let keys = KeyMonitor()
+
+    override init() {
+        // SwiftUI may create views before launch finishes, so the models exist from the start.
+        let editor = EditorViewModel()
+        editor.showHistogram = UserDefaults.standard.object(forKey: "mac.showsHistogram") as? Bool ?? true
+        #if DEBUG
+        if let folder = SmokeTest.folder {
+            library = LibraryController(editor: editor, root: folder.appending(path: "Library"))
+            workspace = Workspace(defaults: UserDefaults(suiteName: "SOLBESmokeTest") ?? .standard)
+            super.init()
+            return
+        }
+        #endif
+        library = LibraryController(editor: editor)
+        workspace = Workspace()
+        super.init()
+    }
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        NSWindow.allowsAutomaticWindowTabbing = false
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        keys.start(library: library, workspace: workspace)
+        library.openSelection()
+        #if DEBUG
+        if SmokeTest.folder != nil { SmokeTest.run(library: library, workspace: workspace) }
+        #endif
+    }
+
+    func windowAppeared(_ window: NSWindow) {
+        guard workspace.window !== window else { return }
+        workspace.window = window
+        NotificationCenter.default.addObserver(forName: NSWindow.didExitFullScreenNotification, object: window,
+                                               queue: .main) { [weak workspace] _ in
+            MainActor.assumeIsolated { workspace?.didExitFullScreen() }
         }
     }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        library.saveAll()
+        UserDefaults.standard.set(library.editor.showHistogram, forKey: "mac.showsHistogram")
+        guard library.editor.isExporting else { return .terminateNow }
+        let alert = NSAlert()
+        alert.messageText = String(localized: "A photo is still being exported.")
+        alert.informativeText = String(localized: "Quitting now stops the export.")
+        alert.addButton(withTitle: String(localized: "Continue Export"))
+        alert.addButton(withTitle: String(localized: "Quit"))
+        guard alert.runModal() == .alertSecondButtonReturn else { return .terminateCancel }
+        library.editor.cancelExport()
+        return .terminateNow
+    }
+}
+
+/// Hands over the window a view was placed in.
+private struct WindowReader: NSViewRepresentable {
+    let onWindow: @MainActor (NSWindow) -> Void
+
+    final class Probe: NSView {
+        var onWindow: (@MainActor (NSWindow) -> Void)?
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let window { onWindow?(window) }
+        }
+    }
+
+    func makeNSView(context: Context) -> Probe {
+        let view = Probe()
+        view.onWindow = onWindow
+        return view
+    }
+
+    func updateNSView(_ view: Probe, context: Context) {}
 }

@@ -50,10 +50,13 @@ final class EditorViewModel {
                ExportColorSpace(rawValue: params.io.outputColorSpace) != nil {
                 UserDefaults.standard.set(params.io.outputColorSpace, forKey: ExportPreferenceKeys.colorSpace)
             }
+            // On the Mac a new photo starts from the defaults, not from the last photo's scanner.
+            #if os(iOS)
             if !suppressReactiveUpdates, !params.scanner.isBypassed,
                oldValue.scanner.isBypassed || oldValue.scanner.scannerModel != params.scanner.scannerModel {
                 UserDefaults.standard.set(params.scanner.scannerModel.rawValue, forKey: FilmPreferenceKeys.scannerModel)
             }
+            #endif
         }
     }
 
@@ -615,12 +618,16 @@ final class EditorViewModel {
             ?? ExportColorSpace.sRGB.rawValue
         p.io.outputCCTFEncoding = true
         let chosenModel: ScannerModel
+        #if os(macOS)
+        chosenModel = .hs1800
+        #else
         if let savedScanner = UserDefaults.standard.string(forKey: FilmPreferenceKeys.scannerModel),
            let scannerModel = ScannerModel(rawValue: savedScanner) {
             chosenModel = scannerModel
         } else {
             chosenModel = .hs1800
         }
+        #endif
         p.scanner = ScannerParams(scannerModel: chosenModel)
         p.setDigitalScan(p.film.isPositive)
         Self.sanitize(&p)

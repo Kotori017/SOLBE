@@ -34,9 +34,28 @@ jobs:
           xcodebuild -project ios/SOLBEMac.xcodeproj -scheme SOLBEMac -configuration Debug \
             -destination 'generic/platform=macOS' -derivedDataPath build/mac \
             -skipPackagePluginValidation build 2>&1 | tee mac-build.log | grep -E "error|warning: unre|BUILD" | sort -u | head -150
+      - name: Drive the app with generated photos
+        run: |
+          mkdir -p smoke
+          app=build/mac/Build/Products/Debug/SOLBEMac.app/Contents/MacOS/SOLBEMac
+          "$app" --smoke-test "$PWD/smoke" -AppleLanguages '(ja)' > smoke/stdout.txt 2>&1 & pid=$!
+          for _ in $(seq 300); do kill -0 $pid 2>/dev/null || break; sleep 1; done
+          kill -9 $pid 2>/dev/null && echo "timed out" || true
+          grep "smoke\]" smoke/stdout.txt || tail -50 smoke/stdout.txt
+          grep -q "ALL PASSED" smoke/log.txt
+      - name: Keep the window pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-test
+          path: |
+            smoke/*.png
+            smoke/*.txt
+          if-no-files-found: ignore
       - name: Report errors
         if: failure()
         run: |
+          [ -f mac-build.log ] || exit 0
           grep -E "error:" mac-build.log | sort -u | sed "s|$PWD/||" | head -45 | while IFS= read -r line; do echo "::error::$line"; done
 
   iphone:

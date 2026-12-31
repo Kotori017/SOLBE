@@ -47,9 +47,12 @@
 		72A65A447742B88383EFAA59 /* DensityTraces.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94B3DC0D601EFB912572A7B9 /* DensityTraces.swift */; };
 		010CFE10F18A8F45A4CD5BB5 /* ExportMemoryChartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74F2FC7A1752B12EA92EDB17 /* ExportMemoryChartView.swift */; };
 		0D82B7999C1B6CFA0C2EF584 /* FilmAndPaperStrips.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC68A279A4E9E55EA6724D3A /* FilmAndPaperStrips.swift */; };
+		0D07EF1F7199DC0482C40F87 /* FilmBypassNotice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D8B4839DAD274906CC064CD /* FilmBypassNotice.swift */; };
+		9A71728679994E8D4F719464 /* FocusReticle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D8FCA70FDB811CAEE5C2BF7 /* FocusReticle.swift */; };
 		269E849182F00953776AD997 /* HistogramView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F058E385B39E0077B5F787ED /* HistogramView.swift */; };
 		FCFB50FC424DDA6A32AEBB2D /* PrintAdjustmentPads.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71E8C8ABBB744CF08641196E /* PrintAdjustmentPads.swift */; };
 		B6E1FCF7DB140B83969A58AF /* ShareSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47A8A80D7461EBB26894EF40 /* ShareSheet.swift */; };
+		866EB4770B9A6A8A232A2D06 /* SourceTelemetryLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA464BDB4BF36D1EBB733259 /* SourceTelemetryLabel.swift */; };
 		865A40327BC7ADF77CA999C9 /* LensStudioCanvasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FF531CE5B54747473D2EA49 /* LensStudioCanvasView.swift */; };
 		7AA51757BFD441C794E3818D /* LensStudioView+ControlsPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6F236A95E4D877CB17D07FE /* LensStudioView+ControlsPanel.swift */; };
 		1208EAA31549A40FE7AFE65C /* LensStudioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9055087BDC4F6E46BBCDC55C /* LensStudioView.swift */; };
@@ -115,9 +118,12 @@
 		94B3DC0D601EFB912572A7B9 /* DensityTraces.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DensityTraces.swift; sourceTree = "<group>"; };
 		74F2FC7A1752B12EA92EDB17 /* ExportMemoryChartView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportMemoryChartView.swift; sourceTree = "<group>"; };
 		BC68A279A4E9E55EA6724D3A /* FilmAndPaperStrips.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilmAndPaperStrips.swift; sourceTree = "<group>"; };
+		1D8B4839DAD274906CC064CD /* FilmBypassNotice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilmBypassNotice.swift; sourceTree = "<group>"; };
+		2D8FCA70FDB811CAEE5C2BF7 /* FocusReticle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusReticle.swift; sourceTree = "<group>"; };
 		F058E385B39E0077B5F787ED /* HistogramView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistogramView.swift; sourceTree = "<group>"; };
 		71E8C8ABBB744CF08641196E /* PrintAdjustmentPads.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrintAdjustmentPads.swift; sourceTree = "<group>"; };
 		47A8A80D7461EBB26894EF40 /* ShareSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareSheet.swift; sourceTree = "<group>"; };
+		BA464BDB4BF36D1EBB733259 /* SourceTelemetryLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SourceTelemetryLabel.swift; sourceTree = "<group>"; };
 		7FF531CE5B54747473D2EA49 /* LensStudioCanvasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LensStudioCanvasView.swift; sourceTree = "<group>"; };
 		B6F236A95E4D877CB17D07FE /* LensStudioView+ControlsPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LensStudioView+ControlsPanel.swift"; sourceTree = "<group>"; };
 		9055087BDC4F6E46BBCDC55C /* LensStudioView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LensStudioView.swift; sourceTree = "<group>"; };
@@ -287,9 +293,12 @@
 				94B3DC0D601EFB912572A7B9 /* DensityTraces.swift */,
 				74F2FC7A1752B12EA92EDB17 /* ExportMemoryChartView.swift */,
 				BC68A279A4E9E55EA6724D3A /* FilmAndPaperStrips.swift */,
+				1D8B4839DAD274906CC064CD /* FilmBypassNotice.swift */,
+				2D8FCA70FDB811CAEE5C2BF7 /* FocusReticle.swift */,
 				F058E385B39E0077B5F787ED /* HistogramView.swift */,
 				71E8C8ABBB744CF08641196E /* PrintAdjustmentPads.swift */,
 				47A8A80D7461EBB26894EF40 /* ShareSheet.swift */,
+				BA464BDB4BF36D1EBB733259 /* SourceTelemetryLabel.swift */,
 			);
 			path = Components;
 			sourceTree = "<group>";
@@ -459,9 +468,12 @@
 				72A65A447742B88383EFAA59 /* DensityTraces.swift in Sources */,
 				010CFE10F18A8F45A4CD5BB5 /* ExportMemoryChartView.swift in Sources */,
 				0D82B7999C1B6CFA0C2EF584 /* FilmAndPaperStrips.swift in Sources */,
+				0D07EF1F7199DC0482C40F87 /* FilmBypassNotice.swift in Sources */,
+				9A71728679994E8D4F719464 /* FocusReticle.swift in Sources */,
 				269E849182F00953776AD997 /* HistogramView.swift in Sources */,
 				FCFB50FC424DDA6A32AEBB2D /* PrintAdjustmentPads.swift in Sources */,
 				B6E1FCF7DB140B83969A58AF /* ShareSheet.swift in Sources */,
+				866EB4770B9A6A8A232A2D06 /* SourceTelemetryLabel.swift in Sources */,
 				865A40327BC7ADF77CA999C9 /* LensStudioCanvasView.swift in Sources */,
 				7AA51757BFD441C794E3818D /* LensStudioView+ControlsPanel.swift in Sources */,
 				1208EAA31549A40FE7AFE65C /* LensStudioView.swift in Sources */,

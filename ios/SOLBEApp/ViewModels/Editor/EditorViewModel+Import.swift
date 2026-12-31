@@ -29,6 +29,14 @@ extension EditorViewModel {
         isDecodingRAW = false
     }
 
+    /// Drops an import still in flight and keeps the current photo.
+    internal func cancelPendingLoad() {
+        guard pendingLoadGeneration != nil else { return }
+        loadGeneration &+= 1
+        finishLoad()
+        resyncPreviewAfterFailedLoad()
+    }
+
     /// After a failed import, make sure the preview of the still-committed image matches the current
     /// RAW params and preview size (a slider / size re-decode may have been cancelled by the import).
     internal func resyncPreviewAfterFailedLoad() {

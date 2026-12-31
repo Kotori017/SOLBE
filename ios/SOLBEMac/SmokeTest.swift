@@ -1,0 +1,255 @@
+#if DEBUG
+import AppKit
+import ImageIO
+import SOLBELibrary
+import SpektrafilmCore
+import UniformTypeIdentifiers
+
+/// `SOLBEMac --smoke-test <folder>`: drives the real window with generated photos, writes pictures of the
+/// window and a log to the folder, then exits with 0 when every check passed. Used by CI.
+@MainActor
+enum SmokeTest {
+    nonisolated static let folder: URL? = {
+        let arguments = CommandLine.arguments
+        guard let i = arguments.firstIndex(of: "--smoke-test"), arguments.indices.contains(i + 1) else { return nil }
+        return URL(filePath: arguments[i + 1], directoryHint: .isDirectory)
+    }()
+
+    private struct Failure: Error, CustomStringConvertible { let description: String }
+    private static var log = ""
+
+    static func run(library: LibraryController, workspace: Workspace) {
+        Task {
+            var code: Int32 = 0
+            do {
+                try await steps(library: library, workspace: workspace)
+                note("ALL PASSED")
+            } catch {
+                note("FAILED: \(error)")
+                if let message = library.editor.errorMessage { note("editor error: \(message)") }
+                library.editor.errorMessage = nil
+                try? await Task.sleep(for: .seconds(1))
+                snapshot("failure", workspace: workspace)
+                code = 1
+            }
+            try? log.write(to: folder!.appending(path: "log.txt"), atomically: true, encoding: .utf8)
+            exit(code)
+        }
+    }
+
+    private static func steps(library: LibraryController, workspace: Workspace) async throws {
+        let editor = library.editor, canvas = library.canvas
+        workspace.showsInspector = true
+        workspace.showsFilmstrip = true
+        workspace.openGroups = [.film]
+        editor.showHistogram = true
+        try await wait("window") { workspace.window != nil && canvas.viewSize.width > 0 }
+        workspace.window?.setContentSize(NSSize(width: 1440, height: 860))
+        try await Task.sleep(for: .seconds(1))
+        snapshot("1-empty", workspace: workspace)
+
+        let photos = folder!.appending(path: "Photos", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: photos, withIntermediateDirectories: true)
+        for number in 1...3 { try writePhoto(number, to: photos.appending(path: "IMG_000\(number).jpg")) }
+        let before = try Data(contentsOf: photos.appending(path: "IMG_0001.jpg"))
+
+        await library.add([photos])
+        let ids = library.index.photos.map(\.id)
+        try check(ids.count == 3, "folder adds three photos")
+        try await loaded(ids[0], library)
+        await library.add([photos])
+        try check(library.index.photos.count == 3, "the same files are not added twice")
+
+        // Edit, undo, redo
+        let start = editor.captureEdit()
+        editor.params.enlarger.printExposure *= 1.5
+        library.flush()
+        let edited = editor.captureEdit()
+        try check(edited != start && library.canUndo, "an edit can be undone")
+        library.undo()
+        try check(editor.captureEdit() == start && library.canRedo, "undo restores the settings")
+        try check(library.index[ids[0]]?.isEdited == false, "undoing everything leaves the photo unedited")
+        library.redo()
+        try check(editor.captureEdit() == edited, "redo restores the edit")
+        try await rendered(library)
+        snapshot("2-film", workspace: workspace)
+
+        // A second photo starts from the defaults; the first keeps its edit.
+        library.select(ids[1])
+        try await loaded(ids[1], library)
+        try check(editor.captureEdit() != edited && library.index[ids[1]]?.isEdited == false, "a new photo starts unedited")
+        library.select(ids[0])
+        try await loaded(ids[0], library)
+        try check(editor.captureEdit() == edited, "coming back restores the edit")
+
+        // Copy and paste
+        library.copyEdit()
+        library.select(ids[2])
+        try await loaded(ids[2], library)
+        editor.setProRAWExposureEV(0.7)
+        library.flush()
+        library.pasteEdit()
+        try check(editor.params.enlarger.printExposure == 1.5 * EditorViewModel.makeDefaultParams().enlarger.printExposure,
+                  "paste carries film settings")
+        try check(abs(editor.proRAWParams.exposureEV - 0.7) < 1e-9, "paste keeps the photo's own exposure")
+
+        // Fast switching ends on the last photo, and nothing leaks into the others.
+        for id in [ids[0], ids[1], ids[2], ids[1], ids[0], ids[1]] {
+            library.select(id)
+            try await Task.sleep(for: .milliseconds(40))
+        }
+        try await loaded(ids[1], library)
+        library.flush()
+        try check(library.index[ids[1]]?.isEdited == false, "fast switching does not edit photos")
+
+        // Relaunch: a second controller reads the same folder.
+        library.saveAll()
+        let reopened = PhotoReload.edits(root: folder!.appending(path: "Library"), ids: ids)
+        try check(reopened[0] == edited && reopened[1] == nil && reopened[2] != nil, "edits are on disk")
+
+        // Zoom
+        canvas.toggleActualSize(editor: editor)
+        try check(canvas.percent == 100, "100% shows one photo pixel per screen pixel")
+        try await Task.sleep(for: .seconds(1))
+        try await rendered(library)
+        snapshot("3-zoom", workspace: workspace)
+        canvas.setZoom(1, editor: editor)
+
+        // Panels
+        workspace.openGroups = [.lens]
+        try await Task.sleep(for: .seconds(1))
+        snapshot("4-lens", workspace: workspace)
+        workspace.openGroups = [.print]
+        try await Task.sleep(for: .milliseconds(700))
+        snapshot("5-print", workspace: workspace)
+        workspace.togglePanels()
+        try await Task.sleep(for: .milliseconds(700))
+        snapshot("6-photo-only", workspace: workspace)
+        workspace.togglePanels()
+
+        // Export
+        library.select(ids[0])
+        try await loaded(ids[0], library)
+        try await rendered(library)
+        let urls = try await editor.exportToTemporaryFile(format: .jpeg, colorSpace: .sRGB, quality: 0.9,
+                                                          memorySafetyEnabled: true)
+        let destination = folder!.appending(path: "\(editor.exportBaseName).jpg")
+        try Data("old".utf8).write(to: destination)
+        try ExportDestinationPanel.move(urls, to: destination)
+        let source = CGImageSourceCreateWithURL(destination as CFURL, nil)
+        let properties = source.flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) } as? [CFString: Any]
+        try check(destination.lastPathComponent == "IMG_0001_SOLBE.jpg", "export name")
+        try check(properties?[kCGImagePropertyPixelWidth] as? Int == 3000, "export has full resolution")
+        try check(try Data(contentsOf: photos.appending(path: "IMG_0001.jpg")) == before, "the original is unchanged")
+
+        // Missing original
+        try FileManager.default.moveItem(at: photos.appending(path: "IMG_0003.jpg"),
+                                         to: folder!.appending(path: "moved.jpg"))
+        library.select(ids[2])
+        try await loaded(ids[2], library)
+        note("ok: a moved original is found again")
+        library.select(ids[1])
+        try await loaded(ids[1], library)
+        try FileManager.default.removeItem(at: folder!.appending(path: "moved.jpg"))
+        library.select(ids[2])
+        try await wait("missing notice") { library.problems[ids[2]] == .missing }
+        try check(!library.canEdit && !library.canExport, "a missing photo cannot be edited")
+        snapshot("7-missing", workspace: workspace)
+
+        library.remove(ids[2])
+        try await loaded(ids[1], library)
+        try check(library.index.photos.count == 2, "removing selects a neighbour")
+
+        workspace.showsExport = true
+        try await Task.sleep(for: .seconds(2))
+        if let sheet = workspace.window?.attachedSheet { snapshot("8-export", window: sheet) }
+        workspace.showsExport = false
+        try await Task.sleep(for: .seconds(1))
+        workspace.showsShortcuts = true
+        try await Task.sleep(for: .seconds(1))
+        if let sheet = workspace.window?.attachedSheet { snapshot("9-shortcuts", window: sheet) }
+        workspace.showsShortcuts = false
+        try check(editor.errorMessage == nil, "no error is left on screen")
+    }
+
+    // MARK: - Helpers
+
+    private enum PhotoReload {
+        static func edits(root: URL, ids: [UUID]) -> [PhotoEdit?] {
+            guard let store = try? PhotoLibraryStore(root: root) else { return ids.map { _ in nil } }
+            return ids.map { id in
+                (try? store.edit(for: id)).flatMap { $0 }.flatMap { try? JSONDecoder().decode(PhotoEdit.self, from: $0) }
+            }
+        }
+    }
+
+    private static func note(_ text: String) {
+        log += text + "\n"
+        print("[smoke] \(text)")
+        fflush(stdout)
+    }
+
+    private static func check(_ condition: Bool, _ name: String) throws {
+        guard condition else { throw Failure(description: name) }
+        note("ok: \(name)")
+    }
+
+    private static func wait(_ name: String, seconds: Double = 60, until condition: () -> Bool) async throws {
+        let end = Date().addingTimeInterval(seconds)
+        while !condition() {
+            guard Date() < end else { throw Failure(description: "timed out: \(name)") }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
+    private static func loaded(_ id: UUID, _ library: LibraryController) async throws {
+        try await wait("load") { library.loadedID == id && library.canEdit && !library.editor.isDecodingRAW }
+        try check(library.index.selectedID == id, "opened \(library.selected?.name ?? "?")")
+    }
+
+    private static func rendered(_ library: LibraryController) async throws {
+        try await Task.sleep(for: .milliseconds(200))
+        try await wait("render") {
+            library.editor.renderState.hasRenderedImage && !library.editor.isRendering && !library.editor.isDecodingRAW
+        }
+        try await Task.sleep(for: .milliseconds(300))
+    }
+
+    private static func snapshot(_ name: String, workspace: Workspace) {
+        if let window = workspace.window { snapshot(name, window: window) }
+    }
+
+    private static func snapshot(_ name: String, window: NSWindow) {
+        guard let view = window.contentView, let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        try? bitmap.representation(using: .png, properties: [:])?.write(to: folder!.appending(path: "\(name).png"))
+    }
+
+    private static func writePhoto(_ number: Int, to url: URL) throws {
+        let width = 3000, height = 2000
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else {
+            throw Failure(description: "test photo")
+        }
+        let hue = CGFloat(number) / 4
+        let colors = [NSColor(hue: hue, saturation: 0.45, brightness: 0.95, alpha: 1).cgColor,
+                      NSColor(hue: hue + 0.2, saturation: 0.6, brightness: 0.25, alpha: 1).cgColor] as CFArray
+        let gradient = CGGradient(colorsSpace: space, colors: colors, locations: nil)!
+        context.drawLinearGradient(gradient, start: CGPoint(x: 0, y: height), end: .zero, options: [])
+        for i in 0..<8 {
+            context.setFillColor(NSColor(hue: CGFloat(i) / 8, saturation: 0.7, brightness: 0.8, alpha: 1).cgColor)
+            context.fillEllipse(in: CGRect(x: 200 + i * 330, y: 500 + (i % 3) * 330, width: 280, height: 280))
+        }
+        let properties: [CFString: Any] = [kCGImagePropertyExifDictionary: [
+            kCGImagePropertyExifFocalLength: 6.8, kCGImagePropertyExifFNumber: 1.8,
+            kCGImagePropertyExifFocalLenIn35mmFilm: 24,
+        ] as [CFString: Any]]
+        guard let image = context.makeImage(),
+              let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.jpeg.identifier as CFString, 1, nil)
+        else { throw Failure(description: "test photo") }
+        CGImageDestinationAddImage(destination, image, properties as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { throw Failure(description: "test photo") }
+    }
+}
+#endif

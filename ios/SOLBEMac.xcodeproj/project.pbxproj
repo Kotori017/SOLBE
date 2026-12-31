@@ -44,8 +44,11 @@
 		72A65A447742B88383EFAA59 /* DensityTraces.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94B3DC0D601EFB912572A7B9 /* DensityTraces.swift */; };
 		010CFE10F18A8F45A4CD5BB5 /* ExportMemoryChartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74F2FC7A1752B12EA92EDB17 /* ExportMemoryChartView.swift */; };
 		0D82B7999C1B6CFA0C2EF584 /* FilmAndPaperStrips.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC68A279A4E9E55EA6724D3A /* FilmAndPaperStrips.swift */; };
+		0D07EF1F7199DC0482C40F87 /* FilmBypassNotice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D8B4839DAD274906CC064CD /* FilmBypassNotice.swift */; };
+		9A71728679994E8D4F719464 /* FocusReticle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D8FCA70FDB811CAEE5C2BF7 /* FocusReticle.swift */; };
 		269E849182F00953776AD997 /* HistogramView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F058E385B39E0077B5F787ED /* HistogramView.swift */; };
 		FCFB50FC424DDA6A32AEBB2D /* PrintAdjustmentPads.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71E8C8ABBB744CF08641196E /* PrintAdjustmentPads.swift */; };
+		866EB4770B9A6A8A232A2D06 /* SourceTelemetryLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA464BDB4BF36D1EBB733259 /* SourceTelemetryLabel.swift */; };
 		7AA51757BFD441C794E3818D /* LensStudioView+ControlsPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6F236A95E4D877CB17D07FE /* LensStudioView+ControlsPanel.swift */; };
 		1208EAA31549A40FE7AFE65C /* LensStudioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9055087BDC4F6E46BBCDC55C /* LensStudioView.swift */; };
 		3377A61CA258AA6A9A5148EF /* AboutSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4483CB686D7D11C84C0BAD53 /* AboutSheetView.swift */; };
@@ -58,7 +61,20 @@
 		1A339947692F9F6444EBCA7B /* ProRAWTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7CF50D5717C001F722A9998 /* ProRAWTabView.swift */; };
 		03C331B5D15426484F77DD07 /* ScannerTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89B9AE6FAFB2416C7E6BD486 /* ScannerTabView.swift */; };
 		8B9AA765193DD2B4BC29EB49 /* ExportDestinationPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B544D2C7BFC9465CED55AA4 /* ExportDestinationPanel.swift */; };
+		C38D568D9BEFFAE6DE596CEF /* MacCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF7B635329E68FC6F7E32DFD /* MacCommands.swift */; };
 		EEF1BE0A6FEF569A82DD4609 /* SOLBEMacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81F842BF639642210FF676C4 /* SOLBEMacApp.swift */; };
+		988D8E2DAAD3E7E39796C290 /* SmokeTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FAF0E885B77B9D5F2559303 /* SmokeTest.swift */; };
+		DBC37B2DB9E2761E3E71F34F /* CanvasInputView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20E6DC409F066B144265A121 /* CanvasInputView.swift */; };
+		2750C699A3202BB4CDB1CBD0 /* KeyMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EFEB0E04AB1E88544479D54 /* KeyMonitor.swift */; };
+		F4B7679D7036DA0473F7B1DF /* CanvasModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B355D2DDA4CFE98F61C03EDA /* CanvasModel.swift */; };
+		3B28F68F6AF8D219299C1B15 /* LensSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 730A9C51D6270237C5DCF9E9 /* LensSession.swift */; };
+		AECBB52FABED5FF9D1D2EBC2 /* LibraryController.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECE7A3E344C9804D6C8ECB8E /* LibraryController.swift */; };
+		BD90B8546A7C40443AD6BF57 /* Workspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C46B2B0083D45129DC0CB20 /* Workspace.swift */; };
+		2AD92CECF86DB33DFCE1F99F /* FilmstripView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12C46D31CF0269406EF3EA14 /* FilmstripView.swift */; };
+		0CC848E5F96AD3C650CB7D38 /* InspectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82F16404933B089CE79EE41E /* InspectorView.swift */; };
+		A3CFF43E8B1A68BE6E4CF208 /* MacCanvasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C7FF730E0DE04B4CE782CBA /* MacCanvasView.swift */; };
+		0D27BD53AE3592CDFFEF463A /* MacRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D352A5B5EF58FCA36A28EA41 /* MacRootView.swift */; };
+		A3AD5D40ED5CB3B0FC2DB86A /* ShortcutsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C47A82E9EAF2142D23BEBB86 /* ShortcutsSheet.swift */; };
 		A88F022F65431FCE62D2E362 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8C2BA0039AF157A9763D1FA3 /* Assets.xcassets */; };
 		B0D0F1A85E490AC437550FBE /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A4497F538B9B5E3B65627A14 /* InfoPlist.xcstrings */; };
 		794E17E75DC939EC87398D8D /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = FCDBEB6C311E8AFE818CB212 /* Localizable.xcstrings */; };
@@ -110,8 +126,11 @@
 		94B3DC0D601EFB912572A7B9 /* DensityTraces.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DensityTraces.swift; sourceTree = "<group>"; };
 		74F2FC7A1752B12EA92EDB17 /* ExportMemoryChartView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportMemoryChartView.swift; sourceTree = "<group>"; };
 		BC68A279A4E9E55EA6724D3A /* FilmAndPaperStrips.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilmAndPaperStrips.swift; sourceTree = "<group>"; };
+		1D8B4839DAD274906CC064CD /* FilmBypassNotice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilmBypassNotice.swift; sourceTree = "<group>"; };
+		2D8FCA70FDB811CAEE5C2BF7 /* FocusReticle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusReticle.swift; sourceTree = "<group>"; };
 		F058E385B39E0077B5F787ED /* HistogramView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistogramView.swift; sourceTree = "<group>"; };
 		71E8C8ABBB744CF08641196E /* PrintAdjustmentPads.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrintAdjustmentPads.swift; sourceTree = "<group>"; };
+		BA464BDB4BF36D1EBB733259 /* SourceTelemetryLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SourceTelemetryLabel.swift; sourceTree = "<group>"; };
 		B6F236A95E4D877CB17D07FE /* LensStudioView+ControlsPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LensStudioView+ControlsPanel.swift"; sourceTree = "<group>"; };
 		9055087BDC4F6E46BBCDC55C /* LensStudioView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LensStudioView.swift; sourceTree = "<group>"; };
 		4483CB686D7D11C84C0BAD53 /* AboutSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutSheetView.swift; sourceTree = "<group>"; };
@@ -124,7 +143,20 @@
 		E7CF50D5717C001F722A9998 /* ProRAWTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProRAWTabView.swift; sourceTree = "<group>"; };
 		89B9AE6FAFB2416C7E6BD486 /* ScannerTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScannerTabView.swift; sourceTree = "<group>"; };
 		6B544D2C7BFC9465CED55AA4 /* ExportDestinationPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportDestinationPanel.swift; sourceTree = "<group>"; };
+		CF7B635329E68FC6F7E32DFD /* MacCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacCommands.swift; sourceTree = "<group>"; };
 		81F842BF639642210FF676C4 /* SOLBEMacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SOLBEMacApp.swift; sourceTree = "<group>"; };
+		9FAF0E885B77B9D5F2559303 /* SmokeTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmokeTest.swift; sourceTree = "<group>"; };
+		20E6DC409F066B144265A121 /* CanvasInputView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasInputView.swift; sourceTree = "<group>"; };
+		0EFEB0E04AB1E88544479D54 /* KeyMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyMonitor.swift; sourceTree = "<group>"; };
+		B355D2DDA4CFE98F61C03EDA /* CanvasModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasModel.swift; sourceTree = "<group>"; };
+		730A9C51D6270237C5DCF9E9 /* LensSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LensSession.swift; sourceTree = "<group>"; };
+		ECE7A3E344C9804D6C8ECB8E /* LibraryController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryController.swift; sourceTree = "<group>"; };
+		9C46B2B0083D45129DC0CB20 /* Workspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workspace.swift; sourceTree = "<group>"; };
+		12C46D31CF0269406EF3EA14 /* FilmstripView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilmstripView.swift; sourceTree = "<group>"; };
+		82F16404933B089CE79EE41E /* InspectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InspectorView.swift; sourceTree = "<group>"; };
+		0C7FF730E0DE04B4CE782CBA /* MacCanvasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacCanvasView.swift; sourceTree = "<group>"; };
+		D352A5B5EF58FCA36A28EA41 /* MacRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRootView.swift; sourceTree = "<group>"; };
+		C47A82E9EAF2142D23BEBB86 /* ShortcutsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutsSheet.swift; sourceTree = "<group>"; };
 		8C2BA0039AF157A9763D1FA3 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A4497F538B9B5E3B65627A14 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		FCDBEB6C311E8AFE818CB212 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
@@ -186,10 +218,15 @@
 		5507061A70986CC775CF2F78 /* SOLBEMac */ = {
 			isa = PBXGroup;
 			children = (
+				0EE0BB2F03CAA0675F7BD6E8 /* Input */,
+				72270FC1654CDFF0E735859B /* Library */,
 				AFB0586C73BD7F2461EBE1F7 /* Resources */,
+				A37249202F6D61E2A9A5942C /* Views */,
 				6B544D2C7BFC9465CED55AA4 /* ExportDestinationPanel.swift */,
 				9D182BE892BE940625BE241E /* Info.plist */,
+				CF7B635329E68FC6F7E32DFD /* MacCommands.swift */,
 				81F842BF639642210FF676C4 /* SOLBEMacApp.swift */,
+				9FAF0E885B77B9D5F2559303 /* SmokeTest.swift */,
 			);
 			path = SOLBEMac;
 			sourceTree = "<group>";
@@ -263,12 +300,44 @@
 			path = Views;
 			sourceTree = "<group>";
 		};
+		0EE0BB2F03CAA0675F7BD6E8 /* Input */ = {
+			isa = PBXGroup;
+			children = (
+				20E6DC409F066B144265A121 /* CanvasInputView.swift */,
+				0EFEB0E04AB1E88544479D54 /* KeyMonitor.swift */,
+			);
+			path = Input;
+			sourceTree = "<group>";
+		};
+		72270FC1654CDFF0E735859B /* Library */ = {
+			isa = PBXGroup;
+			children = (
+				B355D2DDA4CFE98F61C03EDA /* CanvasModel.swift */,
+				730A9C51D6270237C5DCF9E9 /* LensSession.swift */,
+				ECE7A3E344C9804D6C8ECB8E /* LibraryController.swift */,
+				9C46B2B0083D45129DC0CB20 /* Workspace.swift */,
+			);
+			path = Library;
+			sourceTree = "<group>";
+		};
 		AFB0586C73BD7F2461EBE1F7 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
 				8C2BA0039AF157A9763D1FA3 /* Assets.xcassets */,
 			);
 			path = Resources;
+			sourceTree = "<group>";
+		};
+		A37249202F6D61E2A9A5942C /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				12C46D31CF0269406EF3EA14 /* FilmstripView.swift */,
+				82F16404933B089CE79EE41E /* InspectorView.swift */,
+				0C7FF730E0DE04B4CE782CBA /* MacCanvasView.swift */,
+				D352A5B5EF58FCA36A28EA41 /* MacRootView.swift */,
+				C47A82E9EAF2142D23BEBB86 /* ShortcutsSheet.swift */,
+			);
+			path = Views;
 			sourceTree = "<group>";
 		};
 		E9F20EF8C6BAB60ABDDF301A /* Editor */ = {
@@ -298,8 +367,11 @@
 				94B3DC0D601EFB912572A7B9 /* DensityTraces.swift */,
 				74F2FC7A1752B12EA92EDB17 /* ExportMemoryChartView.swift */,
 				BC68A279A4E9E55EA6724D3A /* FilmAndPaperStrips.swift */,
+				1D8B4839DAD274906CC064CD /* FilmBypassNotice.swift */,
+				2D8FCA70FDB811CAEE5C2BF7 /* FocusReticle.swift */,
 				F058E385B39E0077B5F787ED /* HistogramView.swift */,
 				71E8C8ABBB744CF08641196E /* PrintAdjustmentPads.swift */,
+				BA464BDB4BF36D1EBB733259 /* SourceTelemetryLabel.swift */,
 			);
 			path = Components;
 			sourceTree = "<group>";
@@ -467,8 +539,11 @@
 				72A65A447742B88383EFAA59 /* DensityTraces.swift in Sources */,
 				010CFE10F18A8F45A4CD5BB5 /* ExportMemoryChartView.swift in Sources */,
 				0D82B7999C1B6CFA0C2EF584 /* FilmAndPaperStrips.swift in Sources */,
+				0D07EF1F7199DC0482C40F87 /* FilmBypassNotice.swift in Sources */,
+				9A71728679994E8D4F719464 /* FocusReticle.swift in Sources */,
 				269E849182F00953776AD997 /* HistogramView.swift in Sources */,
 				FCFB50FC424DDA6A32AEBB2D /* PrintAdjustmentPads.swift in Sources */,
+				866EB4770B9A6A8A232A2D06 /* SourceTelemetryLabel.swift in Sources */,
 				7AA51757BFD441C794E3818D /* LensStudioView+ControlsPanel.swift in Sources */,
 				1208EAA31549A40FE7AFE65C /* LensStudioView.swift in Sources */,
 				3377A61CA258AA6A9A5148EF /* AboutSheetView.swift in Sources */,
@@ -481,7 +556,20 @@
 				1A339947692F9F6444EBCA7B /* ProRAWTabView.swift in Sources */,
 				03C331B5D15426484F77DD07 /* ScannerTabView.swift in Sources */,
 				8B9AA765193DD2B4BC29EB49 /* ExportDestinationPanel.swift in Sources */,
+				C38D568D9BEFFAE6DE596CEF /* MacCommands.swift in Sources */,
 				EEF1BE0A6FEF569A82DD4609 /* SOLBEMacApp.swift in Sources */,
+				988D8E2DAAD3E7E39796C290 /* SmokeTest.swift in Sources */,
+				DBC37B2DB9E2761E3E71F34F /* CanvasInputView.swift in Sources */,
+				2750C699A3202BB4CDB1CBD0 /* KeyMonitor.swift in Sources */,
+				F4B7679D7036DA0473F7B1DF /* CanvasModel.swift in Sources */,
+				3B28F68F6AF8D219299C1B15 /* LensSession.swift in Sources */,
+				AECBB52FABED5FF9D1D2EBC2 /* LibraryController.swift in Sources */,
+				BD90B8546A7C40443AD6BF57 /* Workspace.swift in Sources */,
+				2AD92CECF86DB33DFCE1F99F /* FilmstripView.swift in Sources */,
+				0CC848E5F96AD3C650CB7D38 /* InspectorView.swift in Sources */,
+				A3CFF43E8B1A68BE6E4CF208 /* MacCanvasView.swift in Sources */,
+				0D27BD53AE3592CDFFEF463A /* MacRootView.swift in Sources */,
+				A3AD5D40ED5CB3B0FC2DB86A /* ShortcutsSheet.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

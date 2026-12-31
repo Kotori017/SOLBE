@@ -51,6 +51,12 @@ public final class PhotoLibraryStore: Sendable {
         try data.write(to: editURL(for: id), options: .atomic)
     }
 
+    /// Keeps an edit this version cannot read under another name.
+    public func setAsideEdit(for id: UUID) {
+        let aside = editsDirectory.appendingPathComponent("\(id.uuidString)-damaged-\(UUID().uuidString).json")
+        try? FileManager.default.moveItem(at: editURL(for: id), to: aside)
+    }
+
     public func removeEdit(for id: UUID) {
         try? FileManager.default.removeItem(at: editURL(for: id))
         try? FileManager.default.removeItem(at: thumbnailURL(for: id))

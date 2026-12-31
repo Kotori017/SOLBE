@@ -22,6 +22,12 @@ struct ExportSheetView: View {
     @State private var isEstimatingSize = false
 
     private var isExporting: Bool { viewModel.isExporting }
+
+    #if os(macOS)
+    private static let fileActionTitle: LocalizedStringKey = "Save to Folder…"
+    #else
+    private static let fileActionTitle: LocalizedStringKey = "Share / Save to Files"
+    #endif
     private var modelImportError: LensEmulationError? {
         guard viewModel.lensSettings.isActive else { return nil }
         if let error = LensEmulationEngine.shared.depthModels.importError { return error }
@@ -613,11 +619,7 @@ struct ExportSheetView: View {
                     HStack(spacing: 7) {
                         Image(systemName: "square.and.arrow.up")
                             .font(.system(size: 12.5, weight: .medium))
-                        #if os(macOS)
-                        Text("Save to Folder…")
-                        #else
-                        Text("Share / Save to Files")
-                        #endif
+                        Text(Self.fileActionTitle)
                             .font(.system(size: 13, weight: .medium))
                     }
                     .frame(maxWidth: .infinity)
