@@ -34,6 +34,9 @@ Top-level fields:
 | `max_f_number` | Yes | — | Wide-open f-number |
 | `surfaces` | Yes | — | Ordered list of optical surfaces from object to image side |
 | `name` | No | Same as `id` | Display name in the app |
+| `brand` | No | First 18 chars of `id` | Manufacturer name on the top line of the lens card. 1–18 chars after trimming; no control characters |
+| `accent_color` | No | App accent color | Top stripe color on the lens card (`"#RRGGBB"`). Affects only the stripe |
+| `format` | No | Derived from `image_circle_radius_mm` | Sensor format label on the bottom line of the lens card. 1–12 chars after trimming; no control characters |
 | `patent` | No | `""` | Patent number or source reference |
 | `reference_line` | No | `"d"` | Reference spectral line: `"d"` or `"e"` |
 | `image_circle_radius_mm` | No | `21.633` | Image circle radius in mm (35mm full-frame default) |
@@ -45,6 +48,8 @@ Top-level fields:
 | `coc_positive_axis_mm` | No | Scaled from entrance pupil | Positive half of the 35mm-equivalent CoC radius grid in mm (strictly increasing, max 20 entries) |
 
 Keys in `focus_gaps` are 1-based surface numbers as strings (for example `"10"`). Each target surface must be an air gap (`n = 1`) with at least two thickness samples from infinity to near focus. The first sample must match the surface's `thickness`, and every entry in `focus_gaps` must have the same sample count.
+
+The lens card shows the manufacturer on the top line, `name` and wide-open f-number in the middle, and the sensor format with the 35mm-equivalent focal length on the bottom line (for example `645 · 51mm`). If `name` already includes an f-number, the middle line omits the duplicate, and 35mm full-frame lenses show `Full Frame` without the focal length. When `format` is omitted, SOLBE maps `image_circle_radius_mm` to 1-inch, M4/3, APS-C, APS-H, Full Frame, 44×33, 645, 6×6, 6×7, 6×9, 4×5, or 8×10, or falls back to the image circle diameter (for example `⌀60mm`).
 
 Surface fields (`surfaces[]`):
 
@@ -89,6 +94,8 @@ The total row count is `3 focus distances × f-stop count × CoC axis length`. W
 At `--grid-res 624`, one row takes 25–31 seconds in a single CPU process. Set parallelism with `--workers`; 8 workers finish 285 rows in about 22 minutes. `--low-priority` lowers worker priority on Windows.
 
 Finished rows are cached as `.npz` files under `tmp/custom/parts/`. If a run stops early, re-running the same command with the same `--out`, prescription, `--grid-res`, and `--backend` skips valid cached rows and resumes automatically. Editing the prescription or baking settings invalidates old cache rows. Pass `--overwrite` to rebake every row.
+
+If you edit only `brand`, `accent_color`, or `format` while the cached `.npz` rows remain in `parts/`, re-run `bake_hc_lenspacks.py` with `--write-packs` and the same `--out`, `--grid-res`, and `--backend` without `--overwrite` to rebuild the `.lenspack` without rebaking PSF rows.
 
 When baking completes, the bundle is written to `tmp/custom/<id>.lenspack/`.
 

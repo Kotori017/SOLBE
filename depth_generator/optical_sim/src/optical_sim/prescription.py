@@ -53,6 +53,17 @@ def load_prescription(path):
             or key.lower() in reserved or re.fullmatch(r"con|prn|aux|nul|com[1-9]|lpt[1-9]", key, re.I)):
         raise ValueError("id: use a unique, non-reserved ASCII filename (letters, digits, _ and -, up to 96 characters)")
     data.setdefault("name", key)
+    for field, limit in (("brand", 18), ("format", 12)):
+        if field not in data:
+            continue
+        value = data[field]
+        if (not isinstance(value, str) or not 1 <= len(value.strip()) <= limit
+                or re.search(r"[\x00-\x1f\x7f-\x9f]", value)):
+            raise ValueError(f"{field} must be 1 to {limit} characters after trimming, without control characters")
+        data[field] = value.strip()
+    if "accent_color" in data and (not isinstance(data["accent_color"], str)
+                                   or not re.fullmatch(r"#[0-9A-Fa-f]{6}", data["accent_color"])):
+        raise ValueError("accent_color must be a #RRGGBB string")
     data.setdefault("patent", "")
     data.setdefault("reference_line", "d")
     if not isinstance(data["name"], str) or not data["name"].strip() or not isinstance(data["patent"], str):
@@ -123,7 +134,8 @@ def load_prescription(path):
                         near, lens.stop_index, blades, lens.aperture_blade_curvature,
                         tuple((s.radius, s.thickness, s.n, s.v) for s in lens.surfaces),
                         tuple(s.semi_diameter for s in lens.surfaces), gaps, axis,
-                        tuple(lens.surfaces), lens.reference_line)
+                        tuple(lens.surfaces), lens.reference_line,
+                        brand=data.get("brand"), accent_color=data.get("accent_color"), format=data.get("format"))
     from .hc_baker import _cached_best_focus_sensor_z
 
     HC_PRESCRIPTIONS[key] = rx

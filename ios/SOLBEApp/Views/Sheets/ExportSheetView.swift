@@ -328,9 +328,7 @@ struct ExportSheetView: View {
                                 .foregroundStyle(DarkroomTheme.textMuted)
                                 .frame(width: 48, alignment: .leading)
 
-                            let fStr = viewModel.lensSettings.fNumber < 1.0
-                                ? String(format: "f/%.2f", viewModel.lensSettings.fNumber)
-                                : String(format: "f/%.1f", viewModel.lensSettings.fNumber)
+                            let fStr = entry.apertureLabel(viewModel.lensSettings.fNumber)
                             Text("\(entry.shortName) \(fStr)")
                                 .font(.system(size: 12, weight: .semibold, design: .monospaced))
                                 .foregroundStyle(DarkroomTheme.textPrimary)

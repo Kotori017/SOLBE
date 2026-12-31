@@ -397,9 +397,7 @@ extension EditorViewModel {
                 }
                 let ms = Int((outcome.elapsedSeconds * 1000.0).rounded())
                 if let entry = activeLens.selectedEntry {
-                    let fStr = activeLens.fNumber < 1.0
-                        ? String(format: "f/%.2f", activeLens.fNumber)
-                        : String(format: "f/%.1f", activeLens.fNumber)
+                    let fStr = entry.apertureLabel(activeLens.fNumber)
                     self.renderTimingLabel = "\(ms) ms · \(entry.shortName) \(fStr)"
                 } else {
                     self.renderTimingLabel = "\(ms) ms · \(outcome.backendName)"

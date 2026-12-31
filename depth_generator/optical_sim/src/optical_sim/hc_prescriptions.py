@@ -15,7 +15,7 @@ Sources
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 import functools
 
 import numpy as np
@@ -132,6 +132,10 @@ class HCPrescription:
     coc_positive_axis_mm: tuple[float, ...]
     templates: tuple[Surface, ...] = ()
     reference_line: str = "d"
+    # row_fingerprint hashes repr(rx). Card styling does not affect the PSF.
+    brand: str | None = field(default=None, repr=False)
+    accent_color: str | None = field(default=None, repr=False)
+    format: str | None = field(default=None, repr=False)
 
     @property
     def scale(self) -> float:

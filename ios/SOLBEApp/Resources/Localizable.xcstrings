@@ -469,6 +469,28 @@
         }
       }
     },
+    "Full-frame equivalent %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full-frame equivalent %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フルサイズ換算 %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全画幅等效 %@"
+          }
+        }
+      }
+    },
     "Core ML could not read this model’s multiple functions.": {
       "localizations": {
         "ja": {

@@ -15,18 +15,6 @@ struct LensStudioView: View {
     /// "Imported Data" starts folded each time Lens Studio opens.
     @State internal var isInstalledDataCollapsed = true
 
-    internal func quickFStops(for minF: Double) -> [Double] {
-        var stops: [Double] = [minF]
-        for s in [1.4, 2.0, 2.8, 4.0, 5.6] where s > minF + 0.05 {
-            stops.append(s)
-        }
-        return stops
-    }
-
-    internal func formatFNumber(_ f: Double) -> String {
-        f < 1.0 ? String(format: "f/%.2f", f) : String(format: "f/%.1f", f)
-    }
-
     init(editorViewModel: EditorViewModel, snapshot: EditorViewModel.LensStudioInputSnapshot) {
         self.editorViewModel = editorViewModel
         self._studioVM = State(initialValue: LensStudioViewModel(snapshot: snapshot))
@@ -141,7 +129,7 @@ struct LensStudioView: View {
         guard let entry = studioVM.draft.selectedEntry else {
             return String(localized: "Lens off")
         }
-        return "\(entry.shortName) · \(formatFNumber(studioVM.draft.fNumber))"
+        return "\(entry.shortName) · \(entry.apertureLabel(studioVM.draft.fNumber))"
     }
 
     // MARK: - Responsive Workspace

@@ -4,7 +4,25 @@ import simd
 
 /// Decodable metadata supporting both `.lenspack` v1 (single focus) and v2 (multi-focus + optical character).
 public struct LensPackManifest: Codable, Sendable {
+    // Malformed display fields should not prevent loading the optical profile.
+    private struct CardText: Codable, Sendable {
+        let value: String?
+
+        init(from decoder: Decoder) throws {
+            value = try? decoder.singleValueContainer().decode(String.self)
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var container = encoder.singleValueContainer()
+            try container.encode(value)
+        }
+    }
+
     public struct LensMetadata: Codable, Sendable {
+        private let brandText: CardText?
+        private let accentText: CardText?
+        public var brand: String? { brandText?.value }
+        public var accentColor: String? { accentText?.value }
         public let id: String
         public let name: String
         public let patent: String
@@ -21,6 +39,8 @@ public struct LensPackManifest: Codable, Sendable {
 
         enum CodingKeys: String, CodingKey {
             case id, name, patent
+            case brandText = "brand"
+            case accentText = "accent_color"
             case focalLengthMM = "focal_length_mm"
             case nominalFocalLengthMM = "nominal_focal_length_mm"
             case maxFNumber = "max_f_number"
@@ -86,9 +106,25 @@ public struct LensPackManifest: Codable, Sendable {
         }
     }
 
+    public struct RealLens: Codable, Sendable {
+        public let focalLengthMM: Float?
+        public let maxFNumber: Float?
+        public let imageCircleRadiusMM: Float?
+        private let formatText: CardText?
+        public var format: String? { formatText?.value }
+
+        enum CodingKeys: String, CodingKey {
+            case focalLengthMM = "focal_length_mm"
+            case maxFNumber = "max_f_number"
+            case imageCircleRadiusMM = "image_circle_radius_mm"
+            case formatText = "format"
+        }
+    }
+
     public let format: String
     public let version: Int
     public let lens: LensMetadata
+    public let realLens: RealLens?
     public let opticalCharacter: OpticalCharacter?
     public let atlas: AtlasMetadata
 
@@ -100,6 +136,7 @@ public struct LensPackManifest: Codable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case format, version, lens, atlas
+        case realLens = "real_lens"
         case opticalCharacter = "optical_character"
         case sliceHalfExtentMM = "slice_half_extent_mm"
         case sliceRelativeFlux = "slice_relative_flux"
@@ -110,6 +147,7 @@ public struct LensPackManifest: Codable, Sendable {
         self.format = try c.decode(String.self, forKey: .format)
         self.version = try c.decode(Int.self, forKey: .version)
         self.lens = try c.decode(LensMetadata.self, forKey: .lens)
+        self.realLens = try? c.decode(RealLens.self, forKey: .realLens)
         self.opticalCharacter = try c.decodeIfPresent(OpticalCharacter.self, forKey: .opticalCharacter)
         self.atlas = try c.decode(AtlasMetadata.self, forKey: .atlas)
 
@@ -131,6 +169,7 @@ public struct LensPackManifest: Codable, Sendable {
         try c.encode(format, forKey: .format)
         try c.encode(version, forKey: .version)
         try c.encode(lens, forKey: .lens)
+        try c.encodeIfPresent(realLens, forKey: .realLens)
         try c.encodeIfPresent(opticalCharacter, forKey: .opticalCharacter)
         try c.encode(atlas, forKey: .atlas)
         if let v2h = sliceHalfExtentV2, let v2r = sliceRelativeFluxV2 {

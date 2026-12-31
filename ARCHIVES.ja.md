@@ -34,6 +34,9 @@ bash ios/Scripts/make_model_archive.sh work/lenspacks_hc3 work/archives
 | `max_f_number` | 必須 | — | 開放 F 値 |
 | `surfaces` | 必須 | — | 物体側から像面側への面データ配列 |
 | `name` | 任意 | `id` と同じ | アプリ上の表示名 |
+| `brand` | 任意 | `id` の先頭 18 文字 | カード上段のメーカー名。前後空白を除き 1〜18 文字、制御文字は不可 |
+| `accent_color` | 任意 | アプリのアクセントカラー | カード上部の帯の色（`"#RRGGBB"`）。帯だけに反映 |
+| `format` | 任意 | `image_circle_radius_mm` から自動 | カード下段のセンサーサイズ名。前後空白を除き 1〜12 文字、制御文字は不可 |
 | `patent` | 任意 | 空文字 | 特許番号などの出典メモ |
 | `reference_line` | 任意 | `"d"` | 基準波長。`"d"` または `"e"` |
 | `image_circle_radius_mm` | 任意 | `21.633` | イメージサークル半径（mm）。既定値は 35mm フルサイズ |
@@ -45,6 +48,8 @@ bash ios/Scripts/make_model_archive.sh work/lenspacks_hc3 work/archives
 | `coc_positive_axis_mm` | 任意 | 入射瞳径から自動 | 正側の 35mm 換算 CoC 半径配列（mm、昇順・最大 20 点） |
 
 `focus_gaps` のキーは 1 始まりの面番号を文字列で指定します（例: `"10"`）。対象の面は空気間隔（`n = 1`）に限り、無限遠から近距離の順に厚みを 2 点以上並べます。先頭の値は対応する面の `thickness` と一致させ、複数キーがある場合は要素数をそろえます。
+
+レンズカードは上段にメーカー名、中段に `name` と開放 F 値、下段にセンサーサイズ名と 35mm 換算の焦点距離（例: `645 · 51mm`）を表示します。`name` に F 値が含まれるときは中段の F 値を省き、35mm 判では下段を `Full Frame` のみにします。`format` 省略時は `image_circle_radius_mm` から 1-inch・M4/3・APS-C・APS-H・Full Frame・44×33・645・6×6・6×7・6×9・4×5・8×10 を自動で割り当て、該当しなければイメージサークルの直径（例: `⌀60mm`）を出します。
 
 `surfaces` の各面:
 
@@ -89,6 +94,8 @@ uv run --no-project --with numpy --with scipy python depth_generator/optical_sim
 PC の 1 プロセス・`--grid-res 624` で 1 行 25〜31 秒かかります。`--workers` で並列数を指定でき、8 並列なら 285 行で約 22 分です。`--low-priority` は Windows でワーカーの優先度を下げます。
 
 完了した行は `tmp/custom/parts/` に `.npz` で保存されます。途中で止めても、同じ `--out`・処方・`--grid-res`・`--backend` で再実行すれば完了済みの行を飛ばして再開します。処方や設定を変えた場合は自動で再計算します。全行をやり直すときは `--overwrite` を付けます。
+
+`brand`・`accent_color`・`format` だけを変えた場合は、`parts/` に完了済みの `.npz` が残っていれば、`--overwrite` を付けずに同じ `--out`・`--grid-res`・`--backend` と `--write-packs` で `bake_hc_lenspacks.py` を再実行するだけで、PSF を計算し直さず `.lenspack` を作り直せます。
 
 完了すると `tmp/custom/<id>.lenspack/` が出力されます。
 

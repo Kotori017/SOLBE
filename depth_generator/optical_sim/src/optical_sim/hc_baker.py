@@ -566,6 +566,12 @@ def build_hc_manifest_metadata(
         "slice_rms_radius_mm": None,
         "distortion_and_vignetting": dv,
     }
+    if rx.brand is not None:
+        manifest["lens"]["brand"] = rx.brand
+    if rx.accent_color is not None:
+        manifest["lens"]["accent_color"] = rx.accent_color
+    if rx.format is not None:
+        manifest["real_lens"]["format"] = rx.format
     return manifest, rel_flux
 
 

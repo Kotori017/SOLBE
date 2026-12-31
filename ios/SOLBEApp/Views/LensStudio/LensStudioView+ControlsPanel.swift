@@ -334,7 +334,11 @@ extension LensStudioView {
                             brand: entry.brand,
                             title: entry.cardTitle,
                             tag: entry.tag,
-                            stripe: DarkroomTheme.accent,
+                            stripe: entry.stripeRGB.map { rgb in
+                                Color(red: Double(rgb >> 16) / 255,
+                                      green: Double((rgb >> 8) & 255) / 255,
+                                      blue: Double(rgb & 255) / 255)
+                            } ?? DarkroomTheme.accent,
                             isSelected: studioVM.draft.selectedLensID == entry.id
                         ) {
                             DarkroomHaptics.tick()
@@ -423,8 +427,7 @@ extension LensStudioView {
 
     private var apertureSection: some View {
         let entry = studioVM.draft.selectedEntry
-        let customStops = entry?.apertureStops ?? []
-        let stops = customStops.isEmpty ? quickFStops(for: entry?.maxFNumber ?? 1.738) : customStops
+        let stops = entry?.apertureStops ?? LensCatalogEntry.standardStops(from: 1.738)
 
         return DarkroomSection(title: "Aperture") {
             VStack(alignment: .leading, spacing: 6) {
@@ -436,7 +439,7 @@ extension LensStudioView {
                             DarkroomHaptics.tick()
                             studioVM.draft.fNumber = effectiveStop
                         } label: {
-                            Text(formatFNumber(effectiveStop))
+                            Text(entry?.apertureLabel(effectiveStop) ?? LensCatalogEntry.formatFNumber(effectiveStop))
                                 .font(.system(size: 11, weight: active ? .semibold : .medium, design: .monospaced))
                                 .monospacedDigit()
                                 .frame(maxWidth: .infinity)
@@ -454,9 +457,17 @@ extension LensStudioView {
                         .buttonStyle(.plain)
                     }
                 }
-                Text("Full-frame equivalent")
+                if entry?.showsEquivalentAperture != false {
+                    Group {
+                        if entry?.hasRealAperture == true {
+                            Text("Full-frame equivalent \(LensCatalogEntry.formatFNumber(studioVM.draft.fNumber))")
+                        } else {
+                            Text("Full-frame equivalent")
+                        }
+                    }
                     .font(DarkroomFont.note)
                     .foregroundStyle(DarkroomTheme.textMuted)
+                }
             }
         }
     }

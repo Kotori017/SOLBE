@@ -1,3 +1,10 @@
+SOLBE 1.0.4 — 2027-01-01
+
+Updated lens cards to show manufacturer on the top line, lens name and wide-open f-number in the middle, and sensor format with 35mm-equivalent focal length on the bottom (omitting the equivalent focal length for Full Frame).
+Updated aperture buttons to display the real lens f-number with the 35mm-equivalent value underneath the selected stop, for both custom lenses and the bundled Hasselblad HC lenses.
+Updated lens switching to select the aperture stop closest in 35mm-equivalent f-number measured in stops, fixing cases where an aperture missing from the new lens remained active with no button selected.
+Added optional brand, accent_color, and format fields to custom lens prescriptions; changing only these fields rebuilds .lenspack from cached rows without rebaking PSFs. Photo rendering is unchanged from 1.0.3 for the same settings.
+
 SOLBE 1.0.3 — 2026-12-31
 
 Added custom target lens support from JSON optical prescriptions. Bake .lenspack bundles with bake_hc_lenspacks.py, pack them into lenspacks*.aar on Windows or macOS with ios/Scripts/make_lens_archive.py, and import them alongside the bundled Hasselblad HC lenses.
