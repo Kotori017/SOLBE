@@ -57,12 +57,12 @@ jobs:
           set -o pipefail
           xcodebuild -project ios/SOLBEMac.xcodeproj -scheme SOLBEMac -configuration Debug \
             -destination 'generic/platform=macOS' -derivedDataPath build/mac \
-            -skipPackagePluginValidation -IDEBuildingContinueBuildingAfterErrors=YES build 2>&1 | tee mac-build.log | grep -E "error|warning: unre|BUILD" | sort -u | head -150
+            -skipPackagePluginValidation -IDEBuildingContinueBuildingAfterErrors=YES ARCHS=arm64 build 2>&1 | tee mac-build.log | grep -E "error|warning: unre|BUILD" | sort -u | head -150
       - name: Drive the app with generated photos
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           mkdir -p smoke
-          app=build/mac/Build/Products/Debug/SOLBEMac.app/Contents/MacOS/SOLBEMac
+          app=build/mac/Build/Products/Debug/SOLBE.app/Contents/MacOS/SOLBE
           "$app" --smoke-test "$PWD/smoke" -AppleLanguages '(ja)' > smoke/stdout.txt 2>&1 & pid=$!
           for _ in $(seq 300); do kill -0 $pid 2>/dev/null || break; sleep 1; done
           kill -9 $pid 2>/dev/null && echo "timed out" || true

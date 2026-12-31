@@ -5,7 +5,7 @@ import SOLBELibrary
 import SpektrafilmCore
 import UniformTypeIdentifiers
 
-/// `SOLBEMac --smoke-test <folder>`: drives the real window with generated photos, writes pictures of the
+/// `SOLBE --smoke-test <folder>`: drives the real window with generated photos, writes pictures of the
 /// window and a log to the folder, then exits with 0 when every check passed. Used by CI.
 @MainActor
 enum SmokeTest {

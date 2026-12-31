@@ -19,10 +19,10 @@ mkdir -p "${STAGING_DIR}"
 
 xcodebuild -project "${IOS_DIR}/SOLBEMac.xcodeproj" -scheme SOLBEMac -configuration Release \
   -destination 'generic/platform=macOS' -derivedDataPath "${DERIVED_DATA}" \
-  CODE_SIGNING_ALLOWED=NO build
+  ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
 
 APP="${STAGING_DIR}/SOLBE.app"
-ditto "${DERIVED_DATA}/Build/Products/Release/SOLBEMac.app" "${APP}"
+ditto "${DERIVED_DATA}/Build/Products/Release/SOLBE.app" "${APP}"
 codesign --force --deep --sign - "${APP}"
 codesign --verify --deep --strict "${APP}"
 ditto -c -k --keepParent "${APP}" "${ZIP_PATH}"

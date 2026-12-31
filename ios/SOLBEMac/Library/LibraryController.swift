@@ -39,7 +39,7 @@ final class LibraryController {
     @ObservationIgnored private var editedThumbnailTask: Task<Void, Never>?
     @ObservationIgnored private var thumbnailRequests: Set<UUID> = []
 
-    static var defaultRoot: URL {
+    nonisolated static var defaultRoot: URL {
         URL.applicationSupportDirectory.appending(path: "SOLBE Mac Library", directoryHint: .isDirectory)
     }
 
