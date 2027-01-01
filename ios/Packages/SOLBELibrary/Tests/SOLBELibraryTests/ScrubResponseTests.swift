@@ -14,15 +14,15 @@ final class ScrubResponseTests: XCTestCase {
     }
 
     func testSlowMovementIsFine() {
-        XCTAssertLessThan(travel(speed: 60), 15)
+        XCTAssertLessThan(travel(speed: 60), 4)
         XCTAssertLessThan(travel(speed: 700), 75, "an ordinary movement is still fine")
     }
 
     func testFasterMovementGoesFurtherOverTheSameDistance() {
         let distances = [60.0, 300, 700, 1500, 3000, 6000].map(travel)
         XCTAssertEqual(distances, distances.sorted())
-        XCTAssertGreaterThan(ScrubResponse.gain(speed: 9000), 0.5)
-        XCTAssertLessThanOrEqual(ScrubResponse.gain(speed: 1_000_000), 0.6, "never more than 60 % of the hand")
+        XCTAssertGreaterThan(ScrubResponse.gain(speed: 9000), 0.4)
+        XCTAssertLessThanOrEqual(ScrubResponse.gain(speed: 1_000_000), 0.5, "never more than half of the hand")
     }
 
     func testDirectionIsKept() {

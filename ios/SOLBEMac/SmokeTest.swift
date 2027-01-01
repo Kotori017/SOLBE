@@ -179,7 +179,7 @@ enum SmokeTest {
         }
         let slow = try await travel(0.5, 120), fast = try await travel(60, 1)
         note("60 points move the knob by \(slow) slowly and \(fast) quickly")
-        try check(slow > 1 && slow < 4 && fast > 3 * slow && fast <= 36, "a slow drag is fine and a fast one goes far")
+        try check(slow > 0.3 && slow < 1 && fast > 3 * slow && fast <= 30, "a slow drag is fine and a fast one goes far")
         library.flush()
         library.undo()
 
