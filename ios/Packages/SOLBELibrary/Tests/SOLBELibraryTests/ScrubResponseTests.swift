@@ -21,8 +21,8 @@ final class ScrubResponseTests: XCTestCase {
     func testFasterMovementGoesFurtherOverTheSameDistance() {
         let distances = [60.0, 300, 700, 1500, 3000, 6000].map(travel)
         XCTAssertEqual(distances, distances.sorted())
-        XCTAssertGreaterThan(ScrubResponse.gain(speed: 9000), 0.25)
-        XCTAssertLessThanOrEqual(ScrubResponse.gain(speed: 1_000_000), 0.3, "never more than 30 % of the hand")
+        XCTAssertGreaterThan(ScrubResponse.gain(speed: 9000), 0.08)
+        XCTAssertLessThanOrEqual(ScrubResponse.gain(speed: 1_000_000), 0.1, "never more than 10 % of the hand")
     }
 
     func testDirectionIsKept() {

@@ -3,9 +3,9 @@ import CoreGraphics
 #endif
 import Foundation
 
-/// How far a knob moves for a movement of the pointer: a hundredth of it when slow, up to 30 % of it when fast.
+/// How far a knob moves for a movement of the pointer: a hundredth of it when slow, up to 10 % of it when fast.
 public struct ScrubResponse: Sendable {
-    public static let slowGain = 0.01, fastGain = 0.3
+    public static let slowGain = 0.01, fastGain = 0.1
     /// Pointer speed in points per second at which the gain is halfway between the two.
     public static let middleSpeed = 2800.0
 
