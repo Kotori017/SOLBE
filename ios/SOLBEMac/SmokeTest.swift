@@ -132,7 +132,11 @@ enum SmokeTest {
         snapshot("4-lens", workspace: workspace)
         for group in PaletteGroup.allCases { try await pages(group, workspace) }
         try check(workspace.pager.page == 0, "after the last page comes the first")
+        workspace.pager.opensExpert = true
+        for group in PaletteGroup.allCases { try await pages(group, workspace, name: "expert-\(group.rawValue)") }
+        workspace.pager.opensExpert = false
         workspace.open(.print)
+        try await Task.sleep(for: .milliseconds(600))
         try check(workspace.pager.count > 1, "print has more than one page")
         try await turnWheel(library, workspace)
         editor.params.setDigitalScan(true)
@@ -222,8 +226,25 @@ enum SmokeTest {
             try await rendered(library)
             try check(canvas.viewSize.width > 250 && canvas.viewSize.height > 180, "the photo has room in a \(name) window")
             snapshot("13-\(name)", workspace: workspace)
+            for group in [PaletteGroup.print, .film] { try await pages(group, workspace, name: "\(name)-\(group.rawValue)") }
         }
         workspace.window?.setContentSize(NSSize(width: 1440, height: 860))
+
+        // A lens, where its files are installed
+        workspace.open(.lens)
+        try await Task.sleep(for: .milliseconds(600))
+        if let studio = library.lens.studio, !studio.needsDepthModel,
+           let lens = studio.availableLenses.first {
+            studio.selectLens(lens.id)
+            try await wait("lens", seconds: 120) { studio.hasDepth && !studio.isRendering || studio.depthFailure != nil }
+            try check(studio.depthFailure == nil, "depth is estimated")
+            try await rendered(library)
+            try await pages(.lens, workspace, name: "lens-active")
+            studio.selectLens(nil)
+            try await rendered(library)
+        } else {
+            note("skipped: no lens files are installed")
+        }
 
         // Export
         library.select(ids[0])

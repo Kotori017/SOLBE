@@ -26,6 +26,9 @@ struct DarkroomSection<Content: View>: View {
     @Environment(\.paletteSize) private var paletteSize
     @State private var headerID = UUID()
     @State private var showsExpert = false
+    #if os(macOS)
+    @Environment(PalettePager.self) private var pager: PalettePager?
+    #endif
 
     var body: some View {
         #if os(macOS)
@@ -40,7 +43,7 @@ struct DarkroomSection<Content: View>: View {
     private var palette: some View {
         Group(subviews: content()) { all in
             let hasExpert = all.contains { $0.containerValues.isExpertRow }
-            let rows = all.filter { showsExpert || !$0.containerValues.isExpertRow }
+            let rows = all.filter { showsExpert || pager?.opensExpert == true || !$0.containerValues.isExpertRow }
             let heights = rows.map(\.containerValues.rowHeight)
             let parts = PalettePaging.split(heights, capacity: paletteSize.height - PaletteMetrics.header)
             ForEach(parts, id: \.lowerBound) { part in

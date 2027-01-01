@@ -121,6 +121,8 @@ struct CardStrip<Content: View>: View {
 @MainActor
 @Observable
 final class PalettePager {
+    /// Opens the expert controls of all sections, for the smoke test.
+    var opensExpert = false
     var tab = "" { didSet { if tab != oldValue { tallest = 0 } } }
     private var pages: [String: Int] = [:]
     fileprivate(set) var count = 1
@@ -189,7 +191,7 @@ struct PaletteChoice<Selection: Equatable, Card: View, Cards: View>: View {
 
     var body: some View {
         card { isOpen.toggle() }
-            .overlay(alignment: .trailing) {
+            .overlay(alignment: .bottomTrailing) {
                 HStack(spacing: 5) {
                     Text("List")
                     Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
@@ -197,9 +199,9 @@ struct PaletteChoice<Selection: Equatable, Card: View, Cards: View>: View {
                 .font(DarkroomFont.note)
                 .foregroundStyle(DarkroomTheme.textSecondary)
                 .padding(.horizontal, 8)
-                .padding(.vertical, 5)
+                .padding(.vertical, 3)
                 .background(DarkroomTheme.elevated.opacity(0.85), in: RoundedRectangle(cornerRadius: 5))
-                .padding(.trailing, 8)
+                .padding([.trailing, .bottom], 5)
                 .allowsHitTesting(false)
             }
             .popover(isPresented: $isOpen, arrowEdge: .top) {
