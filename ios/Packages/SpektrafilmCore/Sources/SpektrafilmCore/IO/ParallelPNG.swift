@@ -6,16 +6,21 @@ import zlib
 /// Writes 16-bit RGB PNG files on all cores. ImageIO compresses on one core, which takes seconds for a full-size
 /// photo. The pixels are the same; only the compressed bytes differ.
 enum ParallelPNG {
-    /// `pixels` is RGB, 16 bits a channel in the byte order of the Mac. `template` is any PNG of the same kind;
-    /// its color profile and metadata are kept and its picture is replaced.
-    static func encode(pixels: UnsafePointer<UInt16>, width: Int, height: Int, template: Data) -> Data? {
-        guard width > 0, height > 0, var chunks = parse(template),
+    /// `pixels` is RGB, 16 bits a channel in the byte order of the Mac. `template` makes an RGB PNG
+    /// of the same size; its color profile and metadata are kept and its picture is replaced.
+    static func encode(pixels: UnsafePointer<UInt16>, width: Int, height: Int, template: @escaping @Sendable () -> Data?) -> Data? {
+        guard width > 0, height > 0 else { return nil }
+        nonisolated(unsafe) var made: Data?
+        let group = DispatchGroup()
+        DispatchQueue.global(qos: .userInitiated).async(group: group) { made = template() }
+        let compressed = compress(filter(pixels, width: width, height: height))
+        group.wait()
+        guard let parts = compressed, let template = made, var chunks = parse(template),
               let header = chunks.firstIndex(where: { $0.type == "IHDR" }), chunks[header].body.count == 13,
               let first = chunks.firstIndex(where: { $0.type == "IDAT" }),
-              // 16-bit RGB, not interlaced
-              Array(chunks[header].body[8...]) == [16, 2, 0, 0, 0] else { return nil }
-        chunks[header].body.replaceSubrange(0..<8, with: bigEndian(width) + bigEndian(height))
-        guard let parts = compress(filter(pixels, width: width, height: height)) else { return nil }
+              Array(chunks[header].body[9...]) == [2, 0, 0, 0] else { return nil }
+        // 16-bit RGB, not interlaced
+        chunks[header].body = bigEndian(width) + bigEndian(height) + [16, 2, 0, 0, 0]
 
         var out = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
         out.reserveCapacity(parts.reduce(template.count) { $0 + $1.count + 12 })

@@ -298,8 +298,8 @@ public enum ImageExporter {
             }
         }
 
-        func cgImage(_ data: NSMutableData, width: Int, height: Int) throws -> CGImage {
-            guard let provider = CGDataProvider(data: data as CFData),
+        func cgImage() throws -> CGImage {
+            guard let provider = CGDataProvider(data: pixels as CFData),
                   let image = CGImage(
                       width: width, height: height, bitsPerComponent: 16, bitsPerPixel: 48, bytesPerRow: width * 6,
                       space: colorSpace,
@@ -308,11 +308,18 @@ public enum ImageExporter {
                   ) else { throw ImageExporterError.failedToCreateCGImage }
             return image
         }
-        if format == .png16, let small = NSMutableData(length: 8 * 8 * 6) {
-            let template = try encodeCGImage(cgImage(small, width: 8, height: 8), properties: properties, format: format)
-            if let png = ParallelPNG.encode(pixels: rgb, width: width, height: height, template: template) { return png }
+        if format == .png16 {
+            nonisolated(unsafe) let properties = properties
+            let png = ParallelPNG.encode(pixels: rgb, width: width, height: height) {
+                // Black compresses quickly, and ImageIO writes the color profile and the metadata.
+                guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                              space: colorSpace, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),
+                      let black = context.makeImage() else { return nil }
+                return try? encodeCGImage(black, properties: properties, format: .png16)
+            }
+            if let png { return png }
         }
-        return try encodeCGImage(cgImage(pixels, width: width, height: height), properties: properties, format: format)
+        return try encodeCGImage(cgImage(), properties: properties, format: format)
     }
     #endif
 
