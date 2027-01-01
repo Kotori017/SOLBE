@@ -17,6 +17,12 @@ enum SmokeTest {
 
     private struct Failure: Error, CustomStringConvertible { let description: String }
     private static var log = ""
+    /// Starts empty every time, so the run does not depend on the last one.
+    static let defaults: UserDefaults = {
+        let name = "SOLBESmokeTest"
+        UserDefaults.standard.removePersistentDomain(forName: name)
+        return UserDefaults(suiteName: name) ?? .standard
+    }()
 
     static func run(library: LibraryController, workspace: Workspace) {
         Task {
@@ -137,6 +143,42 @@ enum SmokeTest {
         snapshot("6-photo-only", workspace: workspace)
         workspace.togglePanels()
 
+        // Scopes
+        workspace.openGroups = [.film]
+        canvas.pointer = CGPoint(x: 0.5, y: 0.4)
+        try check(workspace.scopes.map(\.options.kind) == [.histogram, .vectorscope], "two scopes at first")
+        workspace.scopes[0].options.kind = .parade
+        workspace.scopes[1].options.zooms2x = true
+        workspace.scopes[1].options.showsExtents = true
+        try await measured(library, workspace)
+        let chroma = Scopes.chroma(of: library.scopes.frame!.color(u: 0.5, v: 0.4), in: library.scopes.frame!.space)
+        try check(abs(chroma.x) + abs(chroma.y) > 0.01, "the pointer reads a colour")
+        try await Task.sleep(for: .milliseconds(400))
+        snapshot("10-parade-vectorscope", workspace: workspace)
+        workspace.scopes[0].options.kind = .waveform
+        workspace.scopes[0].options.showsReferences = true
+        workspace.scopes[0].options.lowReference = 0.1
+        workspace.scopes[0].options.scale = .percent
+        workspace.scopes[1].options.kind = .chromaticity
+        try await measured(library, workspace)
+        try await Task.sleep(for: .milliseconds(400))
+        snapshot("11-waveform-cie", workspace: workspace)
+        workspace.scopes[0].options.waveformMode = .y
+        workspace.scopes[0].options.showsExtents = true
+        workspace.scopes[1].options.diagram = .uv1976
+        try await measured(library, workspace)
+        try await Task.sleep(for: .milliseconds(400))
+        snapshot("12-luma-uv", workspace: workspace)
+        try check(Workspace(defaults: defaults).scopes == workspace.scopes, "scopes are remembered")
+        workspace.closeScope(workspace.scopes[1].id, editor: editor)
+        try check(workspace.scopes.count == 1 && editor.showHistogram, "a scope can be closed")
+        workspace.addScope()
+        try check(workspace.scopes.count == 2, "and opened again")
+        library.select(ids[2])
+        try await loaded(ids[2], library)
+        try await measured(library, workspace)
+        canvas.pointer = nil
+
         // Export
         library.select(ids[0])
         try await loaded(ids[0], library)
@@ -229,6 +271,12 @@ enum SmokeTest {
     private static func loaded(_ id: UUID, _ library: LibraryController) async throws {
         try await wait("load") { library.loadedID == id && library.canEdit && !library.editor.isDecodingRAW }
         try check(library.index.selectedID == id, "opened \(library.selected?.name ?? "?")")
+    }
+
+    private static func measured(_ library: LibraryController, _ workspace: Workspace) async throws {
+        try await rendered(library)
+        try await wait("scopes") { library.scopes.results.map(\.options) == workspace.scopes.map(\.options) }
+        try check(library.scopes.results.allSatisfy { !$0.trace.pixels.isEmpty || !$0.trace.bins.isEmpty }, "scopes are measured")
     }
 
     private static func rendered(_ library: LibraryController) async throws {

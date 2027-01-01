@@ -4,6 +4,7 @@ Changes by Kotori017, 2026-12-31
 Added a Mac app (ios/SOLBEMac) that shares the iPhone app's processing and controls,
 with a photo list, per-photo saved edits, undo and keyboard shortcuts.
 Photo processing and the iPhone app's behavior are unchanged.
+Added scopes above the controls, two at a time: histogram, waveform, parade, vectorscope and CIE chromaticity.
 Merged SOLBE 1.0.5. Saved edits of digital scans keep their white and black point corrections;
 a custom white or black level from before is replaced by the automatic one.
 

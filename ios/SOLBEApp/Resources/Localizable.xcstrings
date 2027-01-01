@@ -12130,6 +12130,306 @@
           }
         }
       }
+    },
+    "Waveform": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "波形"
+          }
+        }
+      }
+    },
+    "Parade": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "パレード"
+          }
+        }
+      }
+    },
+    "Vectorscope": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ベクトルスコープ"
+          }
+        }
+      }
+    },
+    "CIE Chromaticity": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CIE 色度"
+          }
+        }
+      }
+    },
+    "Scope": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スコープ"
+          }
+        }
+      }
+    },
+    "Scopes": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スコープ"
+          }
+        }
+      }
+    },
+    "Scopes  (H)": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スコープ  (H)"
+          }
+        }
+      }
+    },
+    "Add Scope": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スコープを追加"
+          }
+        }
+      }
+    },
+    "Scope Options": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スコープのオプション"
+          }
+        }
+      }
+    },
+    "Close Scope": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スコープを閉じる"
+          }
+        }
+      }
+    },
+    "Red Channel": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "R チャンネル"
+          }
+        }
+      }
+    },
+    "Green Channel": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "G チャンネル"
+          }
+        }
+      }
+    },
+    "Blue Channel": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "B チャンネル"
+          }
+        }
+      }
+    },
+    "2× Saturation Zoom": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "彩度を 2 倍に拡大"
+          }
+        }
+      }
+    },
+    "Skin Tone Line": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "肌色の線"
+          }
+        }
+      }
+    },
+    "Tonal Range": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "明るさの範囲"
+          }
+        }
+      }
+    },
+    "All Tones": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべて"
+          }
+        }
+      }
+    },
+    "Shadows": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "シャドウ"
+          }
+        }
+      }
+    },
+    "Midtones": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "中間"
+          }
+        }
+      }
+    },
+    "Highlights": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ハイライト"
+          }
+        }
+      }
+    },
+    "Colorize": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "色付け"
+          }
+        }
+      }
+    },
+    "Extents": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最大・最小の輪郭"
+          }
+        }
+      }
+    },
+    "Low Pass Filter": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ノイズ除去（ローパス）"
+          }
+        }
+      }
+    },
+    "Scale": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目盛り"
+          }
+        }
+      }
+    },
+    "Reference Levels": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "基準線"
+          }
+        }
+      }
+    },
+    "Low Level": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下の基準"
+          }
+        }
+      }
+    },
+    "High Level": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上の基準"
+          }
+        }
+      }
+    },
+    "Gamut": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "色域"
+          }
+        }
+      }
+    },
+    "Second Gamut": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2 つ目の色域"
+          }
+        }
+      }
+    },
+    "No Second Gamut": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "なし"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

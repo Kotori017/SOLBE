@@ -8,12 +8,18 @@ struct InspectorView: View {
     private var editor: EditorViewModel { library.editor }
 
     var body: some View {
+        GeometryReader { geo in panel(height: geo.size.height) }
+            .background(DarkroomTheme.panel)
+            .onChange(of: lensKey, initial: true) { updateLens() }
+            .onChange(of: library.lens.studio?.draft) { library.lens.draftChanged(in: editor) }
+            .onChange(of: library.lens.studio?.currentDepthKey) { library.lens.depthChanged(in: editor) }
+            .onChange(of: editor.lensSettings) { library.lens.settingsChanged(in: editor) }
+    }
+
+    private func panel(height: CGFloat) -> some View {
         VStack(spacing: 0) {
             if editor.showHistogram {
-                HistogramView(data: library.canEdit ? editor.histogram : .empty, isExpanded: true)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-                line
+                ScopePanel(library: library, workspace: workspace, maxHeight: height * 0.6)
             }
             ScrollViewReader { proxy in
                 ScrollView {
@@ -35,11 +41,6 @@ struct InspectorView: View {
             .disabled(!library.canEdit)
             .opacity(library.canEdit ? 1 : 0.45)
         }
-        .background(DarkroomTheme.panel)
-        .onChange(of: lensKey, initial: true) { updateLens() }
-        .onChange(of: library.lens.studio?.draft) { library.lens.draftChanged(in: editor) }
-        .onChange(of: library.lens.studio?.currentDepthKey) { library.lens.depthChanged(in: editor) }
-        .onChange(of: editor.lensSettings) { library.lens.settingsChanged(in: editor) }
     }
 
     private var line: some View {

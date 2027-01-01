@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import SOLBELibrary
 import SwiftUI
 
 enum InspectorGroup: String, CaseIterable, Identifiable {
@@ -27,7 +28,7 @@ final class Workspace {
     private enum Key {
         static let inspector = "mac.showsInspector", filmstrip = "mac.showsFilmstrip"
         static let inspectorWidth = "mac.inspectorWidth", filmstripHeight = "mac.filmstripHeight"
-        static let groups = "mac.openGroups"
+        static let groups = "mac.openGroups", scopes = "mac.scopes"
     }
 
     static let inspectorWidths: ClosedRange<CGFloat> = 300...480
@@ -39,6 +40,10 @@ final class Workspace {
     var filmstripHeight: CGFloat { didSet { defaults.set(Double(filmstripHeight), forKey: Key.filmstripHeight) } }
     var openGroups: Set<InspectorGroup> {
         didSet { defaults.set(openGroups.map(\.rawValue).sorted(), forKey: Key.groups) }
+    }
+    /// One or two scopes, top first.
+    var scopes: [ScopeSlot] {
+        didSet { defaults.set(try? JSONEncoder().encode(scopes), forKey: Key.scopes) }
     }
     /// Group to scroll to; cleared by the inspector.
     var revealedGroup: InspectorGroup?
@@ -68,6 +73,8 @@ final class Workspace {
         let height = CGFloat(defaults.double(forKey: Key.filmstripHeight))
         filmstripHeight = min(max(height, Self.filmstripHeights.lowerBound), Self.filmstripHeights.upperBound)
         openGroups = Set((defaults.stringArray(forKey: Key.groups) ?? []).compactMap(InspectorGroup.init))
+        let saved = defaults.data(forKey: Key.scopes).flatMap { try? JSONDecoder().decode([ScopeSlot].self, from: $0) } ?? []
+        scopes = saved.isEmpty ? [ScopeSlot(.histogram), ScopeSlot(.vectorscope)] : Array(saved.prefix(2))
     }
 
     func open(_ group: InspectorGroup) {
@@ -75,6 +82,17 @@ final class Workspace {
         showsInspector = true
         openGroups.insert(group)
         revealedGroup = group
+    }
+
+    /// Adds the scope that is not shown yet.
+    func addScope() {
+        guard scopes.count < 2 else { return }
+        scopes.append(ScopeSlot(scopes.first?.options.kind == .vectorscope ? .histogram : .vectorscope))
+    }
+
+    /// Closing the last one hides the scopes; H brings it back.
+    func closeScope(_ id: UUID, editor: EditorViewModel) {
+        if scopes.count > 1 { scopes.removeAll { $0.id == id } } else { editor.showHistogram = false }
     }
 
     func togglePanels() {

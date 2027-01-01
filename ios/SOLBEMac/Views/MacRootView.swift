@@ -186,11 +186,12 @@ private struct Dialogs: ViewModifier {
     }
 }
 
-/// Hairline between two panels that can be dragged to resize the second one.
-private struct ResizeHandle: View {
+/// Hairline between two panels that can be dragged to resize the second one, or with `direction` 1 the first.
+struct ResizeHandle: View {
     let axis: Axis
     @Binding var value: CGFloat
     let range: ClosedRange<CGFloat>
+    var direction: CGFloat = -1
     @State private var startValue: CGFloat?
 
     var body: some View {
@@ -207,7 +208,7 @@ private struct ResizeHandle: View {
                             let start = startValue ?? value
                             startValue = start
                             let delta = axis == .horizontal ? drag.translation.width : drag.translation.height
-                            value = min(max(start - delta, range.lowerBound), range.upperBound)
+                            value = min(max(start + direction * delta, range.lowerBound), range.upperBound)
                         }
                         .onEnded { _ in startValue = nil })
             }

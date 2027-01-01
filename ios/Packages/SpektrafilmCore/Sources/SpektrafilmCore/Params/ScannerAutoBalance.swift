@@ -262,9 +262,13 @@ public enum ScannerAutoBalance {
             let r = max(T.x, 0), g = max(T.y, 0), b = max(T.z, 0)
             let m = spec.slideRows
             var rgb = m[0] * r + m[1] * g + m[2] * b
-            rgb += m[3] * sqrt(r*g) + m[4] * sqrt(g*b) + m[5] * sqrt(r*b)
-            rgb += m[6] * cbrt(r*g*g) + m[7] * cbrt(g*b*b) + m[8] * cbrt(r*b*b)
-            rgb += m[9] * cbrt(g*r*r) + m[10] * cbrt(b*g*g) + m[11] * cbrt(b*r*r)
+            // The roots are separate constants because Xcode 26 cannot type-check them inside the sums.
+            let rg: Double = sqrt(r*g), gb: Double = sqrt(g*b), rb: Double = sqrt(r*b)
+            rgb += m[3] * rg + m[4] * gb + m[5] * rb
+            let rgg: Double = cbrt(r*g*g), gbb: Double = cbrt(g*b*b), rbb: Double = cbrt(r*b*b)
+            rgb += m[6] * rgg + m[7] * gbb + m[8] * rbb
+            let grr: Double = cbrt(g*r*r), bgg: Double = cbrt(b*g*g), brr: Double = cbrt(b*r*r)
+            rgb += m[9] * grr + m[10] * bgg + m[11] * brr
             return rgb + m[12] * cbrt(r*g*b)
         }
         let tSafe = SIMD3<Double>(max(T.x, 1e-5), max(T.y, 1e-5), max(T.z, 1e-5))

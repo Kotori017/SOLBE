@@ -16,7 +16,7 @@ struct ShortcutsSheet: View {
         ("Show or Hide Controls", "Tab"),
         ("Show or Hide All Panels", "⇧Tab"),
         ("Fullscreen Preview", "F / Esc"),
-        ("Histogram", "H"),
+        ("Scopes", "H"),
         ("Open RAW – Scanner", "⌘1 – ⌘6"),
         ("Adjust the slider under the pointer", "↑ / ↓  (⇧)"),
         ("Remove from List…", "Delete"),

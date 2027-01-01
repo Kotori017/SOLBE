@@ -14,8 +14,6 @@ struct RGBHistogramData: Equatable, Sendable {
 
 struct HistogramView: View {
     let data: RGBHistogramData
-    /// Fills the available width instead of the small canvas overlay.
-    var isExpanded = false
 
     var body: some View {
         Canvas { context, size in
@@ -35,7 +33,7 @@ struct HistogramView: View {
             drawChannel(data.green, color: Color(red: 0.25, green: 0.90, blue: 0.42), in: context, size: size)
             drawChannel(data.blue, color: Color(red: 0.28, green: 0.58, blue: 0.98), in: context, size: size)
         }
-        .frame(width: isExpanded ? nil : 144, height: isExpanded ? 84 : 50)
+        .frame(width: 144, height: 50)
         .padding(7)
         .background(Color.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
         .overlay(

@@ -19,6 +19,7 @@ final class LibraryController {
     let editor: EditorViewModel
     let canvas = CanvasModel()
     let lens = LensSession()
+    let scopes = ScopeModel()
 
     private(set) var index: LibraryIndex
     private(set) var loadedID: UUID?

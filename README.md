@@ -88,6 +88,7 @@ Runs on Apple silicon Macs with macOS 26 or later. It shares the processing and 
 - Add photos, folders, or pictures from the Photos app. Original files are never written to.
 - Edits are stored in `~/Library/Application Support/SOLBE Mac Library`.
 - Press ⌘/ for the list of shortcuts.
+- Up to two scopes sit above the controls: histogram, waveform, parade, vectorscope or CIE chromaticity (H shows or hides them).
 - `bash ios/Scripts/build_mac.sh` creates `ios/build/SOLBE-Mac.zip` (Xcode 27 or later). For development, open `ios/SOLBEMac.xcodeproj`.
 - The app is not notarized. After the first attempt to open it, allow it with "Open Anyway" in System Settings → Privacy & Security.
 - Bokeh needs the same additional files as on the iPhone and has not been verified on a Mac yet.

@@ -32,7 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if DEBUG
         if let folder = SmokeTest.folder {
             library = LibraryController(editor: editor, root: folder.appending(path: "Library"))
-            workspace = Workspace(defaults: UserDefaults(suiteName: "SOLBESmokeTest") ?? .standard)
+            workspace = Workspace(defaults: SmokeTest.defaults)
             super.init()
             return
         }

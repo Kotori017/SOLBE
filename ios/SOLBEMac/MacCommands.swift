@@ -50,7 +50,7 @@ struct MacCommands: Commands {
             Button("Show or Hide Photo List") { workspace.showsFilmstrip.toggle() }
             Button("Show or Hide All Panels  (⇧Tab)") { workspace.togglePanels() }
             Button("Fullscreen Preview  (F)") { workspace.togglePhotoOnly() }
-            Button("Histogram  (H)") { library.editor.showHistogram.toggle() }
+            Button("Scopes  (H)") { library.editor.showHistogram.toggle() }
             Divider()
             ForEach(Array(InspectorGroup.allCases.enumerated()), id: \.element) { number, group in
                 Button(group.title) { workspace.open(group) }

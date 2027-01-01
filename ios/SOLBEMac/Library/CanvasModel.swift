@@ -14,6 +14,8 @@ final class CanvasModel {
     private(set) var photoSize: CGSize = .zero
     var isHoldingOriginal = false
     var isOriginalPinned = false
+    /// Photo position (0...1) under the pointer.
+    var pointer: CGPoint?
 
     @ObservationIgnored private var previewRequest: Task<Void, Never>?
     /// Largest preview asked for since this photo was opened; zooming out keeps it.
@@ -35,6 +37,7 @@ final class CanvasModel {
         requestedZoom = 1
         isHoldingOriginal = false
         isOriginalPinned = false
+        pointer = nil
         previewRequest?.cancel()
     }
 

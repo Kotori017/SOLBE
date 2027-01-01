@@ -1,4 +1,5 @@
 import AppKit
+import SOLBELibrary
 import SwiftUI
 
 /// Mouse and trackpad input of the photo canvas.
@@ -34,6 +35,22 @@ final class CanvasInputNSView: NSView {
     override var isFlipped: Bool { true }
     override func resetCursorRects() { addCursorRect(bounds, cursor: cursor) }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { false }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        guard trackingAreas.isEmpty else { return }
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow,
+                                                              .inVisibleRect], owner: self))
+    }
+
+    override func mouseMoved(with event: NSEvent) { trackPointer(event) }
+    override func mouseExited(with event: NSEvent) { canvas?.pointer = nil }
+
+    private func trackPointer(_ event: NSEvent) {
+        guard let canvas else { return }
+        canvas.pointer = CanvasGeometry.normalizedPoint(at: point(event), image: canvas.photoSize, in: canvas.viewSize,
+                                                        zoom: canvas.zoom, offset: canvas.offset)
+    }
 
     private func point(_ event: NSEvent) -> CGPoint { convert(event.locationInWindow, from: nil) }
 
@@ -94,7 +111,7 @@ final class CanvasInputNSView: NSView {
 
     override func viewWillMove(toWindow newWindow: NSWindow?) {
         super.viewWillMove(toWindow: newWindow)
-        if newWindow == nil { endHold() }
+        if newWindow == nil { endHold(); canvas?.pointer = nil }
     }
 
     private func endHold() {

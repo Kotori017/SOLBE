@@ -115,7 +115,7 @@ struct MacCanvasView: View {
                         .buttonStyle(.plain)
                         .help("Fit")
                 }
-                HUDButton(symbol: "chart.bar.fill", isOn: editor.showHistogram, label: "Histogram") {
+                HUDButton(symbol: "chart.bar.fill", isOn: editor.showHistogram, label: "Scopes") {
                     editor.showHistogram.toggle()
                 }
                 if hasPhoto {
