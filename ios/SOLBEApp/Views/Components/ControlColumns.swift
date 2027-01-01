@@ -31,6 +31,33 @@ extension EnvironmentValues {
     @Entry var paletteHeight: CGFloat = 240
 }
 
+/// Cards to choose from: one row that scrolls sideways, or in the palette a grid that scrolls up and down.
+struct CardStrip<Content: View>: View {
+    /// Narrowest card of the grid.
+    let minimum: CGFloat
+    /// Height of what stands above and below the grid in the same section.
+    var reserved: CGFloat = 30
+    @ViewBuilder let content: () -> Content
+    @Environment(\.paletteColumns) private var paletteColumns
+    @Environment(\.paletteHeight) private var paletteHeight
+
+    var body: some View {
+        if paletteColumns {
+            ScrollView(.vertical) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: minimum), spacing: 7)], spacing: 7) { content() }
+                    .padding(.vertical, 2)
+            }
+            .scrollIndicators(.automatic)
+            .frame(height: max(150, paletteHeight - reserved))
+        } else {
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 8) { content() }
+                    .padding(.vertical, 2)
+            }
+        }
+    }
+}
+
 #if os(macOS)
 /// Columns of equal width. A section goes to the shortest column and then stays there, so opening or closing
 /// something never moves the controls of another column.
@@ -97,7 +124,7 @@ private struct ColumnLines: View {
             ForEach(1..<max(columns, 1), id: \.self) { index in
                 Rectangle()
                     .fill(DarkroomTheme.border)
-                    .frame(width: 0.5, height: max(geo.size.height, paletteHeight))
+                    .frame(width: 1, height: max(geo.size.height, paletteHeight))
                     .offset(x: geo.size.width * CGFloat(index) / CGFloat(columns))
             }
         }

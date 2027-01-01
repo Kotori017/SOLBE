@@ -67,7 +67,7 @@ final class Workspace {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         defaults.register(defaults: [
-            Key.palette: true, Key.filmstrip: true, Key.paletteHeight: 300.0, Key.filmstripWidth: 122.0,
+            Key.palette: true, Key.filmstrip: true, Key.paletteHeight: 312.0, Key.filmstripWidth: 122.0,
             Key.scopesWidth: 400.0, Key.scopeSplit: 0.44,
         ])
         func size(_ key: String, _ range: ClosedRange<CGFloat>) -> CGFloat {

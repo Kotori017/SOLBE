@@ -326,39 +326,45 @@ extension LensStudioView {
                     .foregroundStyle(DarkroomTheme.textMuted)
             }
 
+            #if os(macOS)
+            CardStrip(minimum: 130, reserved: 62) { lensCards }
+            #else
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    lensCard(
-                        brand: String(localized: "BYPASS"),
-                        title: String(localized: "Off"),
-                        tag: String(localized: "Native lens"),
-                        stripe: DarkroomTheme.textMuted,
-                        isSelected: !studioVM.draft.isActive
-                    ) {
-                        DarkroomHaptics.tick()
-                        studioVM.selectLens(nil)
-                    }
-
-                    ForEach(studioVM.availableLenses) { entry in
-                        lensCard(
-                            brand: entry.brand,
-                            title: entry.cardTitle,
-                            tag: entry.tag,
-                            stripe: entry.stripeRGB.map { rgb in
-                                Color(red: Double(rgb >> 16) / 255,
-                                      green: Double((rgb >> 8) & 255) / 255,
-                                      blue: Double(rgb & 255) / 255)
-                            } ?? DarkroomTheme.accent,
-                            isSelected: studioVM.draft.selectedLensID == entry.id
-                        ) {
-                            DarkroomHaptics.tick()
-                            studioVM.selectLens(entry.id)
-                        }
-                    }
-                }
+                HStack(spacing: 8) { lensCards }
             }
+            #endif
 
             lensDataRow
+        }
+    }
+
+    @ViewBuilder private var lensCards: some View {
+        lensCard(
+            brand: String(localized: "BYPASS"),
+            title: String(localized: "Off"),
+            tag: String(localized: "Native lens"),
+            stripe: DarkroomTheme.textMuted,
+            isSelected: !studioVM.draft.isActive
+        ) {
+            DarkroomHaptics.tick()
+            studioVM.selectLens(nil)
+        }
+
+        ForEach(studioVM.availableLenses) { entry in
+            lensCard(
+                brand: entry.brand,
+                title: entry.cardTitle,
+                tag: entry.tag,
+                stripe: entry.stripeRGB.map { rgb in
+                    Color(red: Double(rgb >> 16) / 255,
+                          green: Double((rgb >> 8) & 255) / 255,
+                          blue: Double(rgb & 255) / 255)
+                } ?? DarkroomTheme.accent,
+                isSelected: studioVM.draft.selectedLensID == entry.id
+            ) {
+                DarkroomHaptics.tick()
+                studioVM.selectLens(entry.id)
+            }
         }
     }
 
@@ -423,7 +429,11 @@ extension LensStudioView {
                 .padding(.bottom, 8)
                 .padding(.top, 2)
             }
+            #if os(macOS)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            #else
             .frame(minWidth: 108, alignment: .leading)
+            #endif
             .background(isSelected ? DarkroomTheme.elevated : DarkroomTheme.card, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 5, style: .continuous)
@@ -574,12 +584,20 @@ extension LensStudioView {
         }
     }
 
+    private static var chooseLensHint: LocalizedStringKey {
+        #if os(macOS)
+        "Select a lens on the left to emulate physical optical bokeh in Linear Display P3 before film simulation."
+        #else
+        "Select a lens above to emulate physical optical bokeh in Linear Display P3 before film simulation."
+        #endif
+    }
+
     private var disabledNotice: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Lens emulation is off.")
                 .font(.system(size: 12.5, weight: .medium))
                 .foregroundStyle(DarkroomTheme.textPrimary)
-            Text("Select a lens above to emulate physical optical bokeh in Linear Display P3 before film simulation.")
+            Text(Self.chooseLensHint)
                 .font(.system(size: 11.5))
                 .foregroundStyle(DarkroomTheme.textSecondary)
         }

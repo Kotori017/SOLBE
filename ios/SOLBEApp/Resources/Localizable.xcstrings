@@ -12450,6 +12450,16 @@
           }
         }
       }
+    },
+    "Select a lens on the left to emulate physical optical bokeh in Linear Display P3 before film simulation.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左からレンズを選ぶと、フィルム現像前のリニアDisplay P3空間で物理光学ボケをシミュレートします。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

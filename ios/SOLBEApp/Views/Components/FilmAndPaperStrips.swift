@@ -82,29 +82,6 @@ enum StockVisualStyle {
 
 // MARK: - Arrangement of the stock tiles
 
-/// One row that scrolls sideways, or a grid as tall as the Mac's palette.
-private struct StockScroll<Content: View>: View {
-    @ViewBuilder let content: () -> Content
-    @Environment(\.paletteColumns) private var paletteColumns
-    @Environment(\.paletteHeight) private var paletteHeight
-
-    var body: some View {
-        if paletteColumns {
-            ScrollView(.vertical) {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 7)], spacing: 7) { content() }
-                    .padding(.vertical, 2)
-            }
-            .scrollIndicators(.automatic)
-            .frame(height: max(150, paletteHeight - 30))
-        } else {
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 8) { content() }
-                    .padding(.vertical, 2)
-            }
-        }
-    }
-}
-
 private struct StockTileSize: ViewModifier {
     let width: CGFloat
     @Environment(\.paletteColumns) private var paletteColumns
@@ -175,7 +152,7 @@ struct FilmStockStripView: View {
             }
 
             ScrollViewReader { proxy in
-                StockScroll {
+                CardStrip(minimum: 92) {
                     BypassFilmCartridgeTile(
                         isSelected: selectedStock == EditorViewModel.bypassFilmStockID
                     ) {
@@ -222,7 +199,7 @@ struct PrintPaperStripView: View {
                 .foregroundStyle(DarkroomTheme.textSecondary)
 
             ScrollViewReader { proxy in
-                StockScroll {
+                CardStrip(minimum: 130) {
                     ForEach(ProfileRepository.shared.printSummaries) { summary in
                         StockCartridgeTile(
                             summary: summary,
@@ -261,22 +238,31 @@ struct InstrumentStrip<ID: Hashable>: View {
     var bypassDisabled = false
     let selected: ID?
     let select: (ID?) -> Void
+    @Environment(\.paletteColumns) private var paletteColumns
 
     var body: some View {
         ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 7) {
-                    card(nil)
-                        .disabled(bypassDisabled)
-                        .opacity(bypassDisabled ? 0.4 : 1)
-                    ForEach(options, id: \.id) { option in
-                        card(option)
+            Group {
+                if paletteColumns {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 7)], spacing: 7) { cards }
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 7) { cards }
                     }
                 }
             }
             .onChange(of: selected, initial: true) { _, value in
                 proxy.scrollTo(value)
             }
+        }
+    }
+
+    @ViewBuilder private var cards: some View {
+        card(nil)
+            .disabled(bypassDisabled)
+            .opacity(bypassDisabled ? 0.4 : 1)
+        ForEach(options, id: \.id) { option in
+            card(option)
         }
     }
 
@@ -304,7 +290,7 @@ struct InstrumentStrip<ID: Hashable>: View {
                 .fixedSize()
                 .padding(.trailing, 10)
             }
-            .frame(minWidth: option == nil ? 78 : 96, minHeight: 52, alignment: .leading)
+            .frame(minWidth: option == nil ? 78 : 96, maxWidth: paletteColumns ? .infinity : nil, minHeight: 52, alignment: .leading)
             .background(active ? DarkroomTheme.elevated : DarkroomTheme.card)
             .clipShape(shape)
             .overlay(shape.strokeBorder(active ? Color.white.opacity(0.35) : DarkroomTheme.border,
