@@ -516,8 +516,11 @@ public struct RuntimePhotoParams: Codable, Sendable, Equatable {
     }
 
     public mutating func setDigitalScan(_ enabled: Bool) {
-        if enabled && !io.scanFilm {
+        guard enabled != io.scanFilm else { return }
+        if enabled {
             scanner.applyProfileDefaults(for: scanner.scannerModel)
+        } else {
+            scanner.optics = ScannerParams().optics
         }
         io.scanFilm = enabled
     }

@@ -1,0 +1,144 @@
+{
+  "id": "example_80",
+  "name": "Example 80 mm",
+  "patent": "US 2001/0050819 Example 3",
+  "reference_line": "d",
+  "focal_length_mm": 82.3,
+  "max_f_number": 2.8,
+  "image_circle_radius_mm": 34.85,
+  "min_focus_distance_m": 0.7,
+  "near_vertex_limit_m": 0.65,
+  "aperture_blades": 8,
+  "aperture_blade_curvature": 0,
+  "focus_gaps": {},
+  "coc_positive_axis_mm": [
+    0.04,
+    0.08,
+    0.13,
+    0.2,
+    0.32,
+    0.5,
+    0.8,
+    1.2,
+    1.7
+  ],
+  "surfaces": [
+    {
+      "id": 1,
+      "type": "sphere",
+      "radius": 39.13307390000001,
+      "thickness": 4.7988307,
+      "n": 1.78589,
+      "v": 44.2,
+      "semi_diameter": 22.035074140341294
+    },
+    {
+      "id": 2,
+      "type": "sphere",
+      "radius": 91.14733230000002,
+      "thickness": 0.9987928000000001,
+      "n": 1.0,
+      "v": 0.0,
+      "semi_diameter": 21.3329761897912
+    },
+    {
+      "id": 3,
+      "type": "sphere",
+      "radius": 29.850621500000003,
+      "thickness": 6.158344400000001,
+      "n": 1.5168,
+      "v": 64.1,
+      "semi_diameter": 18.03851657567155
+    },
+    {
+      "id": 4,
+      "type": "sphere",
+      "radius": 135.5256321,
+      "thickness": 0.048557,
+      "n": 1.0,
+      "v": 0.0,
+      "semi_diameter": 17.498441229094556
+    },
+    {
+      "id": 5,
+      "type": "sphere",
+      "radius": 113.79217729999999,
+      "thickness": 2.1054809000000003,
+      "n": 1.60342,
+      "v": 38.0,
+      "semi_diameter": 17.06638095183296
+    },
+    {
+      "id": 6,
+      "type": "sphere",
+      "radius": 19.7845085,
+      "thickness": 11.997117900000001,
+      "n": 1.0,
+      "v": 0.0,
+      "semi_diameter": 11.827650090036135
+    },
+    {
+      "id": 7,
+      "type": "stop",
+      "radius": 0.0,
+      "thickness": 9.997557100000002,
+      "n": 1.0,
+      "v": 0.0,
+      "semi_diameter": 10.506698325933922
+    },
+    {
+      "id": 8,
+      "type": "sphere",
+      "radius": -22.138206200000003,
+      "thickness": 2.6693182,
+      "n": 1.72825,
+      "v": 28.5,
+      "semi_diameter": 9.734629418111055
+    },
+    {
+      "id": 9,
+      "type": "sphere",
+      "radius": -208.72876620000005,
+      "thickness": 0.2059146,
+      "n": 1.0,
+      "v": 0.0,
+      "semi_diameter": 12.761933984545907
+    },
+    {
+      "id": 10,
+      "type": "sphere",
+      "radius": -143.67481350000003,
+      "thickness": 7.4981884,
+      "n": 1.78589,
+      "v": 44.2,
+      "semi_diameter": 13.278041608920924
+    },
+    {
+      "id": 11,
+      "type": "sphere",
+      "radius": -32.291228000000004,
+      "thickness": 0.19998900000000003,
+      "n": 1.0,
+      "v": 0.0,
+      "semi_diameter": 14.873283356989162
+    },
+    {
+      "id": 12,
+      "type": "sphere",
+      "radius": -508.6967938,
+      "thickness": 6.9982982,
+      "n": 1.7433,
+      "v": 49.3,
+      "semi_diameter": 16.65620060483014
+    },
+    {
+      "id": 13,
+      "type": "sphere",
+      "radius": -46.016152100000006,
+      "thickness": 62.62207000000001,
+      "n": 1.0,
+      "v": 0.0,
+      "semi_diameter": 16.65620060483014
+    }
+  ]
+}

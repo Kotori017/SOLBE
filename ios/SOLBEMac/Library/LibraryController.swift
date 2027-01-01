@@ -148,8 +148,7 @@ final class LibraryController {
     private func readEdit(for id: UUID) -> PhotoEdit? {
         do {
             guard let data = try store.edit(for: id) else { return nil }
-            let edit = try JSONDecoder().decode(PhotoEdit.self, from: data)
-            guard edit.version <= PhotoEdit.currentVersion else { throw CocoaError(.fileReadCorruptFile) }
+            let edit = try PhotoEdit.read(data)
             _ = try edit.resolvedParams(live: editor.params)
             return edit
         } catch {

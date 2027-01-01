@@ -50,6 +50,7 @@ struct DarkroomSlider: View {
     var unit: String = ""
     var positionMapping: PositionMapping? = nil
     var linkedPadActive = false
+    var onReset: (() -> Void)? = nil
 
     @Environment(\.isEnabled) private var isEnabled
     @State private var isDragging = false
@@ -358,7 +359,7 @@ struct DarkroomSlider: View {
         guard let defaultValue else { return }
         DarkroomHaptics.detent()
         withAnimation(.easeOut(duration: 0.14)) {
-            value = defaultValue
+            if let onReset { onReset() } else { value = defaultValue }
             scrubAccumulator = positionMapping == nil ? defaultValue : normalizedPosition(for: defaultValue)
         }
     }

@@ -91,13 +91,14 @@ final class LensStudioViewModel {
         self.hasInpaintModel = hasLaMa
 
         var initial = snapshot.currentSettings
-        if autoSelectsLens, initial.selectedLensID == nil,
-           let bestMatch = LensCatalogEntry.closest(
+        if let selected = lenses.first(where: { $0.id == initial.selectedLensID }) {
+            initial.fNumber = selected.nearestStop(to: initial.fNumber)
+        } else if autoSelectsLens, let bestMatch = LensCatalogEntry.closest(
                toFocalLength35mmEquiv: Double(snapshot.exif.effectiveFocalLength35mmEquiv),
                in: lenses
            ) {
             initial.selectedLensID = bestMatch.id
-            initial.fNumber = Self.clampedFNumber(initial.fNumber, for: bestMatch)
+            initial.fNumber = bestMatch.nearestStop(to: initial.fNumber)
         }
         initial.exportDepthVariant = models.exportVariant(for: initial.exportDepthVariant)
         self.draft = initial
@@ -111,14 +112,17 @@ final class LensStudioViewModel {
     private func refreshAvailableLenses() {
         let lenses = LensEmulationEngine.shared.availableCatalogEntries
         availableLenses = lenses
-        guard autoSelectsLens, draft.selectedLensID == nil,
-              let bestMatch = LensCatalogEntry.closest(
-                  toFocalLength35mmEquiv: Double(snapshot.exif.effectiveFocalLength35mmEquiv),
-                  in: lenses
-              ) else { return }
+        if let selected = lenses.first(where: { $0.id == draft.selectedLensID }) {
+            draft.fNumber = selected.nearestStop(to: draft.fNumber)
+            return
+        }
+        guard autoSelectsLens, let bestMatch = LensCatalogEntry.closest(
+            toFocalLength35mmEquiv: Double(snapshot.exif.effectiveFocalLength35mmEquiv),
+            in: lenses
+        ) else { return }
         var updated = draft
         updated.selectedLensID = bestMatch.id
-        updated.fNumber = Self.clampedFNumber(updated.fNumber, for: bestMatch)
+        updated.fNumber = bestMatch.nearestStop(to: updated.fNumber)
         suppressUpdates = true
         draft = updated
         suppressUpdates = false
@@ -314,7 +318,7 @@ final class LensStudioViewModel {
     func selectLens(_ id: String?) {
         guard draft.selectedLensID != id else { return }
         if let entry = LensCatalogEntry.entry(for: id) {
-            let adjusted = Self.clampedFNumber(draft.fNumber, for: entry)
+            let adjusted = entry.nearestStop(to: draft.fNumber)
             if adjusted != draft.fNumber {
                 suppressUpdates = true
                 draft.fNumber = adjusted
@@ -322,13 +326,6 @@ final class LensStudioViewModel {
             }
         }
         draft.selectedLensID = id
-    }
-
-    private static func clampedFNumber(_ fNumber: Double, for entry: LensCatalogEntry) -> Double {
-        if fNumber < entry.maxFNumber || abs(fNumber - entry.maxFNumber) < 0.04 {
-            return entry.maxFNumber
-        }
-        return fNumber
     }
 
     func toggleDepthOverlay() {

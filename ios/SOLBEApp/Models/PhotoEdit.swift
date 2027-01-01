@@ -6,7 +6,8 @@ import SpektrafilmCore
 /// Film and paper are kept by stock name: their curves contain NaN, which never compares equal, and they
 /// always come from the bundled profiles. Colour spaces of the source and the export are not edits.
 struct PhotoEdit: Codable, Equatable, Sendable {
-    static let currentVersion = 1
+    /// 2: SOLBE 1.0.5 replaced the white and black point switches with level shifts.
+    static let currentVersion = 2
 
     private(set) var version = Self.currentVersion
     private var filmStock: String
@@ -38,6 +39,27 @@ struct PhotoEdit: Codable, Equatable, Sendable {
         self.bypassesFilm = bypassesFilm
         self.bypassTone = bypassTone
         self.lens = lens
+    }
+
+    /// Reads a saved edit of this or an earlier version.
+    static func read(_ data: Data) throws -> PhotoEdit {
+        var edit = try JSONDecoder().decode(PhotoEdit.self, from: data)
+        guard edit.version <= currentVersion else { throw CocoaError(.fileReadCorruptFile) }
+        if edit.version < 2 {
+            let old = try JSONDecoder().decode(Version1.self, from: data).params.scanner
+            let white = old.white_correction ?? false, black = old.black_correction ?? false
+            edit.params.scanner.autoLevels = white || black
+            edit.params.scanner.whiteLevelShift = white || !black ? nil : 0
+            edit.params.scanner.blackLevelShift = black || !white ? nil : 0
+            edit.version = currentVersion
+        }
+        return edit
+    }
+
+    private struct Version1: Decodable {
+        struct Params: Decodable { var scanner: Scanner }
+        struct Scanner: Decodable { var white_correction: Bool?; var black_correction: Bool? }
+        var params: Params
     }
 
     /// Full parameters, with the colour spaces taken from `live`. Throws if a film or paper is unknown.

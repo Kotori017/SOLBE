@@ -19,7 +19,9 @@ Load a photo first, open the lens screen, and import each archive from Files. Ex
 - `depthpro2-s_w1.aar` (not distributed, non-commercial research only): Depth Pro 2 S for 512 px preview
 - `depthpro2-h_t2_w8.aar` (not distributed, non-commercial research only): Depth Pro 2 H+ for 2048 or 2560 px export
 
-Conversion and packaging steps for Depth Pro 2 are in [ARCHIVES.md](ARCHIVES.md).
+Depth Pro 2 `.aar` archives can be built directly on Colab without a Mac. See [ARCHIVES.md](ARCHIVES.md) for the steps.
+
+You can also build a `.aar` archive for any target lens from its optical prescription and add it alongside the three bundled Hasselblad HC lenses. See [Custom lenses in ARCHIVES.md](ARCHIVES.md#custom-lenses).
 
 ## Input
 
@@ -64,11 +66,15 @@ For prints, enlarger light passes through the negative (orange mask included), a
 
 For direct scans, choose a Noritsu HS-1800, Fujifilm SP-3000, Hasselblad Flextight X5, or drum scanner profile. These are estimated from published specs and sample scans.
 
+For negative direct scans, inversion uses per-stock, per-scanner red, green, and blue gamma values to reduce color shifts in grays across brightness levels. The values are derived from the slope of standard-developed gray read through each scanner's spectral bands using each stock's characteristic curves and dye data, and can be adjusted in the Scanner tab.
+
+For reversal stocks, a fixed per-scanner color correction acts like a scanner ICC profile and maps transmitted light closer to how the slide looks by eye. The coefficients are fitted from Ektachrome 100 dye data and shared across all reversal stocks.
+
 ## Install
 
 SOLBE requires an iPhone running iOS 26 or newer. Bokeh is meant for models with GPU Neural Accelerators and at least 12 GB of memory, such as iPhone 17 Pro and iPhone Air. Tested on iPhone 17 Pro only. If exports crash, turn on **Memory Safety Limit** on the export screen.
 
-The IPA and distributable archives are on the [Releases](https://github.com/shibten/SOLBE/releases) page. The IPA is ad hoc signed, so sign it with your own Apple ID or certificate before installing.
+The IPA and distributable archives are on the [Releases](https://github.com/shibten/SOLBE/releases) page. Sideload the IPA with [AltStore](https://altstore.io/), [SideStore](https://sidestore.io/), [iloader](https://iloader.app/), or a similar tool, which re-signs it with your own Apple ID (free accounts work).
 
 Sideloading notes:
 
@@ -105,10 +111,8 @@ Release IPAs are built from the release tag and attached automatically by the [r
 ## Known issues
 
 - Bokeh accuracy depends on Depth Pro 2's accuracy. Multi-camera input or LiDAR is worth exploring.
-- Depth maps are 2048 or 2560 px on the long side and struggle with thin edges like hair and branches.
 - Depth estimation cannot fully separate intermediate edge depths into foreground and background, which can leave the original edge behind. A neural-network separation prototype was tried but not adopted.
 - Measuring the original lens's blur (PSF) and solving for a residual kernel to convert it into the target lens's blur was prototyped, but is not currently adopted. The shape of the input lens's blur remains.
-- Highlight bokeh redrawing only covers areas behind the focus plane, not the foreground.
 - Spectra are estimated from RGB, so saturated colors are more prone to error. A prototype that computes each film layer's exposure directly from sensor values is in progress (unfinished).
 - DIR coupler strength is an estimate shared across all negative stocks.
 

@@ -107,6 +107,11 @@ enum SmokeTest {
         let reopened = PhotoReload.edits(root: folder!.appending(path: "Library"), ids: ids)
         try check(reopened[0] == edited && reopened[1] == nil && reopened[2] != nil, "edits are on disk")
 
+        // Edits saved before SOLBE 1.0.5 keep their automatic levels.
+        let migrated = try PhotoEdit.read(version1Scan(of: editor)).resolvedParams(live: editor.params).scanner
+        try check(migrated.autoLevels && migrated.whiteLevelShift == nil && migrated.blackLevelShift == 0,
+                  "an edit from version 1 keeps its levels")
+
         // Zoom
         canvas.toggleActualSize(editor: editor)
         try check(canvas.percent == 100, "100% shows one photo pixel per screen pixel")
@@ -122,6 +127,11 @@ enum SmokeTest {
         workspace.openGroups = [.print]
         try await Task.sleep(for: .milliseconds(700))
         snapshot("5-print", workspace: workspace)
+        workspace.openGroups = [.scanner]
+        editor.params.setDigitalScan(true)
+        try await rendered(library)
+        snapshot("5-scanner", workspace: workspace)
+        library.undo()
         workspace.togglePanels()
         try await Task.sleep(for: .milliseconds(700))
         snapshot("6-photo-only", workspace: workspace)
@@ -174,11 +184,25 @@ enum SmokeTest {
 
     // MARK: - Helpers
 
+    /// A digital scan as version 1 stored it: white point on, black point off.
+    private static func version1Scan(of editor: EditorViewModel) throws -> Data {
+        var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(editor.captureEdit())) as? [String: Any] ?? [:]
+        var params = json["params"] as? [String: Any] ?? [:]
+        var scanner = params["scanner"] as? [String: Any] ?? [:]
+        for key in ["auto_levels", "white_level_shift", "black_level_shift", "negative_gamma_ratio"] { scanner[key] = nil }
+        scanner["white_correction"] = true
+        scanner["black_correction"] = false
+        params["scanner"] = scanner
+        json["params"] = params
+        json["version"] = 1
+        return try JSONSerialization.data(withJSONObject: json)
+    }
+
     private enum PhotoReload {
         static func edits(root: URL, ids: [UUID]) -> [PhotoEdit?] {
             guard let store = try? PhotoLibraryStore(root: root) else { return ids.map { _ in nil } }
             return ids.map { id in
-                (try? store.edit(for: id)).flatMap { $0 }.flatMap { try? JSONDecoder().decode(PhotoEdit.self, from: $0) }
+                (try? store.edit(for: id)).flatMap { $0 }.flatMap { try? PhotoEdit.read($0) }
             }
         }
     }

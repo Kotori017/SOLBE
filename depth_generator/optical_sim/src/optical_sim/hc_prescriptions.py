@@ -15,7 +15,7 @@ Sources
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 import functools
 
 import numpy as np
@@ -130,6 +130,16 @@ class HCPrescription:
     focus_gaps: dict[int, tuple[float, ...]]
     # Positive half of equivalent CoC radius grid (mm); full axis is symmetric with 0 in center (19 slices)
     coc_positive_axis_mm: tuple[float, ...]
+    templates: tuple[Surface, ...] = ()
+    reference_line: str = "d"
+    # row_fingerprint hashes repr(rx). Card styling does not affect the PSF.
+    brand: str | None = field(default=None, repr=False)
+    accent_color: str | None = field(default=None, repr=False)
+    format: str | None = field(default=None, repr=False)
+
+    @property
+    def scale(self) -> float:
+        return FF_IMAGE_CIRCLE_RADIUS_MM / self.image_circle_radius_mm
 
 
 def _parse_surfaces(spec: str, scale: float = 1.0) -> list[tuple[float, float, float, float]]:
@@ -369,8 +379,9 @@ HC_PRESCRIPTIONS: dict[str, HCPrescription] = {
 def hc_equiv_f_numbers(lens_key: str) -> list[float]:
     """Full-frame equivalent F-number grid for `lens_key`."""
     rx = HC_PRESCRIPTIONS[lens_key]
-    open_eq = rx.real_max_f_number * FF_EQUIV_SCALE
-    return [open_eq] + [f for f in HC_EQUIV_F_STOPS if f > open_eq + 0.05]
+    open_eq = rx.real_max_f_number * rx.scale
+    stops = [f for f in HC_EQUIV_F_STOPS if f > open_eq + 0.05]
+    return [open_eq] + (stops or [open_eq * 2**0.5])
 
 
 def hc_focus_distances_m(lens_key: str) -> list[float]:
@@ -395,6 +406,9 @@ def _make_lens_at_state(rx: HCPrescription, focus_state: float) -> LensSystem:
         if i in rx.focus_gaps:
             samples = rx.focus_gaps[i]
             t = float(np.interp(focus_state, range(len(samples)), samples))
+        if rx.templates:
+            surfaces.append(replace(rx.templates[i], thickness=t, semi_diameter=semi))
+            continue
         surfaces.append(
             Surface(
                 id=i + 1,
@@ -410,7 +424,7 @@ def _make_lens_at_state(rx: HCPrescription, focus_state: float) -> LensSystem:
         lens_id=rx.lens_id,
         name=rx.name,
         patent=rx.patent,
-        reference_line="d",
+        reference_line=rx.reference_line,
         nominal_focal_length_mm=rx.real_focal_length_mm,
         max_f_number=rx.real_max_f_number,
         nominal_f_number=rx.real_max_f_number,
@@ -464,4 +478,4 @@ def build_hc_lens(lens_key: str, focus_distance_mm: float = 1e7) -> LensSystem:
 @functools.lru_cache(maxsize=8)
 def hc_equiv_infinity_efl_mm(lens_key: str) -> float:
     """Full-frame equivalent infinity EFL (mm) for `lens_key`."""
-    return build_hc_lens(lens_key, 1e7).paraxial.efl_mm * FF_EQUIV_SCALE
+    return build_hc_lens(lens_key, 1e7).paraxial.efl_mm * HC_PRESCRIPTIONS[lens_key].scale

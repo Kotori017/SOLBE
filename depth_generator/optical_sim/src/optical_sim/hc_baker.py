@@ -1,7 +1,7 @@
-"""CPU and CuPy GPU PSF baker for the Hasselblad HC 3-lens lineup (50 II, 80, 150).
+"""CPU and CuPy GPU PSF baker for built-in and JSON prescriptions.
 
-Traces in real medium-format mm and writes `.lenspack` v3 bundles in full-frame
-equivalent mm (scaled by `FF_EQUIV_SCALE = 21.633 / 34.85`).
+Traces in real mm and writes `.lenspack` v3 bundles in full-frame
+equivalent mm (scaled by 21.633 / image circle radius).
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from .hc_prescriptions import (
     FF_EQUIV_SCALE,
     HC_LENS_KEYS,
     HC_PRESCRIPTIONS,
-    HC_REAL_IMAGE_CIRCLE_RADIUS_MM,
+    FF_IMAGE_CIRCLE_RADIUS_MM,
     build_hc_lens,
     hc_defocus_coc_axis_mm,
     hc_equiv_f_numbers,
@@ -48,7 +48,7 @@ def _source_fingerprint() -> str:
     digest = hashlib.sha256()
     for name in (
         "hc_prescriptions.py", "hc_baker.py", "raytracer.py", "lens.py",
-        "dispersion.py", "surfaces.py", "psf_baker.py",
+        "dispersion.py", "surfaces.py", "psf_baker.py", "prescription.py",
     ):
         # Text mode normalizes CRLF and CR to LF before hashing.
         source = Path(__file__).with_name(name).read_text(encoding="utf-8")
@@ -64,9 +64,9 @@ FIELD_HEIGHTS_NORM: tuple[float, ...] = (0.0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.88, 
 P3_LUMINANCE_WEIGHTS = np.array([0.2289746, 0.6917385, 0.0792869], dtype=np.float32)
 
 
-def sampling_f_number(real_f_number: float) -> float:
+def sampling_f_number(real_f_number: float, scale: float = FF_EQUIV_SCALE) -> float:
     """Stopped down past equiv F5, the HC 50 II corner pupil walks past 1.45x; widen to 1.65x."""
-    return real_f_number * 1.45 / 1.65 if real_f_number * FF_EQUIV_SCALE > 5.0 else real_f_number
+    return real_f_number * 1.45 / 1.65 if real_f_number * scale > 5.0 else real_f_number
 
 
 def chunked_trace_rays_3d(
@@ -225,9 +225,10 @@ def split_defocus_coc(
 ) -> tuple[float, float, float]:
     """Convert equivalent CoC radius to `(real_object_distance_mm, extra_sensor_shift_mm, real_focus_mm)`."""
     rx = HC_PRESCRIPTIONS[lens_key]
+    scale = rx.scale
     f_eq = hc_equiv_infinity_efl_mm(lens_key)
     ci = f_eq * f_eq / (2.0 * equiv_f_number * (focus_distance_mm - f_eq))
-    om = 6.0 * f_eq / FF_EQUIV_SCALE
+    om = 6.0 * f_eq / scale
     if equiv_coc_radius_mm >= ci:
         # Farther than infinity: pick the focus distance that gives `c` at infinity.
         d_new = max(
@@ -236,16 +237,16 @@ def split_defocus_coc(
         )
         extra_dz = (
             2.0
-            * (equiv_f_number / FF_EQUIV_SCALE)
+            * (equiv_f_number / scale)
             * (equiv_coc_radius_mm - f_eq * f_eq / (2.0 * equiv_f_number * (d_new - f_eq)))
-            / FF_EQUIV_SCALE
+            / scale
         )
         return 1e7, extra_dz, d_new
     obj_dist = focus_distance_mm / (1.0 - equiv_coc_radius_mm / ci)
     if obj_dist >= om or equiv_coc_radius_mm >= 0.0:
         return obj_dist, 0.0, focus_distance_mm
     cm = ci * (1.0 - focus_distance_mm / om)
-    extra_dz = 2.0 * (equiv_f_number / FF_EQUIV_SCALE) * (equiv_coc_radius_mm - cm) / FF_EQUIV_SCALE
+    extra_dz = 2.0 * (equiv_f_number / scale) * (equiv_coc_radius_mm - cm) / scale
     return om, extra_dz, focus_distance_mm
 
 
@@ -291,13 +292,16 @@ def trace_hc_slice(
     backend: str = "cpu",
 ) -> tuple[np.ndarray, float, float]:
     """Trace one `(focus, F, defocus, field_height)` slice and return `(rgba_psf, half_extent_eq_mm, rms_eq_mm)`."""
-    real_f = equiv_f_number / FF_EQUIV_SCALE
+    scale = HC_PRESCRIPTIONS[lens_key].scale
+    real_f = equiv_f_number / scale
     obj_dist, extra_dz, focus_mm = split_defocus_coc(
         lens_key, focus_distance_mm, equiv_f_number, equiv_coc_radius_mm
     )
     lens = build_hc_lens(lens_key, focus_mm)
     sensor_z = _cached_best_focus_sensor_z(lens_key, focus_mm, real_f)
 
+    if backend == "cupy" and any(s.type not in ("sphere", "stop") or s.micro_ripple_nm for s in lens.surfaces):
+        backend = "cpu"
     if backend == "cupy":
         ray_fn = gpu_trace_rays_3d
         splat_fn = gpu_splat_add
@@ -319,7 +323,7 @@ def trace_hc_slice(
         kernel_size=KERNEL_SIZE,
         grid_res=grid_res,
         sensor_z_override=sensor_z + extra_dz,
-        sampling_f_number=sampling_f_number(real_f),
+        sampling_f_number=sampling_f_number(real_f, scale),
         trace_rays_fn=ray_fn,
         splat_add_fn=splat_fn,
     )
@@ -327,8 +331,8 @@ def trace_hc_slice(
     rgba = np.concatenate([psf, (psf @ P3_LUMINANCE_WEIGHTS)[..., None]], axis=-1)
     return (
         rgba,
-        float(res["half_extent_mm"]) * FF_EQUIV_SCALE,
-        float(res["rms_radius_mm"]) * FF_EQUIV_SCALE,
+        float(res["half_extent_mm"]) * scale,
+        float(res["rms_radius_mm"]) * scale,
     )
 
 
@@ -341,6 +345,12 @@ def row_npz_path(
     defocus_idx: int,
 ) -> Path:
     return Path(out_dir) / "parts" / f"{lens_key}_{grid_res}_{focus_idx}_{f_idx}_{defocus_idx}.npz"
+
+
+def row_fingerprint(lens_key: str) -> str:
+    if lens_key in HC_LENS_KEYS:
+        return SOURCE_FINGERPRINT
+    return hashlib.sha256((SOURCE_FINGERPRINT + repr(HC_PRESCRIPTIONS[lens_key])).encode()).hexdigest()
 
 
 def is_valid_cached_row(
@@ -360,7 +370,7 @@ def is_valid_cached_row(
         with np.load(p, allow_pickle=False) as d:
             if "source_fingerprint" not in d.files:
                 return False
-            if d["source_fingerprint"].item() != SOURCE_FINGERPRINT or d["backend"].item() != backend:
+            if d["source_fingerprint"].item() != row_fingerprint(lens_key) or d["backend"].item() != backend:
                 return False
             if str(d["lens_key"].item()) != lens_key:
                 return False
@@ -417,7 +427,7 @@ def bake_hc_row(
         a=np.stack([x[0] for x in slices]).astype(np.float16),
         e=np.array([x[1] for x in slices], dtype=np.float64),
         s=np.array([x[2] for x in slices], dtype=np.float64),
-        source_fingerprint=SOURCE_FINGERPRINT,
+        source_fingerprint=row_fingerprint(lens_key),
         backend=backend,
         lens_key=np.array(lens_key),
         grid_res=np.array(grid_res, dtype=np.int32),
@@ -446,7 +456,7 @@ def _relative_irradiance_at_h(
         lens,
         field_angle,
         focus_distance_mm,
-        sampling_f_number(real_f_number),
+        sampling_f_number(real_f_number, FF_IMAGE_CIRCLE_RADIUS_MM / lens.image_circle_radius_mm),
         grid_res=201,
         jitter=False,
     )
@@ -461,7 +471,8 @@ def compute_relative_flux_curve(
 ) -> list[float]:
     """Normalized relative illumination across `FIELD_HEIGHTS_NORM` for `(focus, F)`."""
     lens = build_hc_lens(lens_key, focus_distance_mm)
-    real_f = equiv_f_number / FF_EQUIV_SCALE
+    scale = HC_PRESCRIPTIONS[lens_key].scale
+    real_f = equiv_f_number / scale
     sensor_z = _cached_best_focus_sensor_z(lens_key, focus_distance_mm, real_f)
     values = [
         _relative_irradiance_at_h(lens, focus_distance_mm, real_f, sensor_z, h)
@@ -478,6 +489,7 @@ def build_hc_manifest_metadata(
     Returns `(manifest_dict_without_slice_extents, relative_flux_array)`.
     """
     rx = HC_PRESCRIPTIONS[lens_key]
+    scale = rx.scale
     focus_m = hc_focus_distances_m(lens_key)
     f_nums = hc_equiv_f_numbers(lens_key)
     coc_axis = hc_defocus_coc_axis_mm(lens_key)
@@ -491,19 +503,19 @@ def build_hc_manifest_metadata(
     p = lens.paraxial
     dv = {}
     for j, fn in enumerate(f_nums):
-        real_f = fn / FF_EQUIV_SCALE
+        real_f = fn / scale
         samples = compute_distortion_and_vignetting(
             lens,
             f_number=real_f,
-            image_heights_mm=[h * HC_REAL_IMAGE_CIRCLE_RADIUS_MM for h in FIELD_HEIGHTS_NORM],
+            image_heights_mm=[h * rx.image_circle_radius_mm for h in FIELD_HEIGHTS_NORM],
             grid_res=65,
-            sampling_f_number=sampling_f_number(real_f),
+            sampling_f_number=sampling_f_number(real_f, scale),
             trace_rays_fn=chunked_trace_rays_3d,
         )["samples"]
         dv[f"{fn:.2f}"] = [
             {
                 **s,
-                **{k: s[k] * FF_EQUIV_SCALE for k in s if k.startswith("y_")},
+                **{k: s[k] * scale for k in s if k.startswith("y_")},
                 "rel_illum_pct": 100.0 * float(rel_flux[-1, j, 0, m]),
             }
             for m, s in enumerate(samples)
@@ -513,26 +525,26 @@ def build_hc_manifest_metadata(
     manifest = {
         "format": "lenspack",
         "version": 3,
-        "units": "full-frame equivalent mm (real mm x 0.62074)",
+        "units": f"full-frame equivalent mm (real mm x {scale if scale != FF_EQUIV_SCALE else 0.62074:.5f})",
         "lens": {
             "id": rx.lens_id,
             "name": rx.name,
             "patent": rx.patent,
-            "focal_length_mm": round(p.efl_mm * FF_EQUIV_SCALE, 4),
-            "nominal_focal_length_mm": round(p.efl_mm * FF_EQUIV_SCALE, 1),
+            "focal_length_mm": round(p.efl_mm * scale, 4),
+            "nominal_focal_length_mm": round(p.efl_mm * scale, 1),
             "max_f_number": round(f_nums[0], 3),
             "nominal_f_number": round(f_nums[0], 1),
             "image_circle_radius_mm": 21.633,
             "min_focus_distance_m": rx.min_focus_distance_m,
             "aperture_blades": lens.aperture_blades,
-            "bfl_mm": round(p.bfl_mm * FF_EQUIV_SCALE, 4),
-            "entrance_pupil_z_mm": round(p.entrance_pupil_z_mm * FF_EQUIV_SCALE, 4),
-            "exit_pupil_z_rel_last_mm": round(p.exit_pupil_z_mm * FF_EQUIV_SCALE, 4),
+            "bfl_mm": round(p.bfl_mm * scale, 4),
+            "entrance_pupil_z_mm": round(p.entrance_pupil_z_mm * scale, 4),
+            "exit_pupil_z_rel_last_mm": round(p.exit_pupil_z_mm * scale, 4),
         },
         "real_lens": {
             "focal_length_mm": round(p.efl_mm, 3),
             "max_f_number": rx.real_max_f_number,
-            "image_circle_radius_mm": HC_REAL_IMAGE_CIRCLE_RADIUS_MM,
+            "image_circle_radius_mm": rx.image_circle_radius_mm,
         },
         "optical_character": _compute_optical_character(lens),
         "atlas": {
@@ -554,6 +566,12 @@ def build_hc_manifest_metadata(
         "slice_rms_radius_mm": None,
         "distortion_and_vignetting": dv,
     }
+    if rx.brand is not None:
+        manifest["lens"]["brand"] = rx.brand
+    if rx.accent_color is not None:
+        manifest["lens"]["accent_color"] = rx.accent_color
+    if rx.format is not None:
+        manifest["real_lens"]["format"] = rx.format
     return manifest, rel_flux
 
 
@@ -580,7 +598,7 @@ def write_hc_lenspack(
                 p = row_npz_path(out_dir, lens_key, grid_res, i, j, d)
                 if not is_valid_cached_row(p, lens_key, grid_res, i, j, d, backend):
                     raise FileNotFoundError(
-                        f"Missing or incompatible cached row (source_fingerprint={SOURCE_FINGERPRINT}): {p}"
+                        f"Missing or incompatible cached row (source_fingerprint={row_fingerprint(lens_key)}): {p}"
                     )
                 with np.load(p, allow_pickle=False) as q:
                     atlas[i, j, d] = q["a"]
@@ -611,6 +629,12 @@ def write_hc_lenspack(
 def _set_below_normal_priority() -> None:
     if os.name == "nt":
         ctypes.windll.kernel32.SetPriorityClass(ctypes.c_void_p(-1), 0x4000)
+
+
+def _init_worker(custom: dict, low_priority: bool) -> None:
+    HC_PRESCRIPTIONS.update(custom)
+    if low_priority:
+        _set_below_normal_priority()
 
 
 def _run_row_job(args: tuple[str, int, int, int, str, int, str, bool]) -> tuple[str, int, int, int, float]:
@@ -654,8 +678,9 @@ def bake_hc_rows(
         return completed
 
     ctx = mp.get_context("spawn")
-    init_fn = _set_below_normal_priority if low_priority else None
-    with ProcessPoolExecutor(max_workers=workers, mp_context=ctx, initializer=init_fn) as ex:
+    custom = {k: HC_PRESCRIPTIONS[k] for k, *_ in jobs if k not in HC_LENS_KEYS}
+    with ProcessPoolExecutor(max_workers=workers, mp_context=ctx, initializer=_init_worker,
+                             initargs=(custom, low_priority)) as ex:
         for n, res in enumerate(ex.map(_run_row_job, payloads), 1):
             completed.append(res)
             if progress_every > 0 and (n % progress_every == 0 or n == len(payloads)):

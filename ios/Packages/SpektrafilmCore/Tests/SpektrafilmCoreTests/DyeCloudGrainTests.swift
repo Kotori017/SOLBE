@@ -1,5 +1,6 @@
 import Accelerate
 import Foundation
+import Metal
 import XCTest
 @testable import SpektrafilmCore
 
@@ -204,25 +205,55 @@ final class DyeCloudGrainTests: XCTestCase {
         XCTAssertEqual(a, 0.203538, accuracy: 1e-5)
     }
 
-    func testScannerPrintOpticsSurviveDigitalRoundTrip() throws {
+    func testScannerBypassesPrintOnlyWhenLeavingDigitalScan() throws {
         var p = try makeBaseParams()
         p.scanner = ScannerParams(scannerModel: .sp3000)
+        let none = ScannerParams().optics
         XCTAssertTrue(p.scanner.isBypassed)
-        XCTAssertEqual(p.defaultScannerOptics.lensBlurUM, 0)
         p.setDigitalScan(true)
-        XCTAssertFalse(p.scanner.isBypassed)
-        p.setDigitalScan(false)
-        let original = p.scanner.optics
-        XCTAssertGreaterThan(p.scanner.lensBlurUM, 0)
-        p.setDigitalScan(true)
-        XCTAssertEqual(p.scanner.optics, original)
+        XCTAssertTrue(p.scanner.autoLevels)
+        p.scanner.whiteLevelShift = 0.08
+        p.scanner.blackLevelShift = -0.03
+        let defaults = p.scanner.optics
+        XCTAssertNotEqual(defaults, none)
         p.scanner.lensBlurUM = 1.9
         let data = try JSONEncoder().encode(p.scanner)
         p.scanner = try JSONDecoder().decode(ScannerParams.self, from: data)
-        p.setDigitalScan(false)
-        XCTAssertEqual(p.scanner.scannerModel, .sp3000)
         XCTAssertEqual(p.scanner.lensBlurUM, 1.9)
-        XCTAssertEqual(p.defaultScannerOptics, original)
+        p.setDigitalScan(false)
+        XCTAssertFalse(p.io.scanFilm)
+        XCTAssertTrue(p.scanner.isBypassed)
+        XCTAssertFalse(p.scanner.autoLevels)
+        XCTAssertEqual(p.scanner.whiteLevelShift, 0.08)
+        XCTAssertEqual(p.scanner.blackLevelShift, -0.03)
+        XCTAssertEqual(p.scanner.optics, none)
+        XCTAssertEqual(p.defaultScannerOptics, none)
+        XCTAssertEqual(p.scanner.scannerModel, .sp3000)
+
+        p.setDigitalScan(true)
+        XCTAssertEqual(p.scanner.scannerModel, .sp3000)
+        XCTAssertEqual(p.scanner.optics, defaults)
+        XCTAssertEqual(p.scanner.whiteLevelShift, 0.08)
+        XCTAssertEqual(p.scanner.blackLevelShift, -0.03)
+        p.setDigitalScan(false)
+        p.scanner.applyProfileDefaults(for: .sp3000)
+        p.scanner.lensBlurUM = 1.9
+        let selectedPrintScanner = p.scanner
+        p.setDigitalScan(false)
+        XCTAssertEqual(p.scanner, selectedPrintScanner)
+    }
+
+    func testScannerBypassesPrintAfterSlideToNegativeSwitch() throws {
+        var p = try makeBaseParams()
+        p.film = try ProfileRepository.shared.profile(named: "kodak_ektachrome_100")
+        p.setDigitalScan(p.film.isPositive)
+        XCTAssertFalse(p.scanner.isBypassed)
+        p.film = try ProfileRepository.shared.profile(named: "kodak_portra_400")
+        p.setDigitalScan(p.film.isPositive)
+        p = ParamsBuilder.digestParams(p)
+        XCTAssertFalse(p.io.scanFilm)
+        XCTAssertTrue(p.scanner.isBypassed)
+        XCTAssertEqual(p.scanner.optics, p.defaultScannerOptics)
     }
 
     func testDigitalScanEndpointsIntegrateDyeSpectra() throws {
@@ -288,7 +319,7 @@ final class DyeCloudGrainTests: XCTestCase {
             XCTAssertLessThan(maxDiff, 5e-3, "Digital scan GPU vs CPU parity failed for \(model.rawValue): \(maxDiff)")
         }
 
-        // Verify positive slide (no inversion) GPU vs CPU parity and >256 px box-downsample proxy path.
+        // Verify positive slide GPU vs CPU parity.
         var slideParams = try ParamsBuilder.createParams(
             filmProfile: "kodak_ektachrome_100",
             printProfile: "kodak_portra_endura"
@@ -1678,9 +1709,280 @@ final class DyeCloudGrainTests: XCTestCase {
         }
     }
 
-    /// Verifies that properly exposed 18.4% neutral midgray lands near sRGB 0.466 across all
-    /// 4 digital scanner models (including Drum with autoBalanceStrength == 0) on both negative
-    /// and positive stocks, matching between GPU and CPU.
+    func testDigitalScanNegativeGammaCalibration() throws {
+        let repo = ProfileRepository.shared
+        let negatives = repo.filmProfiles.filter { !$0.isPositive }
+        for model in ScannerModel.allCases {
+            let table = try XCTUnwrap(ScannerProfileSpec.negativeGamma[model])
+            XCTAssertEqual(Set(table.keys), Set(negatives.map { $0.info.stock }))
+            for gamma in table.values {
+                for ch in 0..<3 { XCTAssertTrue(ScannerParams.negativeGammaRange.contains(gamma[ch])) }
+            }
+            XCTAssertEqual(table["kodak_portra_800_push1"], table["kodak_portra_800"])
+            XCTAssertEqual(table["kodak_portra_800_push2"], table["kodak_portra_800"])
+        }
+
+        // Independent C1 fits from neg_gamma_compare_0101/gamma.csv. HS and SP share bands and matrix.
+        let references: [(String, SIMD3<Double>, SIMD3<Double>, SIMD3<Double>)] = [
+            ("kodak_portra_400", SIMD3(0.516493, 0.603524, 0.628896),
+             SIMD3(0.406218, 0.498023, 0.574434), SIMD3(0.421771, 0.523407, 0.585196)),
+            ("kodak_gold_200", SIMD3(0.532791, 0.607618, 0.645051),
+             SIMD3(0.412565, 0.507516, 0.582076), SIMD3(0.430541, 0.531548, 0.593773)),
+            ("fujifilm_pro_400h", SIMD3(0.488732, 0.586184, 0.648627),
+             SIMD3(0.415065, 0.507706, 0.582743), SIMD3(0.424206, 0.526072, 0.596760))
+        ]
+        for (stock, lab, x5, drum) in references {
+            var p = try ParamsBuilder.createParams(filmProfile: stock)
+            for (model, expected) in [(ScannerModel.hs1800, lab), (.sp3000, lab), (.flextightX5, x5), (.drum, drum)] {
+                p.scanner.applyProfileDefaults(for: model)
+                let inv = p.scanner.inverseGamma(film: p.film)
+                let c1 = try XCTUnwrap(ScannerProfileSpec.negativeGamma[model]?[stock])
+                XCTAssertEqual(inv, SIMD3<Double>(repeating: 1) / c1)
+                for ch in 0..<3 { XCTAssertEqual(1 / inv[ch], expected[ch], accuracy: 0.002) }
+                var pushed = p
+                pushed.filmRender.densityCurveGamma = 1.3
+                pushed = ParamsBuilder.digestParams(pushed)
+                XCTAssertEqual(pushed.scanner.inverseGamma(film: pushed.film), inv)
+            }
+        }
+    }
+
+    func testDigitalScanNegativeGammaEditing() throws {
+        let old = Data(#"{"scanner_model":"hs1800","tone_contrast":0.8}"#.utf8)
+        var scanner = try JSONDecoder().decode(ScannerParams.self, from: old)
+        XCTAssertEqual(scanner.toneContrast, 0.8)
+        XCTAssertEqual(scanner.negativeGammaRatio, SIMD3<Double>(repeating: 1))
+        let film = try ProfileRepository.shared.profile(named: "kodak_portra_400")
+        let spec = ScannerProfileSpec.spec(for: .hs1800)
+        let original = scanner.inverseGamma(film: film)
+        let base = scanner.referenceGamma(film: film)
+        scanner.setNegativeGamma(base.x * 0.8, channel: 0, film: film)
+        let saved = try JSONEncoder().encode(scanner)
+        XCTAssertEqual(try JSONDecoder().decode(ScannerParams.self, from: saved), scanner)
+        let edited = scanner.inverseGamma(film: film)
+        for t in [0.25, 0.5, 0.75] {
+            func invert(_ inv: SIMD3<Double>) -> SIMD3<Double> {
+                ScannerAutoBalance.transmittanceToUnbalancedLinear(
+                    SIMD3(repeating: t), baseDensity: SIMD3(repeating: -log10(0.5)),
+                    spec: spec, invGamma: inv, isPositive: false
+                )
+            }
+            let before = invert(original)
+            let after = invert(edited)
+            XCTAssertEqual(after.y, before.y)
+            XCTAssertEqual(after.z, before.z)
+            XCTAssertEqual(after.x, 0.184 * pow(before.x / 0.184, 1.25), accuracy: 1e-12)
+            if t == 0.5 { XCTAssertEqual(after, SIMD3<Double>(repeating: 0.184)) }
+        }
+        scanner.applyProfileDefaults(for: .flextightX5)
+        XCTAssertEqual(scanner.negativeGamma(film: film).x, 0.406217733 * 0.8, accuracy: 1e-8)
+        let gold = try ProfileRepository.shared.profile(named: "kodak_gold_200")
+        XCTAssertEqual(scanner.negativeGamma(film: gold).x, 0.412564530 * 0.8, accuracy: 1e-8)
+        scanner.setNegativeGamma(scanner.referenceGamma(film: gold).x, channel: 0, film: gold)
+        XCTAssertEqual(scanner.negativeGammaRatio.x, 1)
+        scanner.negativeGammaRatio = SIMD3(0.1, 10, 1)
+        XCTAssertEqual(scanner.negativeGamma(film: gold).x, 0.2)
+        XCTAssertEqual(scanner.negativeGamma(film: gold).y, 1)
+        var mono = film
+        mono.info.channelModel = "bw"
+        scanner.setNegativeGamma(0.55, channel: 1, film: mono)
+        let gray = scanner.negativeGamma(film: mono)
+        XCTAssertEqual(gray.x, 0.55, accuracy: 1e-12)
+        XCTAssertEqual(gray.x, gray.y)
+        XCTAssertEqual(gray.y, gray.z)
+        let slide = try ProfileRepository.shared.profile(named: "kodak_ektachrome_100")
+        XCTAssertEqual(scanner.inverseGamma(film: slide), SIMD3<Double>(repeating: 1))
+
+        let decoder = JSONDecoder()
+        decoder.nonConformingFloatDecodingStrategy = .convertFromString(
+            positiveInfinity: "Inf", negativeInfinity: "-Inf", nan: "NaN"
+        )
+        let bad = Data(#"{"negative_gamma_ratio":[-1,0,"NaN"]}"#.utf8)
+        let recovered = try decoder.decode(ScannerParams.self, from: bad)
+        XCTAssertEqual(recovered.negativeGammaRatio, SIMD3<Double>(repeating: 1))
+        let partial = Data(#"{"negative_gamma_ratio":[0.8,"Inf",1.1]}"#.utf8)
+        let valid = try decoder.decode(ScannerParams.self, from: partial)
+        XCTAssertEqual(valid.negativeGammaRatio, SIMD3<Double>(0.8, 1, 1.1))
+    }
+
+    func testDigitalScanNegativeGammaGrayWedge() async throws {
+        var p = try makeBaseParams(filmFormatMM: 35)
+        p.setDigitalScan(true)
+        p.scanner.applyProfileDefaults(for: .drum) // No frame balance or shared endpoint remapping.
+        p.scanner.autoLevels = false
+        p.scanner.chromaNREnabled = false
+        p.scanner.unsharpMaskEnabled = false
+        p.filmRender.grain.active = false
+        p.filmRender.halation.active = false
+        p.io.outputGamutCompress.algorithm = "off"
+        p = ParamsBuilder.digestParams(p)
+        let width = 160
+        let data = (0..<(width * 32 * 3)).map { i in
+            Float(0.184 * pow(2.0, Double(i / 3 % width / 32 - 2)))
+        }
+        let input = ImageBuffer(width: width, height: 32, channels: 3, data: data)
+        let metal = MetalSimulationBackend.shared
+        var cpu = [Float]()
+        for gpu in [false, true] where !gpu || metal.isMetalAvailable {
+            func render(_ params: RuntimePhotoParams) async throws -> [Float] {
+                if gpu { return try await metal.simulate(image: input, params: params).image.data }
+                return try await SimulationPipeline(params: params).simulate(image: input, params: params).image.data
+            }
+            let baseline = try await render(p)
+            var adjusted = p
+            adjusted.scanner.negativeGammaRatio.x = 0.8
+            let red = try await render(adjusted)
+            if !gpu { cpu = red }
+            for step in 0..<5 {
+                let i = (16 * width + 32 * step + 16) * 3
+                if gpu {
+                    for ch in 0..<3 { XCTAssertEqual(red[i + ch], cpu[i + ch], accuracy: 0.015) }
+                }
+                let rgb = baseline[i..<(i + 3)]
+                XCTAssertLessThan(rgb.max()! - rgb.min()!, 0.05)
+                for ch in 1...2 { XCTAssertEqual(red[i + ch], baseline[i + ch], accuracy: 0.0002) }
+                if step == 2 { XCTAssertEqual(red[i], baseline[i], accuracy: 0.005) }
+                if step == 1 { XCTAssertLessThan(red[i], baseline[i] - 0.01) }
+                if step == 3 { XCTAssertGreaterThan(red[i], baseline[i] + 0.01) }
+            }
+        }
+    }
+
+    func testDigitalScanPythonReferencesAndMetalLayout() throws {
+        XCTAssertEqual(MemoryLayout<DigitalScanInvertParamsGPU>.stride, 160)
+        XCTAssertEqual(MemoryLayout<DigitalScanInvertParamsGPU>.offset(of: \.isPositive), 148)
+        XCTAssertEqual(MemoryLayout<SIMD3<Float>>.stride, 16)
+        let t = SIMD3<Double>(0.2, 0.35, 0.08)
+        let hs = SIMD3<Double>(0.221302573426, 0.344096321063, 0.083171247956)
+        let references: [(ScannerModel, SIMD3<Double>)] = [
+            (.hs1800, hs), (.sp3000, hs),
+            (.flextightX5, SIMD3(0.142687686638, 0.382874636410, 0.045016299914)),
+            (.drum, SIMD3(0.180886308572, 0.368290816130, 0.057057000447))
+        ]
+        for (model, expected) in references {
+            let spec = ScannerProfileSpec.spec(for: model)
+            XCTAssertEqual(spec.slideRows.count, 13)
+            let rgb = ScannerAutoBalance.transmittanceToUnbalancedLinear(
+                t, baseDensity: .zero, spec: spec, invGamma: .zero, isPositive: true
+            )
+            for ch in 0..<3 { XCTAssertEqual(rgb[ch], expected[ch], accuracy: 1e-9) }
+        }
+        let spec = ScannerProfileSpec.spec(for: .hs1800)
+        let portra = try ProfileRepository.shared.profile(named: "kodak_portra_400")
+        let inv = ScannerParams().inverseGamma(film: portra)
+        let negative = ScannerAutoBalance.transmittanceToUnbalancedLinear(
+            t, baseDensity: SIMD3(repeating: 0.5), spec: spec, invGamma: inv, isPositive: false
+        )
+        // Portra 400 / HS-1800 C1 slopes replace the uniform 0.62 in this Python reference.
+        let c1 = [0.460495971308, 0.142299328187, 1.764296547073]
+        let dark = ScannerAutoBalance.transmittanceToUnbalancedLinear(
+            SIMD3(3.41935144995e-5, 3.76788510074e-6, 2.85928415129e-5), baseDensity: .zero, spec: spec, invGamma: inv, isPositive: true
+        )
+        let shadow = [2.64856869389e-5, 3.97073950493e-6, 2.93356091575e-5]
+        for ch in 0..<3 {
+            XCTAssertEqual(negative[ch], c1[ch], accuracy: 1e-10)
+            XCTAssertEqual(dark[ch], shadow[ch], accuracy: 1e-12)
+        }
+        let film = try ProfileRepository.shared.profile(named: "kodak_ektachrome_100")
+        let ends = spec.endpointDensities(film: film)
+        let levels = ScannerAutoBalance.applyBlackWhiteLevels(
+            balanceGain: SIMD3(repeating: 1), balanceOffset: .zero,
+            scanner: ScannerParams(autoLevels: true),
+            baseDensity: .zero, filmBaseBandDensity: ends.base, filmMaxBandDensity: ends.maximum,
+            spec: spec, invGamma: inv, isPositive: true
+        )
+        XCTAssertEqual(levels.scaleM, 1.16294788398, accuracy: 1e-8)
+        XCTAssertEqual(levels.offsetQ, 0.000492759258, accuracy: 1e-9)
+    }
+
+    // Bypass the spectral LUT's nominal density range: Velvia at 125% Dmax, zero transmission, and a
+    // saturated color with negative output under a color shift and black/white levels.
+    func testDigitalScanMetalSlideShadows() throws {
+        guard let device = MTLCreateSystemDefaultDevice() else { throw XCTSkip("Metal unavailable") }
+        let pipeline = try MetalEngine(device: device).pipeline(named: "digital_scan_invert_balance_kernel")
+        let desc = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .rgba32Float, width: 1, height: 1, mipmapped: false
+        )
+        desc.storageMode = .shared
+        desc.usage = [.shaderRead, .shaderWrite]
+        let src = try XCTUnwrap(device.makeTexture(descriptor: desc))
+        let dst = try XCTUnwrap(device.makeTexture(descriptor: desc))
+        let queue = try XCTUnwrap(device.makeCommandQueue())
+        let region = MTLRegionMake2D(0, 0, 1, 1)
+        let one = MTLSize(width: 1, height: 1, depth: 1)
+        let shift = SIMD3<Double>(1.2, 0.9, 1.1)
+        let cases: [(t: SIMD3<Double>, gain: SIMD3<Double>, m: Double, q: Double, accuracy: Double)] = [
+            (SIMD3(3.41935144995e-5, 3.76788510074e-6, 2.85928415129e-5), SIMD3(repeating: 1), 1, 0, 1e-9),
+            (.zero, SIMD3(repeating: 1), 1, 0, 0),
+            (SIMD3(0, 0.5, 0.5), SIMD3(repeating: 1), 1, 0, 1e-5),
+            (SIMD3(0.8, 0.02, 0.01), shift, 1.16, 0.0005, 1e-5),
+            (SIMD3(0.01, 0.6, 0.02), shift, 1.16, 0.0005, 1e-5),
+        ]
+        for model in [ScannerModel.hs1800, .flextightX5, .drum] {
+            let spec = ScannerProfileSpec.spec(for: model)
+            let rows = spec.slideRows.map { SIMD3<Float>($0) }
+            for c in cases {
+                var pixel = SIMD4<Float>(SIMD3<Float>(c.t), 1)
+                src.replace(region: region, mipmapLevel: 0, withBytes: &pixel, bytesPerRow: 16)
+                let command = try XCTUnwrap(queue.makeCommandBuffer())
+                let enc = try XCTUnwrap(command.makeComputeCommandEncoder())
+                enc.setComputePipelineState(pipeline)
+                enc.setTexture(src, index: 0)
+                enc.setTexture(dst, index: 1)
+                var params = DigitalScanInvertParamsGPU(
+                    baseDensity: .zero, unmixRow0: .zero, unmixRow1: .zero, unmixRow2: .zero,
+                    invGamma: .zero, balanceGain: SIMD3(repeating: 1), balanceOffset: .zero,
+                    colorGain: SIMD3<Float>(c.gain), toneGamma: 0, toneDMax: 0, toneStrength: 0,
+                    bwScaleM: Float(c.m), bwOffsetQ: Float(c.q), isPositive: 1
+                )
+                enc.setBytes(&params, length: MemoryLayout<DigitalScanInvertParamsGPU>.stride, index: 0)
+                rows.withUnsafeBytes { enc.setBytes($0.baseAddress!, length: $0.count, index: 1) }
+                enc.dispatchThreadgroups(one, threadsPerThreadgroup: one)
+                enc.endEncoding()
+                command.commit()
+                command.waitUntilCompleted()
+                XCTAssertNil(command.error)
+                dst.getBytes(&pixel, bytesPerRow: 16, from: region, mipmapLevel: 0)
+                let rgb = ScannerAutoBalance.transmittanceToUnbalancedLinear(
+                    c.t, baseDensity: .zero, spec: spec, invGamma: .zero, isPositive: true
+                )
+                for ch in 0..<3 {
+                    let expected = max(max(rgb[ch], 0) * c.gain[ch] * c.m + c.q, 0)
+                    XCTAssertEqual(Double(pixel[ch]), expected, accuracy: c.accuracy, "\(model) \(c.t) \(ch)")
+                }
+            }
+        }
+    }
+
+    func testDigitalScanSlideIgnoresFrameBalance() async throws {
+        var p = try makeBaseParams(filmFormatMM: 35)
+        p.film = try ProfileRepository.shared.profile(named: "kodak_ektachrome_100")
+        p.io.scanFilm = true
+        p.filmRender.grain.active = false
+        p.filmRender.halation.active = false
+        p.scanner = ScannerParams(scannerModel: .hs1800)
+        p = ParamsBuilder.digestParams(p)
+        let uniform = makeUniformImage(width: 64, height: 64, value: 0.184)
+        var split = uniform
+        for i in 0..<(32 * 64) {
+            split.data[i * 3] = 0.7
+            split.data[i * 3 + 1] = 0.45
+        }
+        let metal = MetalSimulationBackend.shared
+        var reference = [Float]()
+        for image in [uniform, split] {
+            let cpu = try await SimulationPipeline(params: p).simulate(image: image, params: p).image
+            let start = (48 * 64 + 32) * 3
+            if reference.isEmpty { reference = Array(cpu.data[start..<(start + 3)]) }
+            for ch in 0..<3 { XCTAssertEqual(cpu.data[start + ch], reference[ch], accuracy: 1e-5) }
+            if metal.isMetalAvailable {
+                let gpu = try await metal.simulate(image: image, params: p).image
+                for ch in 0..<3 { XCTAssertEqual(gpu.data[start + ch], reference[ch], accuracy: 5e-3) }
+            }
+        }
+    }
+
+    /// Negatives alone are anchored to the scanner's 18.4% reference.
     func testDigitalScanProperlyExposedMidgrayLandsAtMidgrayAllModels() async throws {
         let metal = MetalSimulationBackend.shared
         try XCTSkipIf(!metal.isMetalAvailable, "Metal device unavailable")
@@ -1688,7 +1990,7 @@ final class DyeCloudGrainTests: XCTestCase {
         let input = makeUniformImage(width: 64, height: 64, value: 0.184)
         let expectedSRGB = 0.4658 // sRGB_encode(0.184)
         let models: [ScannerModel] = [.hs1800, .sp3000, .flextightX5, .drum]
-        let stocks = ["kodak_portra_400", "kodak_vision3_500t", "kodak_ektachrome_100"]
+        let stocks = ["kodak_portra_400", "kodak_vision3_500t"]
 
         func meanRGB(_ buf: ImageBuffer) -> SIMD3<Double> {
             let n = buf.width * buf.height
@@ -1839,9 +2141,78 @@ final class DyeCloudGrainTests: XCTestCase {
         XCTAssertEqual(hsCamEVMid.y, hsBoostMid.y, accuracy: 0.01, "camera.exposureCompensationEV=+1 and 2x linear input should match on HS-1800")
     }
 
-    /// Verifies that Scanner Black Point / White Point Correction toggles and Black/White Level
-    /// sliders affect output monotonically on both Digital Scan (negative & positive) and Print paths,
-    /// with GPU/CPU parity.
+    func testBlackWhitePointCorrectionDefaultsAndShifts() throws {
+        let w = 0.83
+        let b = 0.002
+        var scanner = try JSONDecoder().decode(ScannerParams.self, from: Data("{}".utf8))
+        XCTAssertFalse(scanner.hasLevelCorrection)
+        let off = scanner.levelTransform(yWhite: w, yBlack: b)
+        XCTAssertEqual(off.m, 1)
+        XCTAssertEqual(off.q, 0)
+
+        var p = try makeBaseParams()
+        p.film = try ProfileRepository.shared.profile(named: "kodak_ektachrome_100")
+        p.io.scanFilm = true
+        let reference = ColorReferenceService(
+            film: p.film, filmRender: p.filmRender, printProfile: p.print,
+            printRender: p.printRender, scanner: scanner, ioParams: p.io
+        )
+        XCTAssertEqual(reference.blackWhiteFilmingExposureCorrection(), 1)
+        XCTAssertEqual(reference.blackWhitePrintingExposureCorrection(), 1)
+
+        for shift in [-1e-9, 1e-9, -0.10, 0.15] {
+            let white = ScannerParams(whiteLevelShift: shift).levelTransform(yWhite: w, yBlack: b)
+            let black = ScannerParams(blackLevelShift: shift).levelTransform(yWhite: w, yBlack: b)
+            XCTAssertEqual(white.m * b + white.q, b, accuracy: 1e-15)
+            XCTAssertEqual(black.m * w + black.q, w, accuracy: 1e-15)
+            XCTAssertEqual(white.m * w + white.q, CCTF.decodeSRGB(CCTF.encodeSRGB(w) + shift), accuracy: 1e-15)
+            XCTAssertEqual(black.m * b + black.q, CCTF.decodeSRGB(CCTF.encodeSRGB(b) + shift), accuracy: 1e-15)
+            if abs(shift) < 1e-8 {
+                for transform in [white, black] {
+                    XCTAssertEqual(transform.m, 1, accuracy: 1e-8)
+                    XCTAssertEqual(transform.q, 0, accuracy: 1e-8)
+                }
+            }
+        }
+
+        scanner.applyProfileDefaults(for: .hs1800)
+        XCTAssertTrue(scanner.autoLevels)
+        let automatic = scanner.levelTransform(yWhite: w, yBlack: b)
+        let m = (CCTF.decodeSRGB(0.98) - CCTF.decodeSRGB(0.01)) / (w - b + 1e-10)
+        XCTAssertEqual(automatic.m, m)
+        XCTAssertEqual(automatic.q, CCTF.decodeSRGB(0.01) - m * b)
+        let ends = ScannerLevelEndpoints(yWhite: w, yBlack: b)
+        let initial = scanner.defaultLevelShifts(for: ends)
+        XCTAssertEqual(initial.white, 0.98 - CCTF.encodeSRGB(w))
+        XCTAssertEqual(initial.black, 0.01 - CCTF.encodeSRGB(b))
+        scanner.whiteLevelShift = initial.white
+        let whiteOnly = scanner.levelTransform(yWhite: w, yBlack: b)
+        XCTAssertEqual(whiteOnly.m, automatic.m, accuracy: 1e-15)
+        XCTAssertEqual(whiteOnly.q, automatic.q, accuracy: 1e-15)
+        scanner.blackLevelShift = initial.black
+        let explicit = scanner.levelTransform(yWhite: w, yBlack: b)
+        XCTAssertEqual(explicit.m, automatic.m, accuracy: 1e-15)
+        XCTAssertEqual(explicit.q, automatic.q, accuracy: 1e-15)
+
+        scanner.whiteLevelShift = nil
+        scanner.blackLevelShift = -0.04
+        let blackOnly = scanner.levelTransform(yWhite: w, yBlack: b)
+        XCTAssertEqual(blackOnly.m * w + blackOnly.q, CCTF.decodeSRGB(0.98), accuracy: 1e-9)
+        XCTAssertEqual(blackOnly.m * b + blackOnly.q, CCTF.decodeSRGB(CCTF.encodeSRGB(b) - 0.04), accuracy: 1e-15)
+        let data = try JSONEncoder().encode(scanner)
+        XCTAssertEqual(try JSONDecoder().decode(ScannerParams.self, from: data), scanner)
+
+        for auto in [true, false] {
+            scanner = ScannerParams(autoLevels: auto, whiteLevelShift: 0, blackLevelShift: 0)
+            let zero = scanner.levelTransform(yWhite: w, yBlack: b)
+            XCTAssertFalse(scanner.hasLevelCorrection)
+            XCTAssertEqual(zero.m, 1)
+            XCTAssertEqual(zero.q, 0)
+            let encoded = try JSONEncoder().encode(scanner)
+            XCTAssertEqual(try JSONDecoder().decode(ScannerParams.self, from: encoded), scanner)
+        }
+    }
+
     func testBlackWhitePointCorrectionDigitalScanAndPrint() async throws {
         let metal = MetalSimulationBackend.shared
         try XCTSkipIf(!metal.isMetalAvailable, "Metal device unavailable")
@@ -1889,39 +2260,40 @@ final class DyeCloudGrainTests: XCTestCase {
             if c.scanFilm {
                 baseP.scanner.applyProfileDefaults(for: .hs1800)
             }
-            baseP.scanner.blackCorrection = false
-            baseP.scanner.whiteCorrection = false
+            baseP.scanner.whiteLevelShift = 0
+            baseP.scanner.blackLevelShift = 0
             baseP = ParamsBuilder.digestParams(baseP)
-            let baseBuf = try await metal.simulate(image: input, params: baseP).image
+            let result = try await metal.simulate(image: input, params: baseP)
+            let ends = try XCTUnwrap(result.levelEndpoints)
+            XCTAssertGreaterThan(ends.yWhite, ends.yBlack)
+            let baseBuf = result.image
             let baseDark = regionY(baseBuf, topHalf: true)
             let baseBright = regionY(baseBuf, topHalf: false)
 
-            // Black point correction: blackLevel 0.00 vs 0.15
-            var bLowP = baseP; bLowP.scanner.blackCorrection = true; bLowP.scanner.blackLevel = 0.00; bLowP = ParamsBuilder.digestParams(bLowP)
-            var bHiP = baseP; bHiP.scanner.blackCorrection = true; bHiP.scanner.blackLevel = 0.15; bHiP = ParamsBuilder.digestParams(bHiP)
-            let bLowGPU = try await metal.simulate(image: input, params: bLowP).image
-            let bHiGPU = try await metal.simulate(image: input, params: bHiP).image
-            let bHiCPU = try await SimulationPipeline(params: bHiP).simulate(image: input, params: bHiP).image
-            let darkLow = regionY(bLowGPU, topHalf: true)
-            let darkHi = regionY(bHiGPU, topHalf: true)
-            let darkHiCPU = regionY(bHiCPU, topHalf: true)
-
-            // White point correction: whiteLevel 0.80 vs 1.05
-            var wLowP = baseP; wLowP.scanner.whiteCorrection = true; wLowP.scanner.whiteLevel = 0.80; wLowP = ParamsBuilder.digestParams(wLowP)
-            var wHiP = baseP; wHiP.scanner.whiteCorrection = true; wHiP.scanner.whiteLevel = 1.05; wHiP = ParamsBuilder.digestParams(wHiP)
-            let wLowGPU = try await metal.simulate(image: input, params: wLowP).image
-            let wHiGPU = try await metal.simulate(image: input, params: wHiP).image
-            let wHiCPU = try await SimulationPipeline(params: wHiP).simulate(image: input, params: wHiP).image
-            let brightLow = regionY(wLowGPU, topHalf: false)
-            let brightHi = regionY(wHiGPU, topHalf: false)
-            let brightHiCPU = regionY(wHiCPU, topHalf: false)
-
-            print("[BWCorr] \(c.label) dark(\(String(format: "off=%.4f, b0=%.4f, b15=%.4f/cpu=%.4f", baseDark, darkLow, darkHi, darkHiCPU))) bright(\(String(format: "off=%.4f, w80=%.4f, w105=%.4f/cpu=%.4f", baseBright, brightLow, brightHi, brightHiCPU)))")
-
-            XCTAssertGreaterThan(darkHi - darkLow, 0.04, "Black Level 0.00->0.15 did not lift shadows on \(c.label)")
-            XCTAssertEqual(darkHi, darkHiCPU, accuracy: 0.015, "Black correction GPU/CPU mismatch on \(c.label)")
-            XCTAssertGreaterThan(brightHi - brightLow, 0.04, "White Level 0.80->1.05 did not brighten highlights on \(c.label)")
-            XCTAssertEqual(brightHi, brightHiCPU, accuracy: 0.015, "White correction GPU/CPU mismatch on \(c.label)")
+            var low = 0.0
+            for (white, black) in [(-0.20, 0.0), (0.20, 0.0), (0.0, -0.10), (0.0, 0.15)] {
+                var adjusted = baseP
+                adjusted.scanner.whiteLevelShift = white
+                adjusted.scanner.blackLevelShift = black
+                adjusted = ParamsBuilder.digestParams(adjusted)
+                let gpu = try await metal.simulate(image: input, params: adjusted).image
+                let cpuResult = try await SimulationPipeline(params: adjusted).simulate(image: input, params: adjusted)
+                let cpuEnds = try XCTUnwrap(cpuResult.levelEndpoints)
+                XCTAssertGreaterThan(cpuEnds.yWhite, cpuEnds.yBlack)
+                let cpu = cpuResult.image
+                let shadows = black != 0
+                let baseline = shadows ? baseDark : baseBright
+                let value = regionY(gpu, topHalf: shadows)
+                let label = "\(c.label) white=\(white) black=\(black)"
+                XCTAssertEqual(value, regionY(cpu, topHalf: shadows), accuracy: 0.015, label)
+                if (shadows ? black : white) > 0 {
+                    XCTAssertGreaterThan(value, baseline, label)
+                    XCTAssertGreaterThan(value - low, 0.04, label)
+                } else {
+                    low = value
+                    XCTAssertLessThan(value, baseline, label)
+                }
+            }
         }
     }
 
@@ -1938,20 +2310,19 @@ final class DyeCloudGrainTests: XCTestCase {
             p.io.outputCCTFEncoding = false
             p.io.outputGamutCompress.algorithm = "off"
             p.scanner.applyProfileDefaults(for: .hs1800)
-            p.scanner.blackCorrection = false
-            p.scanner.whiteCorrection = false
+            p.scanner.autoLevels = false
             p.scanner.toneContrast = 0
             p.scanner.chromaNREnabled = false
             p.scanner.unsharpMaskEnabled = false
             p = ParamsBuilder.digestParams(p)
 
             let zeroGain = ScannerAutoBalance.colorShiftGain(
-                enlarger: p.enlarger, spec: spec, invGamma: SIMD3(repeating: 1.0 / spec.nominalNegativeGamma),
+                enlarger: p.enlarger, spec: spec, invGamma: p.scanner.inverseGamma(film: p.film),
                 isPositive: p.film.isPositive
             )
             XCTAssertEqual(zeroGain, SIMD3<Double>(repeating: 1.0))
-            let expectedB = p.film.isPositive ? 0.1 : 0.1 * spec.fixedUnmixingRow2.z / spec.nominalNegativeGamma
-            let expectedG = p.film.isPositive ? 0.0 : 0.1 * spec.fixedUnmixingRow1.z / spec.nominalNegativeGamma
+            let expectedB = p.film.isPositive ? 0.1 : 0.1 * spec.fixedUnmixingRow2.z / 0.628896303
+            let expectedG = p.film.isPositive ? 0.0 : 0.1 * spec.fixedUnmixingRow1.z / 0.603523569
             for gpu in [false, true] where !gpu || metal.isMetalAvailable {
                 func render(_ params: RuntimePhotoParams) async throws -> [Float] {
                     if gpu {
@@ -2051,8 +2422,7 @@ final class DyeCloudGrainTests: XCTestCase {
         var flatP = printP
         flatP.io.scanFilm = true
         flatP.scanner.applyProfileDefaults(for: .hs1800)
-        flatP.scanner.whiteCorrection = false
-        flatP.scanner.blackCorrection = false
+        flatP.scanner.autoLevels = false
         flatP.scanner.toneContrast = 0.0
         flatP = ParamsBuilder.digestParams(flatP)
         let flatSteps = stripeMeans(try await metal.simulate(image: input, params: flatP).image)
@@ -2065,8 +2435,7 @@ final class DyeCloudGrainTests: XCTestCase {
             var p = printP
             p.io.scanFilm = true
             p.scanner.applyProfileDefaults(for: model)
-            p.scanner.whiteCorrection = false
-            p.scanner.blackCorrection = false
+            p.scanner.autoLevels = false
             p.scanner.toneContrast = 1.0
             p = ParamsBuilder.digestParams(p)
             let gpuBuf = try await metal.simulate(image: input, params: p).image
@@ -2116,8 +2485,7 @@ final class DyeCloudGrainTests: XCTestCase {
         pos0.film = try ProfileRepository.shared.profile(named: "kodak_ektachrome_100")
         pos0.io.scanFilm = true
         pos0.scanner.applyProfileDefaults(for: .hs1800)
-        pos0.scanner.whiteCorrection = false
-        pos0.scanner.blackCorrection = false
+        pos0.scanner.autoLevels = false
         pos0.scanner.toneContrast = 0.0
         pos0 = ParamsBuilder.digestParams(pos0)
         var pos1 = pos0

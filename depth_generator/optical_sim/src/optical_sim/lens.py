@@ -80,6 +80,10 @@ class LensSystem:
     @classmethod
     def from_json(cls, path: str | Path) -> "LensSystem":
         data = json.loads(Path(path).read_text(encoding="utf-8"))
+        return cls.from_dict(data)
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "LensSystem":
         surfaces = []
         for s in data["surfaces"]:
             surfaces.append(
