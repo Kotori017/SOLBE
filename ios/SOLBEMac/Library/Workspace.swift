@@ -87,8 +87,8 @@ final class Workspace {
         scopeSplit = size(Key.scopeSplit, 0.2...0.8)
         group = defaults.string(forKey: Key.group).flatMap(PaletteGroup.init) ?? .film
         let saved = defaults.data(forKey: Key.scopes).flatMap { try? JSONDecoder().decode([ScopeSlot].self, from: $0) } ?? []
-        pager.tab = group.rawValue
         scopes = saved.isEmpty ? [ScopeSlot(.histogram), ScopeSlot(.vectorscope)] : Array(saved.prefix(2))
+        pager.tab = group.rawValue
     }
 
     func open(_ group: PaletteGroup) {
