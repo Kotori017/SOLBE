@@ -12,7 +12,7 @@ struct EffectsTabView: View {
     ]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        ControlColumns {
             diffusionFilterSection
             grainSection
             halationSection

@@ -25,6 +25,11 @@ final class LensSession {
         studio.start()
     }
 
+    /// Another photo was opened while the lens controls were not on screen.
+    func closeIfOutdated(for editor: EditorViewModel) {
+        if let studio, studio.snapshot.sourceRevision != editor.sourceRevision { close() }
+    }
+
     func close() {
         hasPendingCommit = false
         commitTask?.cancel()

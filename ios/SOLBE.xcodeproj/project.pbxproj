@@ -40,6 +40,7 @@
 		BAF9D55D2F4F22707E2C6EEF /* DarkroomRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB0D6CFF59122CAAADC23607 /* DarkroomRootView.swift */; };
 		E7D3D54A9F901F78C82D1E61 /* PreviewCanvasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F4C2E112E7D1DFE2542152D /* PreviewCanvasView.swift */; };
 		4CD18E96A0AFE1E093605286 /* CanvasStatusPills.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7816341FB2207BDE8BE26F87 /* CanvasStatusPills.swift */; };
+		5DE8C3E8C29E761FB3BFF50C /* ControlColumns.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3AF32616816B0A64B1EB4C4 /* ControlColumns.swift */; };
 		4CD9402B00AF81B78B84AD03 /* DarkroomSections.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86ED4D10D6254256E5B677E9 /* DarkroomSections.swift */; };
 		C477DFDA789F99A24062D8F1 /* DarkroomSelectionControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3BBA8EB3D72234F9D3C3DF0 /* DarkroomSelectionControls.swift */; };
 		092E3F81CF95DBEE4AA89174 /* DarkroomSliders.swift in Sources */ = {isa = PBXBuildFile; fileRef = F456D8C0562ADD967C22AD66 /* DarkroomSliders.swift */; };
@@ -111,6 +112,7 @@
 		FB0D6CFF59122CAAADC23607 /* DarkroomRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DarkroomRootView.swift; sourceTree = "<group>"; };
 		4F4C2E112E7D1DFE2542152D /* PreviewCanvasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewCanvasView.swift; sourceTree = "<group>"; };
 		7816341FB2207BDE8BE26F87 /* CanvasStatusPills.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasStatusPills.swift; sourceTree = "<group>"; };
+		C3AF32616816B0A64B1EB4C4 /* ControlColumns.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlColumns.swift; sourceTree = "<group>"; };
 		86ED4D10D6254256E5B677E9 /* DarkroomSections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DarkroomSections.swift; sourceTree = "<group>"; };
 		B3BBA8EB3D72234F9D3C3DF0 /* DarkroomSelectionControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DarkroomSelectionControls.swift; sourceTree = "<group>"; };
 		F456D8C0562ADD967C22AD66 /* DarkroomSliders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DarkroomSliders.swift; sourceTree = "<group>"; };
@@ -286,6 +288,7 @@
 			isa = PBXGroup;
 			children = (
 				7816341FB2207BDE8BE26F87 /* CanvasStatusPills.swift */,
+				C3AF32616816B0A64B1EB4C4 /* ControlColumns.swift */,
 				86ED4D10D6254256E5B677E9 /* DarkroomSections.swift */,
 				B3BBA8EB3D72234F9D3C3DF0 /* DarkroomSelectionControls.swift */,
 				F456D8C0562ADD967C22AD66 /* DarkroomSliders.swift */,
@@ -462,6 +465,7 @@
 				BAF9D55D2F4F22707E2C6EEF /* DarkroomRootView.swift in Sources */,
 				E7D3D54A9F901F78C82D1E61 /* PreviewCanvasView.swift in Sources */,
 				4CD18E96A0AFE1E093605286 /* CanvasStatusPills.swift in Sources */,
+				5DE8C3E8C29E761FB3BFF50C /* ControlColumns.swift in Sources */,
 				4CD9402B00AF81B78B84AD03 /* DarkroomSections.swift in Sources */,
 				C477DFDA789F99A24062D8F1 /* DarkroomSelectionControls.swift in Sources */,
 				092E3F81CF95DBEE4AA89174 /* DarkroomSliders.swift in Sources */,

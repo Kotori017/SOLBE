@@ -3,10 +3,10 @@ import SpektrafilmCore
 
 struct FilmTabView: View {
     @Bindable var viewModel: EditorViewModel
-    @State private var isOpticsCollapsed = true
-    @State private var isUVCollapsed = true
-    @State private var isIRCollapsed = true
-    @State private var isInputGamutCollapsed = true
+    @State private var isOpticsCollapsed = ControlDefaults.foldsSections
+    @State private var isUVCollapsed = ControlDefaults.foldsSections
+    @State private var isIRCollapsed = ControlDefaults.foldsSections
+    @State private var isInputGamutCollapsed = ControlDefaults.foldsSections
 
     private let filmFormats: [(value: Double, label: String)] = [
         (8, "8"),
@@ -17,7 +17,7 @@ struct FilmTabView: View {
     ]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        ControlColumns {
             FilmStockStripView(selectedStock: $viewModel.selectedFilmStock)
 
             if viewModel.bypassFilmSimulation {

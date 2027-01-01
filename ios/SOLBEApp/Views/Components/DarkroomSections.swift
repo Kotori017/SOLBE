@@ -17,11 +17,12 @@ struct DarkroomSection<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     @Environment(\.controlScroll) private var controlScroll
+    @Environment(\.paletteColumns) private var paletteColumns
     @State private var headerID = UUID()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
-            if showTopDivider {
+            if showTopDivider, !paletteColumns {
                 Rectangle()
                     .fill(DarkroomTheme.border)
                     .frame(height: 0.5)
@@ -48,7 +49,7 @@ struct DarkroomSection<Content: View>: View {
                             }
                             Spacer(minLength: 0)
                         }
-                        .frame(minHeight: 36)
+                        .frame(minHeight: paletteColumns ? 16 : 36)
                         .foregroundStyle(DarkroomTheme.textSecondary)
                         .contentShape(Rectangle())
                     }

@@ -45,9 +45,9 @@ enum SmokeTest {
 
     private static func steps(library: LibraryController, workspace: Workspace) async throws {
         let editor = library.editor, canvas = library.canvas
-        workspace.showsInspector = true
+        workspace.showsPalette = true
         workspace.showsFilmstrip = true
-        workspace.openGroups = [.film]
+        workspace.open(.film)
         editor.showHistogram = true
         try await wait("window") { workspace.window != nil && canvas.viewSize.width > 0 }
         workspace.window?.setContentSize(NSSize(width: 1440, height: 860))
@@ -127,13 +127,18 @@ enum SmokeTest {
         canvas.setZoom(1, editor: editor)
 
         // Panels
-        workspace.openGroups = [.lens]
+        workspace.open(.lens)
         try await Task.sleep(for: .seconds(1))
         snapshot("4-lens", workspace: workspace)
-        workspace.openGroups = [.print]
+        for (name, group) in [("raw", PaletteGroup.raw), ("effects", .effects)] {
+            workspace.open(group)
+            try await Task.sleep(for: .milliseconds(700))
+            snapshot("4-\(name)", workspace: workspace)
+        }
+        workspace.open(.print)
         try await Task.sleep(for: .milliseconds(700))
         snapshot("5-print", workspace: workspace)
-        workspace.openGroups = [.scanner]
+        workspace.open(.scanner)
         editor.params.setDigitalScan(true)
         try await rendered(library)
         snapshot("5-scanner", workspace: workspace)
@@ -141,10 +146,15 @@ enum SmokeTest {
         workspace.togglePanels()
         try await Task.sleep(for: .milliseconds(700))
         snapshot("6-photo-only", workspace: workspace)
-        workspace.togglePanels()
+        workspace.togglePalette()
+        try check(workspace.showsPanels && workspace.showsPalette, "Tab brings the hidden panels back")
+        workspace.togglePalette()
+        try await Task.sleep(for: .milliseconds(700))
+        snapshot("6-palette-hidden", workspace: workspace)
+        try check(!workspace.showsPalette && !workspace.isShowing(.scanner), "the palette can be hidden")
 
         // Scopes
-        workspace.openGroups = [.film]
+        workspace.open(.film)
         canvas.pointer = CGPoint(x: 0.5, y: 0.4)
         try check(workspace.scopes.map(\.options.kind) == [.histogram, .vectorscope], "two scopes at first")
         workspace.scopes[0].options.kind = .parade
@@ -178,6 +188,16 @@ enum SmokeTest {
         try await loaded(ids[2], library)
         try await measured(library, workspace)
         canvas.pointer = nil
+
+        // Window sizes
+        for (name, size) in [("large", NSSize(width: 1728, height: 1040)), ("small", NSSize(width: 940, height: 600))] {
+            workspace.window?.setContentSize(size)
+            try await Task.sleep(for: .seconds(1))
+            try await rendered(library)
+            try check(canvas.viewSize.width > 250 && canvas.viewSize.height > 180, "the photo has room in a \(name) window")
+            snapshot("13-\(name)", workspace: workspace)
+        }
+        workspace.window?.setContentSize(NSSize(width: 1440, height: 860))
 
         // Export
         library.select(ids[0])

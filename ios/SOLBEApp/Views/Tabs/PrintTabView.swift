@@ -3,7 +3,7 @@ import SpektrafilmCore
 
 struct PrintTabView: View {
     @Bindable var viewModel: EditorViewModel
-    @State private var isPreflashCollapsed = true
+    @State private var isPreflashCollapsed = ControlDefaults.foldsSections
 
     private let illuminants = ["TH-KG3", "TH-KG3-L", "D50", "D55", "D65", "D75", "T", "K75P", "A", "E"]
     private let lutResolutions: [(value: Int, label: String)] = [
@@ -69,29 +69,31 @@ struct PrintTabView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        ControlColumns {
             if !viewModel.params.io.scanFilm {
                 PrintPaperStripView(selectedStock: $viewModel.selectedPrintStock)
 
-                padHint
-                HStack(spacing: 10) {
-                    let morph = viewModel.params.printRender.densityCurvesMorph
-                    GammaPadView(
-                        title: "GAMMA",
-                        vertical: $viewModel.params.printRender.densityCurvesMorph.gammaFactorFast,
-                        horizontal: $viewModel.params.printRender.densityCurvesMorph.gammaFactorSlow,
-                        verticalLabel: "F",
-                        horizontalLabel: "S",
-                        readout: String(format: "F %.2f  S %.2f", morph.gammaFactorFast, morph.gammaFactorSlow),
-                        scale: .paper,
-                        logExposure: viewModel.params.print.data.logExposure,
-                        densityCurves: livePrintCurves,
-                        onEditing: { editing in
-                            adjustingGamma = editing
-                            if !editing { didUsePrintPad = true }
-                        }
-                    )
-                    FilterShiftControls(viewModel: viewModel, adjustingColor: $adjustingColor, part: .pad)
+                VStack(alignment: .leading, spacing: 14) {
+                    padHint
+                    HStack(spacing: 10) {
+                        let morph = viewModel.params.printRender.densityCurvesMorph
+                        GammaPadView(
+                            title: "GAMMA",
+                            vertical: $viewModel.params.printRender.densityCurvesMorph.gammaFactorFast,
+                            horizontal: $viewModel.params.printRender.densityCurvesMorph.gammaFactorSlow,
+                            verticalLabel: "F",
+                            horizontalLabel: "S",
+                            readout: String(format: "F %.2f  S %.2f", morph.gammaFactorFast, morph.gammaFactorSlow),
+                            scale: .paper,
+                            logExposure: viewModel.params.print.data.logExposure,
+                            densityCurves: livePrintCurves,
+                            onEditing: { editing in
+                                adjustingGamma = editing
+                                if !editing { didUsePrintPad = true }
+                            }
+                        )
+                        FilterShiftControls(viewModel: viewModel, adjustingColor: $adjustingColor, part: .pad)
+                    }
                 }
             }
 

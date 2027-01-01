@@ -1,12 +1,10 @@
 import SOLBELibrary
 import SwiftUI
 
-/// Up to two scopes above the controls.
+/// Up to two scopes beside the photo, filling the height between them.
 struct ScopePanel: View {
     var library: LibraryController
     @Bindable var workspace: Workspace
-    /// The scopes shrink together rather than push the controls out of a small window.
-    let maxHeight: CGFloat
 
     private var editor: EditorViewModel { library.editor }
 
@@ -17,19 +15,23 @@ struct ScopePanel: View {
 
     private var image: CGImage? { library.canEdit ? editor.renderedUIImage?.cgImage : nil }
 
-    private var shrink: CGFloat {
-        let wanted = workspace.scopes.reduce(0) { $0 + $1.height + ScopeCard.headerHeight + 12 }
-        return wanted > 0 ? min(1, maxHeight / wanted) : 1
-    }
-
     var body: some View {
-        VStack(spacing: 0) {
-            ForEach($workspace.scopes) { $slot in
-                ScopeCard(slot: $slot, library: library, workspace: workspace,
-                          result: result(for: slot.id), height: max(40, slot.height * shrink))
-                ResizeHandle(axis: .vertical, value: $slot.height, range: ScopeSlot.heights, direction: 1)
+        GeometryReader { geo in
+            let isSplit = workspace.scopes.count > 1, first = geo.size.height * workspace.scopeSplit
+            VStack(spacing: 0) {
+                ForEach($workspace.scopes) { $slot in
+                    let isFirst = slot.id == workspace.scopes.first?.id
+                    ScopeCard(slot: $slot, library: library, workspace: workspace, result: result(for: slot.id))
+                        .frame(height: isSplit && isFirst ? first : nil)
+                    if isSplit, isFirst {
+                        ResizeHandle(axis: .vertical, value: Binding(
+                            get: { first }, set: { workspace.scopeSplit = $0 / max(geo.size.height, 1) }
+                        ), range: (geo.size.height * 0.2)...(geo.size.height * 0.8), direction: 1)
+                    }
+                }
             }
         }
+        .background(DarkroomTheme.panel)
         .onChange(of: Input(image: image.map { ObjectIdentifier($0) }, options: workspace.scopes.map(\.options)),
                   initial: true) {
             library.scopes.measure(image, options: workspace.scopes.map(\.options))
@@ -50,7 +52,6 @@ private struct ScopeCard: View {
     var library: LibraryController
     var workspace: Workspace
     let result: ScopeModel.Result?
-    let height: CGFloat
     @State private var showsOptions = false
 
     var body: some View {
@@ -88,9 +89,10 @@ private struct ScopeCard: View {
             }
             .frame(height: Self.headerHeight)
             ScopePlot(options: slot.options, result: result, library: library)
-                .frame(height: height)
+                .frame(maxHeight: .infinity)
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 14)
+        .padding(.top, 2)
         .padding(.bottom, 12)
     }
 

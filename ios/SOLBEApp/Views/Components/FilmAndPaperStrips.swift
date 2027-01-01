@@ -80,6 +80,44 @@ enum StockVisualStyle {
     }
 }
 
+// MARK: - Arrangement of the stock tiles
+
+/// One row that scrolls sideways, or a grid as tall as the Mac's palette.
+private struct StockScroll<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    @Environment(\.paletteColumns) private var paletteColumns
+    @Environment(\.paletteHeight) private var paletteHeight
+
+    var body: some View {
+        if paletteColumns {
+            ScrollView(.vertical) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 7)], spacing: 7) { content() }
+                    .padding(.vertical, 2)
+            }
+            .scrollIndicators(.automatic)
+            .frame(height: max(150, paletteHeight - 30))
+        } else {
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 8) { content() }
+                    .padding(.vertical, 2)
+            }
+        }
+    }
+}
+
+private struct StockTileSize: ViewModifier {
+    let width: CGFloat
+    @Environment(\.paletteColumns) private var paletteColumns
+
+    func body(content: Content) -> some View {
+        if paletteColumns {
+            content.frame(maxWidth: .infinity).frame(height: 68)
+        } else {
+            content.frame(width: width, height: 68)
+        }
+    }
+}
+
 // MARK: - Horizontal Analog Film Stock Cartridge Strip
 
 struct FilmStockStripView: View {
@@ -137,30 +175,27 @@ struct FilmStockStripView: View {
             }
 
             ScrollViewReader { proxy in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: 8) {
-                        BypassFilmCartridgeTile(
-                            isSelected: selectedStock == EditorViewModel.bypassFilmStockID
-                        ) {
-                            guard selectedStock != EditorViewModel.bypassFilmStockID else { return }
-                            DarkroomHaptics.detent()
-                            selectedStock = EditorViewModel.bypassFilmStockID
-                        }
-                        .id(EditorViewModel.bypassFilmStockID)
-
-                        ForEach(filteredSummaries) { summary in
-                            StockCartridgeTile(
-                                summary: summary,
-                                isSelected: summary.stock == selectedStock
-                            ) {
-                                guard selectedStock != summary.stock else { return }
-                                DarkroomHaptics.detent()
-                                selectedStock = summary.stock
-                            }
-                            .id(summary.stock)
-                        }
+                StockScroll {
+                    BypassFilmCartridgeTile(
+                        isSelected: selectedStock == EditorViewModel.bypassFilmStockID
+                    ) {
+                        guard selectedStock != EditorViewModel.bypassFilmStockID else { return }
+                        DarkroomHaptics.detent()
+                        selectedStock = EditorViewModel.bypassFilmStockID
                     }
-                    .padding(.vertical, 2)
+                    .id(EditorViewModel.bypassFilmStockID)
+
+                    ForEach(filteredSummaries) { summary in
+                        StockCartridgeTile(
+                            summary: summary,
+                            isSelected: summary.stock == selectedStock
+                        ) {
+                            guard selectedStock != summary.stock else { return }
+                            DarkroomHaptics.detent()
+                            selectedStock = summary.stock
+                        }
+                        .id(summary.stock)
+                    }
                 }
                 .onAppear {
                     proxy.scrollTo(selectedStock, anchor: .center)
@@ -187,21 +222,18 @@ struct PrintPaperStripView: View {
                 .foregroundStyle(DarkroomTheme.textSecondary)
 
             ScrollViewReader { proxy in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: 8) {
-                        ForEach(ProfileRepository.shared.printSummaries) { summary in
-                            StockCartridgeTile(
-                                summary: summary,
-                                isSelected: summary.stock == selectedStock
-                            ) {
-                                guard selectedStock != summary.stock else { return }
-                                DarkroomHaptics.detent()
-                                selectedStock = summary.stock
-                            }
-                            .id(summary.stock)
+                StockScroll {
+                    ForEach(ProfileRepository.shared.printSummaries) { summary in
+                        StockCartridgeTile(
+                            summary: summary,
+                            isSelected: summary.stock == selectedStock
+                        ) {
+                            guard selectedStock != summary.stock else { return }
+                            DarkroomHaptics.detent()
+                            selectedStock = summary.stock
                         }
+                        .id(summary.stock)
                     }
-                    .padding(.vertical, 2)
                 }
                 .onAppear {
                     proxy.scrollTo(selectedStock, anchor: .center)
@@ -321,7 +353,7 @@ private struct BypassFilmCartridgeTile: View {
                 .padding(.vertical, 7)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(width: isSelected ? 118 : 106, height: 68)
+            .modifier(StockTileSize(width: isSelected ? 118 : 106))
             .background(isSelected ? DarkroomTheme.elevated : DarkroomTheme.card)
             .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             .overlay(
@@ -380,7 +412,7 @@ private struct StockCartridgeTile: View {
                 .padding(.vertical, 7)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(width: summary.category == .print ? 168 : (isSelected ? 118 : 106), height: 68)
+            .modifier(StockTileSize(width: summary.category == .print ? 168 : (isSelected ? 118 : 106)))
             .background {
                 DensityTraces.stocks[summary.stock]
                     .padding(.leading, 26)

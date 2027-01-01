@@ -67,7 +67,7 @@ struct MacCanvasView: View {
             .accessibilityLabel(library.selected?.name ?? "")
         CanvasInputView(canvas: canvas, editor: editor, onPick: pickHandler)
         if !canvas.showsOriginal, !showsDepth, library.lens.studio != nil,
-           workspace.openGroups.contains(.lens), workspace.showsInspector, !workspace.isPhotoOnly,
+           workspace.isShowing(.lens),
            let focus = library.lens.focusInCrop(editor: editor) {
             FocusReticle(isPulsing: library.lens.isPickingFocus, focusMeters: editor.resolvedFocusDistanceMeters)
                 .position(CanvasGeometry.viewPoint(for: focus, image: photoSize, in: size,
@@ -93,7 +93,7 @@ struct MacCanvasView: View {
             HStack(alignment: .top) {
                 status.padding(10)
                 Spacer()
-                if editor.showHistogram, !workspace.showsInspector || workspace.isPhotoOnly, !canvas.showsOriginal {
+                if editor.showHistogram, !workspace.showsPanels || workspace.isPhotoOnly, !canvas.showsOriginal {
                     HistogramView(data: editor.histogram).padding(10)
                 }
             }
@@ -103,6 +103,7 @@ struct MacCanvasView: View {
                 if hasPhoto {
                     HUDButton(symbol: canvas.showsOriginal ? "eye.fill" : "eye", isOn: canvas.showsOriginal,
                               label: "Show Original") { canvas.isOriginalPinned.toggle() }
+                    ZoomButtons(library: library)
                     if let studio = library.lens.studio, studio.hasDepth {
                         HUDButton(symbol: "square.stack.3d.down.right", isOn: studio.showDepthOverlay,
                                   label: "Toggle Depth Map") { studio.toggleDepthOverlay() }

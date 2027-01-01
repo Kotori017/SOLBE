@@ -46,13 +46,13 @@ struct MacCommands: Commands {
             Button("Zoom In") { zoom(by: 1.25) }.keyboardShortcut("+").disabled(!hasPhoto)
             Button("Zoom Out") { zoom(by: 0.8) }.keyboardShortcut("-").disabled(!hasPhoto)
             Divider()
-            Button("Show or Hide Controls  (Tab)") { workspace.showsInspector.toggle() }
-            Button("Show or Hide Photo List") { workspace.showsFilmstrip.toggle() }
+            Button("Show or Hide Controls  (Tab)") { workspace.togglePalette() }
+            Button("Show or Hide Photo List") { workspace.toggleFilmstrip() }
             Button("Show or Hide All Panels  (⇧Tab)") { workspace.togglePanels() }
             Button("Fullscreen Preview  (F)") { workspace.togglePhotoOnly() }
             Button("Scopes  (H)") { library.editor.showHistogram.toggle() }
             Divider()
-            ForEach(Array(InspectorGroup.allCases.enumerated()), id: \.element) { number, group in
+            ForEach(Array(PaletteGroup.allCases.enumerated()), id: \.element) { number, group in
                 Button(group.title) { workspace.open(group) }
                     .keyboardShortcut(KeyEquivalent(Character("\(number + 1)")))
             }

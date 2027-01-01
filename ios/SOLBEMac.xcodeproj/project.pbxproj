@@ -37,6 +37,7 @@
 		3A2564F0E9AABF5EAF18906A /* EditorViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C40FB60F17DBFD72E0FFE541 /* EditorViewModel.swift */; };
 		22CB6FEC483431E6D2119AFB /* ControlsDockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3282842353C9F1D4787913F /* ControlsDockView.swift */; };
 		4CD18E96A0AFE1E093605286 /* CanvasStatusPills.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7816341FB2207BDE8BE26F87 /* CanvasStatusPills.swift */; };
+		5DE8C3E8C29E761FB3BFF50C /* ControlColumns.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3AF32616816B0A64B1EB4C4 /* ControlColumns.swift */; };
 		4CD9402B00AF81B78B84AD03 /* DarkroomSections.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86ED4D10D6254256E5B677E9 /* DarkroomSections.swift */; };
 		C477DFDA789F99A24062D8F1 /* DarkroomSelectionControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3BBA8EB3D72234F9D3C3DF0 /* DarkroomSelectionControls.swift */; };
 		092E3F81CF95DBEE4AA89174 /* DarkroomSliders.swift in Sources */ = {isa = PBXBuildFile; fileRef = F456D8C0562ADD967C22AD66 /* DarkroomSliders.swift */; };
@@ -75,9 +76,9 @@
 		2BC86C11732464F229FC274C /* ScopePanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09109458710EC511F0ED0651 /* ScopePanel.swift */; };
 		F5FBD3E3DFC955AD82932DDF /* ScopeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3794DA803DDF52D400A40BBF /* ScopeView.swift */; };
 		2AD92CECF86DB33DFCE1F99F /* FilmstripView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12C46D31CF0269406EF3EA14 /* FilmstripView.swift */; };
-		0CC848E5F96AD3C650CB7D38 /* InspectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82F16404933B089CE79EE41E /* InspectorView.swift */; };
 		A3CFF43E8B1A68BE6E4CF208 /* MacCanvasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C7FF730E0DE04B4CE782CBA /* MacCanvasView.swift */; };
 		0D27BD53AE3592CDFFEF463A /* MacRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D352A5B5EF58FCA36A28EA41 /* MacRootView.swift */; };
+		B4F49EC5F8739C2D933E2E9A /* PaletteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA99FAC3070E2C8C303C1816 /* PaletteView.swift */; };
 		A3AD5D40ED5CB3B0FC2DB86A /* ShortcutsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C47A82E9EAF2142D23BEBB86 /* ShortcutsSheet.swift */; };
 		A88F022F65431FCE62D2E362 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8C2BA0039AF157A9763D1FA3 /* Assets.xcassets */; };
 		B0D0F1A85E490AC437550FBE /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A4497F538B9B5E3B65627A14 /* InfoPlist.xcstrings */; };
@@ -123,6 +124,7 @@
 		C40FB60F17DBFD72E0FFE541 /* EditorViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorViewModel.swift; sourceTree = "<group>"; };
 		C3282842353C9F1D4787913F /* ControlsDockView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlsDockView.swift; sourceTree = "<group>"; };
 		7816341FB2207BDE8BE26F87 /* CanvasStatusPills.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasStatusPills.swift; sourceTree = "<group>"; };
+		C3AF32616816B0A64B1EB4C4 /* ControlColumns.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlColumns.swift; sourceTree = "<group>"; };
 		86ED4D10D6254256E5B677E9 /* DarkroomSections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DarkroomSections.swift; sourceTree = "<group>"; };
 		B3BBA8EB3D72234F9D3C3DF0 /* DarkroomSelectionControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DarkroomSelectionControls.swift; sourceTree = "<group>"; };
 		F456D8C0562ADD967C22AD66 /* DarkroomSliders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DarkroomSliders.swift; sourceTree = "<group>"; };
@@ -161,9 +163,9 @@
 		09109458710EC511F0ED0651 /* ScopePanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScopePanel.swift; sourceTree = "<group>"; };
 		3794DA803DDF52D400A40BBF /* ScopeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScopeView.swift; sourceTree = "<group>"; };
 		12C46D31CF0269406EF3EA14 /* FilmstripView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilmstripView.swift; sourceTree = "<group>"; };
-		82F16404933B089CE79EE41E /* InspectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InspectorView.swift; sourceTree = "<group>"; };
 		0C7FF730E0DE04B4CE782CBA /* MacCanvasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacCanvasView.swift; sourceTree = "<group>"; };
 		D352A5B5EF58FCA36A28EA41 /* MacRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRootView.swift; sourceTree = "<group>"; };
+		BA99FAC3070E2C8C303C1816 /* PaletteView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaletteView.swift; sourceTree = "<group>"; };
 		C47A82E9EAF2142D23BEBB86 /* ShortcutsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutsSheet.swift; sourceTree = "<group>"; };
 		8C2BA0039AF157A9763D1FA3 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A4497F538B9B5E3B65627A14 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
@@ -352,9 +354,9 @@
 			isa = PBXGroup;
 			children = (
 				12C46D31CF0269406EF3EA14 /* FilmstripView.swift */,
-				82F16404933B089CE79EE41E /* InspectorView.swift */,
 				0C7FF730E0DE04B4CE782CBA /* MacCanvasView.swift */,
 				D352A5B5EF58FCA36A28EA41 /* MacRootView.swift */,
+				BA99FAC3070E2C8C303C1816 /* PaletteView.swift */,
 				C47A82E9EAF2142D23BEBB86 /* ShortcutsSheet.swift */,
 			);
 			path = Views;
@@ -380,6 +382,7 @@
 			isa = PBXGroup;
 			children = (
 				7816341FB2207BDE8BE26F87 /* CanvasStatusPills.swift */,
+				C3AF32616816B0A64B1EB4C4 /* ControlColumns.swift */,
 				86ED4D10D6254256E5B677E9 /* DarkroomSections.swift */,
 				B3BBA8EB3D72234F9D3C3DF0 /* DarkroomSelectionControls.swift */,
 				F456D8C0562ADD967C22AD66 /* DarkroomSliders.swift */,
@@ -553,6 +556,7 @@
 				3A2564F0E9AABF5EAF18906A /* EditorViewModel.swift in Sources */,
 				22CB6FEC483431E6D2119AFB /* ControlsDockView.swift in Sources */,
 				4CD18E96A0AFE1E093605286 /* CanvasStatusPills.swift in Sources */,
+				5DE8C3E8C29E761FB3BFF50C /* ControlColumns.swift in Sources */,
 				4CD9402B00AF81B78B84AD03 /* DarkroomSections.swift in Sources */,
 				C477DFDA789F99A24062D8F1 /* DarkroomSelectionControls.swift in Sources */,
 				092E3F81CF95DBEE4AA89174 /* DarkroomSliders.swift in Sources */,
@@ -591,9 +595,9 @@
 				2BC86C11732464F229FC274C /* ScopePanel.swift in Sources */,
 				F5FBD3E3DFC955AD82932DDF /* ScopeView.swift in Sources */,
 				2AD92CECF86DB33DFCE1F99F /* FilmstripView.swift in Sources */,
-				0CC848E5F96AD3C650CB7D38 /* InspectorView.swift in Sources */,
 				A3CFF43E8B1A68BE6E4CF208 /* MacCanvasView.swift in Sources */,
 				0D27BD53AE3592CDFFEF463A /* MacRootView.swift in Sources */,
+				B4F49EC5F8739C2D933E2E9A /* PaletteView.swift in Sources */,
 				A3AD5D40ED5CB3B0FC2DB86A /* ShortcutsSheet.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

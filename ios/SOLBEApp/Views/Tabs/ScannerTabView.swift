@@ -3,7 +3,7 @@ import SpektrafilmCore
 
 struct ScannerTabView: View {
     @Bindable var viewModel: EditorViewModel
-    @State private var isGamutCollapsed = true
+    @State private var isGamutCollapsed = ControlDefaults.foldsSections
     @State private var adjustingColor = false
     @State private var adjustingGamma = false
     @AppStorage("didUsePrintPad") private var didUsePrintPad = false
@@ -108,7 +108,7 @@ struct ScannerTabView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        ControlColumns {
             DarkroomSection(title: "Scanner Model", showTopDivider: false) {
                 let params = viewModel.params
                 InstrumentStrip(options: models, bypassTag: String(localized: "Print path"),

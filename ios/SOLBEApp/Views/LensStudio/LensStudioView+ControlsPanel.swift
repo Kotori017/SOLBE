@@ -25,7 +25,7 @@ extension LensStudioView {
     }
 
     internal var controlsContent: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        ControlColumns {
             if studioVM.needsDepthModel {
                 if studioVM.draft.isActive {
                     Button("Lens off") { studioVM.selectLens(nil) }

@@ -11888,7 +11888,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "右パネルと写真一覧を表示 / 隠す"
+            "value": "写真以外をすべて表示 / 隠す"
           }
         }
       }
@@ -11905,7 +11905,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "右パネルと写真一覧を表示 / 隠す（⇧Tab）"
+            "value": "写真以外をすべて表示 / 隠す（⇧Tab）"
           }
         }
       }
@@ -11922,7 +11922,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "右パネルを表示 / 隠す"
+            "value": "パレットを表示 / 隠す"
           }
         }
       }
@@ -11939,7 +11939,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "右パネルを表示 / 隠す（Tab）"
+            "value": "パレットを表示 / 隠す（Tab）"
           }
         }
       }
@@ -12427,6 +12427,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "なし"
+          }
+        }
+      }
+    },
+    "Hide Palette": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "パレットを隠す"
+          }
+        }
+      }
+    },
+    "Show Palette": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "パレットを表示"
           }
         }
       }

@@ -16,23 +16,11 @@ struct MacRootView: View {
                 topBar
                 Rectangle().fill(DarkroomTheme.border).frame(height: 0.5)
             }
-            HStack(spacing: 0) {
-                MacCanvasView(library: library, workspace: workspace)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if workspace.showsInspector, !workspace.isPhotoOnly {
-                    ResizeHandle(axis: .horizontal, value: $workspace.inspectorWidth, range: Workspace.inspectorWidths)
-                    InspectorView(library: library, workspace: workspace)
-                        .frame(width: workspace.inspectorWidth)
-                }
-            }
-            if workspace.showsFilmstrip, !workspace.isPhotoOnly {
-                ResizeHandle(axis: .vertical, value: $workspace.filmstripHeight, range: Workspace.filmstripHeights)
-                FilmstripView(library: library, workspace: workspace)
-            }
+            GeometryReader { geo in workArea(geo.size) }
         }
         .background(DarkroomTheme.background)
         .background(EditObserver(library: library))
-        .frame(minWidth: 860, minHeight: 540)
+        .frame(minWidth: 940, minHeight: 600)
         .overlay {
             if isDropTarget {
                 Rectangle().strokeBorder(DarkroomTheme.accent, lineWidth: 2).allowsHitTesting(false)
@@ -51,6 +39,36 @@ struct MacRootView: View {
             Task { await library.addFromPhotos(items) }
         }
         .modifier(Dialogs(library: library, workspace: workspace))
+    }
+
+    /// Photo list, photo and scopes side by side; the controls below them over the full width.
+    private func workArea(_ size: CGSize) -> some View {
+        let showsPanels = workspace.showsPanels && !workspace.isPhotoOnly
+        return VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                if showsPanels, workspace.showsFilmstrip {
+                    FilmstripView(library: library, workspace: workspace)
+                    ResizeHandle(axis: .horizontal, value: $workspace.filmstripWidth,
+                                 range: Workspace.filmstripWidths, direction: 1)
+                }
+                MacCanvasView(library: library, workspace: workspace)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if showsPanels, editor.showHistogram {
+                    ResizeHandle(axis: .horizontal, value: $workspace.scopesWidth, range: Workspace.scopesWidths)
+                    // A small window keeps more room for the photo than for the scopes.
+                    ScopePanel(library: library, workspace: workspace)
+                        .frame(width: min(workspace.scopesWidth, size.width * 0.38))
+                }
+            }
+            if showsPanels {
+                if workspace.showsPalette {
+                    ResizeHandle(axis: .vertical, value: $workspace.paletteHeight, range: Workspace.paletteHeights)
+                } else {
+                    Rectangle().fill(DarkroomTheme.border).frame(height: 1)
+                }
+                PaletteView(library: library, workspace: workspace, height: min(workspace.paletteHeight, size.height * 0.55))
+            }
+        }
     }
 
     // MARK: - Top bar

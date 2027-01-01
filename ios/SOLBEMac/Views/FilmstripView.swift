@@ -1,40 +1,41 @@
 import SOLBELibrary
 import SwiftUI
 
-/// Zoom buttons and the photo list along the bottom.
+/// The photo list along the left edge.
 struct FilmstripView: View {
     @Bindable var library: LibraryController
     var workspace: Workspace
 
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.vertical) {
+                LazyVStack(spacing: 6) {
+                    ForEach(library.index.photos) { photo in
+                        FilmstripCell(library: library, photo: photo, width: workspace.filmstripWidth - 24)
+                            .id(photo.id)
+                    }
+                }
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollIndicators(.automatic)
+            .onChange(of: library.index.selectedID, initial: true) { _, id in
+                guard let id else { return }
+                withAnimation(.easeOut(duration: 0.18)) { proxy.scrollTo(id, anchor: .center) }
+            }
+        }
+        .frame(width: workspace.filmstripWidth)
+        .background(DarkroomTheme.panel)
+    }
+}
+
+/// Fit, 100% and 200%, on the canvas.
+struct ZoomButtons: View {
+    var library: LibraryController
+
     private var canvas: CanvasModel { library.canvas }
 
     var body: some View {
-        HStack(spacing: 0) {
-            zoomButtons
-                .padding(.horizontal, 14)
-            Rectangle().fill(DarkroomTheme.border).frame(width: 0.5)
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal) {
-                    LazyHStack(spacing: 6) {
-                        ForEach(library.index.photos) { photo in
-                            FilmstripCell(library: library, photo: photo, height: workspace.filmstripHeight - 20)
-                                .id(photo.id)
-                        }
-                    }
-                    .padding(.horizontal, 10)
-                }
-                .scrollIndicators(.automatic)
-                .onChange(of: library.index.selectedID, initial: true) { _, id in
-                    guard let id else { return }
-                    withAnimation(.easeOut(duration: 0.18)) { proxy.scrollTo(id, anchor: .center) }
-                }
-            }
-        }
-        .frame(height: workspace.filmstripHeight)
-        .background(DarkroomTheme.panel)
-    }
-
-    private var zoomButtons: some View {
         HStack(spacing: 4) {
             zoomButton(Text("Fit"), isOn: !canvas.isZoomed) { canvas.setZoom(1, editor: library.editor) }
             ForEach([100, 200], id: \.self) { percent in
@@ -53,9 +54,9 @@ struct FilmstripView: View {
                 .lineLimit(1)
                 .fixedSize()
                 .padding(.horizontal, 7)
-                .frame(height: 24)
-                .foregroundStyle(isOn ? DarkroomTheme.accent : DarkroomTheme.textSecondary)
-                .background(isOn ? DarkroomTheme.accentMuted : .clear, in: RoundedRectangle(cornerRadius: 4))
+                .frame(height: 26)
+                .foregroundStyle(isOn ? DarkroomTheme.accent : DarkroomTheme.textPrimary)
+                .background(isOn ? DarkroomTheme.accentMuted : Color.black.opacity(0.62), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -65,7 +66,7 @@ struct FilmstripView: View {
 private struct FilmstripCell: View {
     @Bindable var library: LibraryController
     let photo: PhotoRecord
-    let height: CGFloat
+    let width: CGFloat
 
     private var isSelected: Bool { library.index.selectedID == photo.id }
 
@@ -80,7 +81,7 @@ private struct FilmstripCell: View {
                     Image(systemName: "photo").foregroundStyle(DarkroomTheme.textMuted)
                 }
             }
-            .frame(width: height * 1.25, height: height)
+            .frame(width: width, height: width * 0.7)
             .overlay(alignment: .bottomTrailing) {
                 if library.problems[photo.id] != nil {
                     Image(systemName: "exclamationmark.triangle.fill")

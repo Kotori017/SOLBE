@@ -3,7 +3,7 @@ import Observation
 import SOLBELibrary
 import SwiftUI
 
-enum InspectorGroup: String, CaseIterable, Identifiable {
+enum PaletteGroup: String, CaseIterable, Identifiable {
     case raw, film, lens, effects, print, scanner
 
     var id: String { rawValue }
@@ -26,27 +26,31 @@ enum InspectorGroup: String, CaseIterable, Identifiable {
 @Observable
 final class Workspace {
     private enum Key {
-        static let inspector = "mac.showsInspector", filmstrip = "mac.showsFilmstrip"
-        static let inspectorWidth = "mac.inspectorWidth", filmstripHeight = "mac.filmstripHeight"
-        static let groups = "mac.openGroups", scopes = "mac.scopes"
+        static let palette = "mac.showsPalette", filmstrip = "mac.showsFilmstrip"
+        static let paletteHeight = "mac.paletteHeight", filmstripWidth = "mac.filmstripWidth"
+        static let scopesWidth = "mac.scopesWidth", scopeSplit = "mac.scopeSplit"
+        static let group = "mac.paletteGroup", scopes = "mac.scopes"
     }
 
-    static let inspectorWidths: ClosedRange<CGFloat> = 300...480
-    static let filmstripHeights: ClosedRange<CGFloat> = 72...160
+    static let paletteHeights: ClosedRange<CGFloat> = 180...560
+    static let filmstripWidths: ClosedRange<CGFloat> = 90...220
+    static let scopesWidths: ClosedRange<CGFloat> = 260...620
 
-    var showsInspector: Bool { didSet { defaults.set(showsInspector, forKey: Key.inspector) } }
+    /// The controls below the photo; their tabs stay visible while this is off.
+    var showsPalette: Bool { didSet { defaults.set(showsPalette, forKey: Key.palette) } }
     var showsFilmstrip: Bool { didSet { defaults.set(showsFilmstrip, forKey: Key.filmstrip) } }
-    var inspectorWidth: CGFloat { didSet { defaults.set(Double(inspectorWidth), forKey: Key.inspectorWidth) } }
-    var filmstripHeight: CGFloat { didSet { defaults.set(Double(filmstripHeight), forKey: Key.filmstripHeight) } }
-    var openGroups: Set<InspectorGroup> {
-        didSet { defaults.set(openGroups.map(\.rawValue).sorted(), forKey: Key.groups) }
-    }
+    /// Off while ⇧Tab leaves only the photo and the top bar.
+    private(set) var showsPanels = true
+    var paletteHeight: CGFloat { didSet { defaults.set(Double(paletteHeight), forKey: Key.paletteHeight) } }
+    var filmstripWidth: CGFloat { didSet { defaults.set(Double(filmstripWidth), forKey: Key.filmstripWidth) } }
+    var scopesWidth: CGFloat { didSet { defaults.set(Double(scopesWidth), forKey: Key.scopesWidth) } }
+    /// Share of the height the first of two scopes takes.
+    var scopeSplit: CGFloat { didSet { defaults.set(Double(scopeSplit), forKey: Key.scopeSplit) } }
+    var group: PaletteGroup { didSet { defaults.set(group.rawValue, forKey: Key.group) } }
     /// One or two scopes, top first.
     var scopes: [ScopeSlot] {
         didSet { defaults.set(try? JSONEncoder().encode(scopes), forKey: Key.scopes) }
     }
-    /// Group to scroll to; cleared by the inspector.
-    var revealedGroup: InspectorGroup?
     private(set) var isPhotoOnly = false
 
     var showsExport = false
@@ -63,25 +67,44 @@ final class Workspace {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         defaults.register(defaults: [
-            Key.inspector: true, Key.filmstrip: true, Key.inspectorWidth: 360.0, Key.filmstripHeight: 96.0,
-            Key.groups: [InspectorGroup.film.rawValue],
+            Key.palette: true, Key.filmstrip: true, Key.paletteHeight: 300.0, Key.filmstripWidth: 122.0,
+            Key.scopesWidth: 400.0, Key.scopeSplit: 0.44,
         ])
-        showsInspector = defaults.bool(forKey: Key.inspector)
+        func size(_ key: String, _ range: ClosedRange<CGFloat>) -> CGFloat {
+            min(max(CGFloat(defaults.double(forKey: key)), range.lowerBound), range.upperBound)
+        }
+        showsPalette = defaults.bool(forKey: Key.palette)
         showsFilmstrip = defaults.bool(forKey: Key.filmstrip)
-        let width = CGFloat(defaults.double(forKey: Key.inspectorWidth))
-        inspectorWidth = min(max(width, Self.inspectorWidths.lowerBound), Self.inspectorWidths.upperBound)
-        let height = CGFloat(defaults.double(forKey: Key.filmstripHeight))
-        filmstripHeight = min(max(height, Self.filmstripHeights.lowerBound), Self.filmstripHeights.upperBound)
-        openGroups = Set((defaults.stringArray(forKey: Key.groups) ?? []).compactMap(InspectorGroup.init))
+        paletteHeight = size(Key.paletteHeight, Self.paletteHeights)
+        filmstripWidth = size(Key.filmstripWidth, Self.filmstripWidths)
+        scopesWidth = size(Key.scopesWidth, Self.scopesWidths)
+        scopeSplit = size(Key.scopeSplit, 0.2...0.8)
+        group = defaults.string(forKey: Key.group).flatMap(PaletteGroup.init) ?? .film
         let saved = defaults.data(forKey: Key.scopes).flatMap { try? JSONDecoder().decode([ScopeSlot].self, from: $0) } ?? []
         scopes = saved.isEmpty ? [ScopeSlot(.histogram), ScopeSlot(.vectorscope)] : Array(saved.prefix(2))
     }
 
-    func open(_ group: InspectorGroup) {
+    func open(_ group: PaletteGroup) {
         leavePhotoOnly()
-        showsInspector = true
-        openGroups.insert(group)
-        revealedGroup = group
+        showsPanels = true
+        showsPalette = true
+        self.group = group
+    }
+
+    /// The controls of this group are on screen.
+    func isShowing(_ group: PaletteGroup) -> Bool {
+        self.group == group && showsPalette && showsPanels && !isPhotoOnly
+    }
+
+    /// While everything is hidden, Tab brings the panels back with the palette open.
+    func togglePalette() {
+        showsPalette = showsPanels ? !showsPalette : true
+        showsPanels = true
+    }
+
+    func toggleFilmstrip() {
+        showsFilmstrip = showsPanels ? !showsFilmstrip : true
+        showsPanels = true
     }
 
     /// Adds the scope that is not shown yet.
@@ -95,11 +118,7 @@ final class Workspace {
         if scopes.count > 1 { scopes.removeAll { $0.id == id } } else { editor.showHistogram = false }
     }
 
-    func togglePanels() {
-        let show = !(showsInspector || showsFilmstrip)
-        showsInspector = show
-        showsFilmstrip = show
-    }
+    func togglePanels() { showsPanels.toggle() }
 
     func togglePhotoOnly() {
         if isPhotoOnly { leavePhotoOnly(); return }

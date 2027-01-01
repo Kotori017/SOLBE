@@ -3,7 +3,7 @@ import SpektrafilmCore
 
 struct ProRAWTabView: View {
     @Bindable var viewModel: EditorViewModel
-    @State private var isSensorCollapsed = true
+    @State private var isSensorCollapsed = ControlDefaults.foldsSections
 
     private let autoExposureMethods: [(id: String, label: LocalizedStringKey)] = [
         ("center_weighted", "Center Weighted"),
@@ -20,7 +20,7 @@ struct ProRAWTabView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        ControlColumns {
             DarkroomSection(title: "RAW Decoding", showTopDivider: false) {
                 HStack(spacing: 8) {
                     Circle()

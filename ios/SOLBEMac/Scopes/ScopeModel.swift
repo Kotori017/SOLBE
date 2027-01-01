@@ -3,17 +3,13 @@ import Observation
 import SOLBELibrary
 import SwiftUI
 
-/// One of the scopes above the controls.
+/// One of the scopes beside the photo.
 struct ScopeSlot: Codable, Equatable, Identifiable {
-    static let heights: ClosedRange<CGFloat> = 70...420
-
     var id = UUID()
     var options: ScopeOptions
-    var height: CGFloat
 
     init(_ kind: ScopeKind) {
         options = ScopeOptions(kind: kind)
-        height = kind == .vectorscope || kind == .chromaticity ? 200 : 100
     }
 }
 

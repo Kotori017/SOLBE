@@ -1,5 +1,7 @@
 # Video scopes for the Mac app
 
+> Where the scopes sit was changed by `2027-01-01-mac-palette-layout-design.md`.
+
 Approved 2027-01-01.
 
 **Intent.** Judge tone and colour with the instruments of DaVinci Resolve without leaving the photo, two at a

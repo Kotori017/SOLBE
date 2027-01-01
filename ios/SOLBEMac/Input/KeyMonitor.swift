@@ -48,7 +48,7 @@ final class KeyMonitor {
         case .toggleOriginal: library.canvas.isOriginalPinned.toggle()
         case .toggleZoom: library.canvas.toggleActualSize(editor: library.editor)
         case .toggleHistogram: library.editor.showHistogram.toggle()
-        case .toggleInspector: workspace.showsInspector.toggle()
+        case .toggleInspector: workspace.togglePalette()
         case .togglePanels: workspace.togglePanels()
         case .togglePhotoOnly: workspace.togglePhotoOnly()
         case .leavePhotoOnly:
