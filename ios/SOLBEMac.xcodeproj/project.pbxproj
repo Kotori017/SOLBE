@@ -63,6 +63,7 @@
 		03C331B5D15426484F77DD07 /* ScannerTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89B9AE6FAFB2416C7E6BD486 /* ScannerTabView.swift */; };
 		8B9AA765193DD2B4BC29EB49 /* ExportDestinationPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B544D2C7BFC9465CED55AA4 /* ExportDestinationPanel.swift */; };
 		C38D568D9BEFFAE6DE596CEF /* MacCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF7B635329E68FC6F7E32DFD /* MacCommands.swift */; };
+		C28C093CE6E1EDF1DE59880C /* PerfTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2E73A36037049A014BBB35F /* PerfTest.swift */; };
 		EEF1BE0A6FEF569A82DD4609 /* SOLBEMacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81F842BF639642210FF676C4 /* SOLBEMacApp.swift */; };
 		988D8E2DAAD3E7E39796C290 /* SmokeTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FAF0E885B77B9D5F2559303 /* SmokeTest.swift */; };
 		DBC37B2DB9E2761E3E71F34F /* CanvasInputView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20E6DC409F066B144265A121 /* CanvasInputView.swift */; };
@@ -153,6 +154,7 @@
 		89B9AE6FAFB2416C7E6BD486 /* ScannerTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScannerTabView.swift; sourceTree = "<group>"; };
 		6B544D2C7BFC9465CED55AA4 /* ExportDestinationPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportDestinationPanel.swift; sourceTree = "<group>"; };
 		CF7B635329E68FC6F7E32DFD /* MacCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacCommands.swift; sourceTree = "<group>"; };
+		B2E73A36037049A014BBB35F /* PerfTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerfTest.swift; sourceTree = "<group>"; };
 		81F842BF639642210FF676C4 /* SOLBEMacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SOLBEMacApp.swift; sourceTree = "<group>"; };
 		9FAF0E885B77B9D5F2559303 /* SmokeTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmokeTest.swift; sourceTree = "<group>"; };
 		20E6DC409F066B144265A121 /* CanvasInputView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasInputView.swift; sourceTree = "<group>"; };
@@ -242,6 +244,7 @@
 				6B544D2C7BFC9465CED55AA4 /* ExportDestinationPanel.swift */,
 				9D182BE892BE940625BE241E /* Info.plist */,
 				CF7B635329E68FC6F7E32DFD /* MacCommands.swift */,
+				B2E73A36037049A014BBB35F /* PerfTest.swift */,
 				81F842BF639642210FF676C4 /* SOLBEMacApp.swift */,
 				9FAF0E885B77B9D5F2559303 /* SmokeTest.swift */,
 			);
@@ -591,6 +594,7 @@
 				03C331B5D15426484F77DD07 /* ScannerTabView.swift in Sources */,
 				8B9AA765193DD2B4BC29EB49 /* ExportDestinationPanel.swift in Sources */,
 				C38D568D9BEFFAE6DE596CEF /* MacCommands.swift in Sources */,
+				C28C093CE6E1EDF1DE59880C /* PerfTest.swift in Sources */,
 				EEF1BE0A6FEF569A82DD4609 /* SOLBEMacApp.swift in Sources */,
 				988D8E2DAAD3E7E39796C290 /* SmokeTest.swift in Sources */,
 				DBC37B2DB9E2761E3E71F34F /* CanvasInputView.swift in Sources */,

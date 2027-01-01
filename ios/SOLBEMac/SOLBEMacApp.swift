@@ -50,7 +50,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         keys.start(library: library, workspace: workspace)
         library.openSelection()
         #if DEBUG
-        if SmokeTest.folder != nil { SmokeTest.run(library: library, workspace: workspace) }
+        if PerfTest.isEnabled, SmokeTest.folder != nil {
+            PerfTest.run(library: library, workspace: workspace)
+        } else if SmokeTest.folder != nil {
+            SmokeTest.run(library: library, workspace: workspace)
+        }
         #endif
     }
 
