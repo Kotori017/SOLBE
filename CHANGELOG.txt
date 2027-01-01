@@ -6,7 +6,7 @@ with a photo list, per-photo saved edits, undo and keyboard shortcuts.
 Photo processing and the iPhone app's behavior are unchanged.
 New arrangement: photo list on the left, scopes on the right, controls side by side in a palette below the photo.
 Palette without scrolling: up to four sliders in a column, pages for the rest, wheels for print and scanner color and gamma, and one card for the chosen film or paper that opens the list.
-Sliders and wheels: the knob comes to the pointer and moves finely when dragged slowly, quickly when dragged fast.
+Sliders and wheels: the knob comes to the pointer and moves finely when dragged slowly, about as far as the hand when dragged fast.
 Added scopes, two at a time: histogram, waveform, parade, vectorscope and CIE chromaticity.
 Merged SOLBE 1.0.5. Saved edits of digital scans keep their white and black point corrections;
 a custom white or black level from before is replaced by the automatic one.
