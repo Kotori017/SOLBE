@@ -90,7 +90,7 @@ Runs on Apple silicon Macs with macOS 26 or later. It shares the processing and 
 - Press ⌘/ for the list of shortcuts.
 - The photo list is on the left, the scopes on the right and the controls in a palette below. Tab hides the palette, ⇧Tab everything but the photo.
 - The palette does not scroll: up to four sliders stand in a column, and what does not fit goes to further pages (Page Up / Page Down, or the tab again). Print and scanner color and gamma are set on wheels; their numbers can also be typed.
-- Pressing a slider or wheel brings the knob to the pointer. Slow movements are fine, fast ones move the knob about as far as the hand.
+- Pressing a slider or wheel brings the knob to the pointer. Slow movements are fine, fast ones move the knob up to 60 % as far as the hand.
 - Up to two scopes sit beside the photo: histogram, waveform, parade, vectorscope or CIE chromaticity (H shows or hides them).
 - `bash ios/Scripts/build_mac.sh` creates `ios/build/SOLBE-Mac.zip` (Xcode 27 or later). For development, open `ios/SOLBEMac.xcodeproj`.
 - The app is not notarized. After the first attempt to open it, allow it with "Open Anyway" in System Settings → Privacy & Security.
