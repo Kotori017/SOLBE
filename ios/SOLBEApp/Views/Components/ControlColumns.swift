@@ -6,9 +6,11 @@ struct ControlColumns<Content: View>: View {
 
     var body: some View {
         #if os(macOS)
-        ColumnLayout { content() }
-            .background { ColumnLines() }
-            .environment(\.paletteColumns, true)
+        Group(subviews: content()) { sections in
+            ColumnLayout { sections }
+                .background { ColumnLines(sections: sections.count) }
+        }
+        .environment(\.paletteColumns, true)
         #else
         VStack(alignment: .leading, spacing: 14) { content() }
         #endif
@@ -115,13 +117,15 @@ struct ColumnLayout: Layout {
     }
 }
 
+/// Lines between the columns that hold something; the sections fill the columns from the left.
 private struct ColumnLines: View {
+    let sections: Int
     @Environment(\.paletteHeight) private var paletteHeight
 
     var body: some View {
         GeometryReader { geo in
             let columns = ColumnLayout.columns(in: geo.size.width)
-            ForEach(1..<max(columns, 1), id: \.self) { index in
+            ForEach(1..<max(min(columns, sections), 1), id: \.self) { index in
                 Rectangle()
                     .fill(DarkroomTheme.border)
                     .frame(width: 1, height: max(geo.size.height, paletteHeight))

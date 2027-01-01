@@ -67,6 +67,7 @@
 		988D8E2DAAD3E7E39796C290 /* SmokeTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FAF0E885B77B9D5F2559303 /* SmokeTest.swift */; };
 		DBC37B2DB9E2761E3E71F34F /* CanvasInputView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20E6DC409F066B144265A121 /* CanvasInputView.swift */; };
 		2750C699A3202BB4CDB1CBD0 /* KeyMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EFEB0E04AB1E88544479D54 /* KeyMonitor.swift */; };
+		2FB7125DC8B8B24D820E1F3A /* PointerScrubView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9562D128AF3669D7D2CCB2B /* PointerScrubView.swift */; };
 		F4B7679D7036DA0473F7B1DF /* CanvasModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B355D2DDA4CFE98F61C03EDA /* CanvasModel.swift */; };
 		3B28F68F6AF8D219299C1B15 /* LensSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 730A9C51D6270237C5DCF9E9 /* LensSession.swift */; };
 		AECBB52FABED5FF9D1D2EBC2 /* LibraryController.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECE7A3E344C9804D6C8ECB8E /* LibraryController.swift */; };
@@ -154,6 +155,7 @@
 		9FAF0E885B77B9D5F2559303 /* SmokeTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmokeTest.swift; sourceTree = "<group>"; };
 		20E6DC409F066B144265A121 /* CanvasInputView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasInputView.swift; sourceTree = "<group>"; };
 		0EFEB0E04AB1E88544479D54 /* KeyMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyMonitor.swift; sourceTree = "<group>"; };
+		B9562D128AF3669D7D2CCB2B /* PointerScrubView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PointerScrubView.swift; sourceTree = "<group>"; };
 		B355D2DDA4CFE98F61C03EDA /* CanvasModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasModel.swift; sourceTree = "<group>"; };
 		730A9C51D6270237C5DCF9E9 /* LensSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LensSession.swift; sourceTree = "<group>"; };
 		ECE7A3E344C9804D6C8ECB8E /* LibraryController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryController.swift; sourceTree = "<group>"; };
@@ -316,6 +318,7 @@
 			children = (
 				20E6DC409F066B144265A121 /* CanvasInputView.swift */,
 				0EFEB0E04AB1E88544479D54 /* KeyMonitor.swift */,
+				B9562D128AF3669D7D2CCB2B /* PointerScrubView.swift */,
 			);
 			path = Input;
 			sourceTree = "<group>";
@@ -586,6 +589,7 @@
 				988D8E2DAAD3E7E39796C290 /* SmokeTest.swift in Sources */,
 				DBC37B2DB9E2761E3E71F34F /* CanvasInputView.swift in Sources */,
 				2750C699A3202BB4CDB1CBD0 /* KeyMonitor.swift in Sources */,
+				2FB7125DC8B8B24D820E1F3A /* PointerScrubView.swift in Sources */,
 				F4B7679D7036DA0473F7B1DF /* CanvasModel.swift in Sources */,
 				3B28F68F6AF8D219299C1B15 /* LensSession.swift in Sources */,
 				AECBB52FABED5FF9D1D2EBC2 /* LibraryController.swift in Sources */,

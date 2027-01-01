@@ -153,6 +153,35 @@ enum SmokeTest {
         snapshot("6-palette-hidden", workspace: workspace)
         try check(!workspace.showsPalette && !workspace.isShowing(.scanner), "the palette can be hidden")
 
+        // Sliders: the knob comes to the pointer, then follows it finely or quickly
+        workspace.open(.scanner)
+        try await Task.sleep(for: .milliseconds(700))
+        PointerScrubView.movesPointer = false
+        guard let slider = scrubViews(in: workspace.window?.contentView).first(where: { $0.isScrubEnabled && $0.onNudge != nil })
+        else { throw Failure(description: "no slider is on screen") }
+        let track = slider.bounds.height - 13, unscrubbed = editor.captureEdit()
+        slider.press(at: CGPoint(x: slider.bounds.width * 0.6, y: track))
+        slider.finish()
+        try await Task.sleep(for: .milliseconds(300))
+        try check(editor.captureEdit() != unscrubbed, "pressing a slider changes its value")
+        try check(abs(slider.knob(slider.bounds).x - slider.bounds.width * 0.6) < 3, "the knob comes to the pointer")
+        func travel(_ step: CGFloat, _ events: Int) async throws -> CGFloat {
+            slider.press(at: CGPoint(x: slider.bounds.width * 0.3, y: track))
+            slider.finish()
+            try await Task.sleep(for: .milliseconds(200))
+            let start = slider.knob(slider.bounds).x
+            slider.press(at: CGPoint(x: start, y: track))
+            for event in 0..<events { slider.drag(dx: step, dy: 0, time: Double(event) / 120) }
+            slider.finish()
+            try await Task.sleep(for: .milliseconds(200))
+            return slider.knob(slider.bounds).x - start
+        }
+        let slow = try await travel(0.5, 120), fast = try await travel(20, 3)
+        note("60 points move the knob by \(slow) slowly and \(fast) quickly")
+        try check(slow > 2 && slow < 15 && fast > 3 * slow, "a slow drag is fine and a fast one goes far")
+        library.flush()
+        library.undo()
+
         // Scopes
         workspace.open(.film)
         canvas.pointer = CGPoint(x: 0.5, y: 0.4)
@@ -291,6 +320,11 @@ enum SmokeTest {
     private static func loaded(_ id: UUID, _ library: LibraryController) async throws {
         try await wait("load") { library.loadedID == id && library.canEdit && !library.editor.isDecodingRAW }
         try check(library.index.selectedID == id, "opened \(library.selected?.name ?? "?")")
+    }
+
+    private static func scrubViews(in view: NSView?) -> [PointerScrubView] {
+        guard let view else { return [] }
+        return (view as? PointerScrubView).map { [$0] } ?? view.subviews.flatMap { scrubViews(in: $0) }
     }
 
     private static func measured(_ library: LibraryController, _ workspace: Workspace) async throws {

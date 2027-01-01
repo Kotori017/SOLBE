@@ -50,45 +50,50 @@ private struct PadHoldGesture: UIGestureRecognizerRepresentable {
 }
 
 #else
-/// Mouse and trackpad version: the pad follows the pointer from the press onwards.
-private struct PadHoldGesture: NSGestureRecognizerRepresentable {
+/// Mouse version: the marker comes to the pointer and moves as finely as the sliders do.
+private struct PadPointerOverlay: NSViewRepresentable {
+    let marker: CGPoint
+    let inset: CGFloat
     let began: () -> Void
     let moved: (CGSize) -> Void
     let ended: () -> Void
+    let reset: () -> Void
 
-    final class Coordinator {
-        var origin = CGPoint.zero
-    }
+    final class Coordinator { var total = CGSize.zero }
 
-    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {
-        Coordinator()
-    }
+    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeNSView(context: Context) -> PointerScrubView { PointerScrubView() }
 
-    func makeNSGestureRecognizer(context: Context) -> NSPressGestureRecognizer {
-        let press = NSPressGestureRecognizer()
-        press.minimumPressDuration = 0.05
-        press.allowableMovement = 10_000
-        return press
-    }
-
-    func handleNSGestureRecognizerAction(_ press: NSPressGestureRecognizer, context: Context) {
-        let point = context.converter.localLocation
-        switch press.state {
-        case .began:
-            context.coordinator.origin = point
-            began()
-            DarkroomHaptics.tick()
-        case .changed:
-            let origin = context.coordinator.origin
-            moved(CGSize(width: point.x - origin.x, height: point.y - origin.y))
-        case .ended, .cancelled, .failed:
-            ended()
-        default:
-            break
+    func updateNSView(_ view: PointerScrubView, context: Context) {
+        let marker = marker, inset = inset, moved = moved, began = began, coordinator = context.coordinator
+        view.isScrubEnabled = context.environment.isEnabled
+        view.knob = { _ in marker }
+        view.knobArea = { $0.insetBy(dx: inset, dy: inset) }
+        view.onBegin = { coordinator.total = .zero; began() }
+        view.onMove = { delta in
+            coordinator.total.width += delta.width
+            coordinator.total.height += delta.height
+            moved(coordinator.total)
         }
+        view.onEnd = ended
+        view.onReset = reset
     }
 }
 #endif
+
+private extension View {
+    /// `moved` receives the distance from where the drag began.
+    @ViewBuilder
+    func padGesture(marker: CGPoint, inset: CGFloat, began: @escaping () -> Void, moved: @escaping (CGSize) -> Void,
+                    ended: @escaping () -> Void, reset: @escaping () -> Void) -> some View {
+        #if canImport(UIKit)
+        gesture(PadHoldGesture(began: began, moved: moved, ended: ended))
+            .simultaneousGesture(TapGesture(count: 2).onEnded(reset))
+        #else
+        overlay { PadPointerOverlay(marker: marker, inset: inset, began: began, moved: moved, ended: ended, reset: reset) }
+        #endif
+    }
+}
 
 private struct PadMarker: View {
     let vertical: String
@@ -205,7 +210,8 @@ struct GammaPadView: View {
                               dragging: dragging)
                 }
                 .contentShape(Rectangle())
-                .gesture(PadHoldGesture(
+                .padGesture(
+                    marker: CGPoint(x: 10 + w * position(horizontal), y: 10 + h * (1 - position(vertical))), inset: 10,
                     began: { startValues = (vertical, horizontal); onEditing(true) },
                     moved: { translation in
                         guard let start = startValues else { return }
@@ -216,13 +222,13 @@ struct GammaPadView: View {
                         guard startValues != nil else { return }
                         startValues = nil
                         onEditing(false)
+                    },
+                    reset: {
+                        DarkroomHaptics.detent()
+                        vertical = 1
+                        horizontal = 1
                     }
-                ))
-                .simultaneousGesture(TapGesture(count: 2).onEnded {
-                    DarkroomHaptics.detent()
-                    vertical = 1
-                    horizontal = 1
-                })
+                )
             }
             .aspectRatio(1.12, contentMode: .fit)
             .background(Color(red: 0.055, green: 0.055, blue: 0.060))
@@ -351,7 +357,8 @@ struct DichroicColorPadView: View {
                               point: CGPoint(x: dotX, y: dotY), dragging: isDragging)
                 }
                 .contentShape(Rectangle())
-                .gesture(PadHoldGesture(
+                .padGesture(
+                    marker: CGPoint(x: dotX, y: dotY), inset: 0,
                     began: { startValues = (yShift, mShift); onEditing(true) },
                     moved: { translation in
                         guard let start = startValues else { return }
@@ -368,10 +375,8 @@ struct DichroicColorPadView: View {
                         guard startValues != nil else { return }
                         startValues = nil
                         onEditing(false)
-                    }
-                ))
-                .simultaneousGesture(
-                    TapGesture(count: 2).onEnded {
+                    },
+                    reset: {
                         DarkroomHaptics.detent()
                         withAnimation(.easeOut(duration: 0.15)) {
                             yShift = 0.0

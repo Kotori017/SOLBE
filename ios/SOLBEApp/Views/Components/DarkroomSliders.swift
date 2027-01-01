@@ -259,6 +259,7 @@ struct DarkroomSlider: View {
     private var scrubOverlay: some View {
             HorizontalScrubOverlay(
                 isEnabled: isEnabled,
+                knobPosition: normalizedPosition(for: value),
                 onBegin: {
                     let position = normalizedPosition(for: value)
                     scrubAccumulator = positionMapping == nil
@@ -371,6 +372,8 @@ struct DarkroomSlider: View {
 /// scroll immediately with zero snagging, while horizontal swipes scrub smoothly and relatively.
 private struct HorizontalScrubOverlay: UIViewRepresentable {
     var isEnabled: Bool
+    /// Mac only; unused here.
+    var knobPosition: Double
     var onBegin: () -> Void
     var onIncrementalDelta: (CGFloat, CGFloat) -> Void
     var onEnd: () -> Void
@@ -487,23 +490,10 @@ private struct HorizontalScrubOverlay: UIViewRepresentable {
 }
 
 #else
-/// The slider under the pointer, for nudging with the arrow keys.
-@MainActor
-enum SliderUnderPointer {
-    fileprivate static weak var view: ScrubTrackingView?
-
-    /// Returns false when no slider is under the pointer.
-    static func nudge(_ direction: Double, isLarge: Bool) -> Bool {
-        guard let view, view.isScrubEnabled, view.window?.isKeyWindow == true else { return false }
-        view.onNudge(direction, isLarge)
-        return true
-    }
-}
-
-/// Mouse version of the scrub overlay: drag to change, double-click to reset, click the number to type.
-/// Scroll events are not handled here, so they reach the enclosing scroll view.
+/// Mouse version: press or drag the track, double-click to reset, click the number to type.
 private struct HorizontalScrubOverlay: NSViewRepresentable {
     var isEnabled: Bool
+    var knobPosition: Double
     var onBegin: () -> Void
     var onIncrementalDelta: (CGFloat, CGFloat) -> Void
     var onEnd: () -> Void
@@ -511,78 +501,21 @@ private struct HorizontalScrubOverlay: NSViewRepresentable {
     var onEditValue: () -> Void
     var onNudge: (Double, Bool) -> Void
 
-    func makeNSView(context: Context) -> ScrubTrackingView { ScrubTrackingView() }
+    func makeNSView(context: Context) -> PointerScrubView { PointerScrubView() }
 
-    func updateNSView(_ view: ScrubTrackingView, context: Context) {
+    func updateNSView(_ view: PointerScrubView, context: Context) {
+        let position = CGFloat(knobPosition)
         view.isScrubEnabled = isEnabled
+        view.labelHeight = 18
+        // The track is the lowest 22 points, above 2 points of padding.
+        view.knob = { CGPoint(x: 4 + position * max($0.width - 8, 1), y: $0.height - 13) }
+        view.knobArea = { CGRect(x: 4, y: $0.height - 13, width: max($0.width - 8, 1), height: 0) }
         view.onBegin = onBegin
-        view.onIncrementalDelta = onIncrementalDelta
+        view.onMove = { [weak view] delta in onIncrementalDelta(delta.width, view?.bounds.width ?? 0) }
         view.onEnd = onEnd
-        view.onDoubleTap = onDoubleTap
+        view.onReset = onDoubleTap
         view.onEditValue = onEditValue
         view.onNudge = onNudge
-    }
-}
-
-fileprivate final class ScrubTrackingView: NSView {
-    var isScrubEnabled = true
-    var onBegin: () -> Void = {}
-    var onIncrementalDelta: (CGFloat, CGFloat) -> Void = { _, _ in }
-    var onEnd: () -> Void = {}
-    var onDoubleTap: () -> Void = {}
-    var onEditValue: () -> Void = {}
-    var onNudge: (Double, Bool) -> Void = { _, _ in }
-
-    private var lastX: CGFloat = 0
-    private var isScrubbing = false
-
-    override var isFlipped: Bool { true }
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        trackingAreas.forEach(removeTrackingArea)
-        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
-                                       owner: self))
-    }
-
-    override func mouseEntered(with event: NSEvent) { SliderUnderPointer.view = self }
-
-    override func mouseExited(with event: NSEvent) {
-        if SliderUnderPointer.view === self { SliderUnderPointer.view = nil }
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        window?.makeFirstResponder(nil)
-        lastX = convert(event.locationInWindow, from: nil).x
-        isScrubbing = false
-    }
-
-    override func mouseDragged(with event: NSEvent) {
-        guard isScrubEnabled else { return }
-        let x = convert(event.locationInWindow, from: nil).x
-        if !isScrubbing {
-            guard abs(x - lastX) > 2 else { return }
-            isScrubbing = true
-            onBegin()
-        }
-        onIncrementalDelta(x - lastX, bounds.width)
-        lastX = x
-    }
-
-    override func mouseUp(with event: NSEvent) {
-        if isScrubbing {
-            isScrubbing = false
-            onEnd()
-            return
-        }
-        guard isScrubEnabled else { return }
-        let point = convert(event.locationInWindow, from: nil)
-        if point.y < 18, point.x > bounds.width - 80 {
-            if event.clickCount == 1 { onEditValue() }
-        } else if event.clickCount == 2 {
-            onDoubleTap()
-        }
     }
 }
 #endif
