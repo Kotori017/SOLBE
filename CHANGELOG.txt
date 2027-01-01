@@ -8,6 +8,8 @@ New arrangement: photo list on the left, scopes on the right, controls side by s
 Palette without scrolling: up to four sliders in a column, pages for the rest, wheels for print and scanner color and gamma, and one card for the chosen film or paper that opens the list.
 Sliders and wheels: the knob comes to the pointer and moves finely when dragged slowly, up to 10 % as far as the hand when dragged fast.
 Faster on the Mac: the preview follows a moving slider instead of waiting for it to rest, print and scanner changes reuse the developed film, large previews use a smaller draft while a setting moves, and neighbouring photos are decoded ahead. The finished picture is the same as before.
+Faster exports on the Mac: each grain of the film is worked out once, the RAW is read while the export sheet is open, and PNG files are compressed on all cores. TIFF files are written without compression, which makes them about a tenth larger. The pictures are the same.
+RAW exposure follows the slider by brightening the decoded picture; the RAW is read again when the slider rests.
 Added scopes, two at a time: histogram, waveform, parade, vectorscope and CIE chromaticity.
 Merged SOLBE 1.0.5. Saved edits of digital scans keep their white and black point corrections;
 a custom white or black level from before is replaced by the automatic one.

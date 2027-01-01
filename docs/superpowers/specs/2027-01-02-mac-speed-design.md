@@ -15,7 +15,18 @@ there: the preview waited 55 ms (RAW settings 120 ms) for a slider to rest, so n
   Mac), and only while nothing is being edited.
 - Shared: the DNG profile, saturation and vibrance pass uses all cores. Its result is the same.
 
+**RAW exposure.** Reading a RAW takes about 0.3 s at any preview size. Exposure only multiplies linear light, so while
+it moves the last decode is scaled (`LivePreview.Light`), and the real decode follows when the slider rests.
+
+**Exports (Mac only)**
+- Grain: `dye_cloud_place_kernel` places every dye cloud once and `dye_cloud_gather_kernel` adds them up per pixel. The
+  iPhone keeps the one-step kernel, which needs up to 256 MB less memory.
+- `ExportAhead`: the full-size decode starts when the export sheet opens and is kept until it closes. It is skipped when
+  it would take more than a sixteenth of the memory.
+- 16-bit TIFF is uncompressed: ZIP took 13 to 16 s for 24 megapixels and saved a tenth. `ParallelPNG` compresses on all cores.
+
 **Checks**
+- `FastExportTests`: the two ways of adding grain agree to 1e-6; TIFF and PNG files keep pixels, profile and metadata.
 - `DevelopedFilmCacheTests`: pictures from the kept film equal pictures from scratch, value for value.
 - Smoke test: after dragging, the preview has its full size and the same pixels as a render from scratch; a photo
   opened ahead looks the same and keeps its edit.
