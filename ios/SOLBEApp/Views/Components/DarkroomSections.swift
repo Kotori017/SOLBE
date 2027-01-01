@@ -52,6 +52,7 @@ struct DarkroomSection<Content: View>: View {
                     .frame(height: PaletteMetrics.header, alignment: .top)
                     ForEach(rows[part]) { row in
                         row
+                            .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .frame(minHeight: row.containerValues.rowHeight, alignment: .top)
                     }

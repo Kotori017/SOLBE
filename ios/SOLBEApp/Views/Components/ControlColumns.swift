@@ -121,7 +121,7 @@ struct CardStrip<Content: View>: View {
 @MainActor
 @Observable
 final class PalettePager {
-    var tab = ""
+    var tab = "" { didSet { tallest = 0 } }
     private var pages: [String: Int] = [:]
     fileprivate(set) var count = 1
     /// Height of the highest column on screen, for the smoke test.
@@ -129,7 +129,10 @@ final class PalettePager {
 
     var page: Int {
         get { min(pages[tab] ?? 0, count - 1) }
-        set { pages[tab] = min(max(newValue, 0), count - 1) }
+        set {
+            tallest = 0
+            pages[tab] = min(max(newValue, 0), count - 1)
+        }
     }
 
     /// After the last page comes the first.
@@ -166,7 +169,6 @@ private struct PalettePages: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onChange(of: pages.count, initial: true) { _, count in pager.count = count }
-        .onChange(of: pager.page, initial: true) { pager.tallest = 0 }
     }
 }
 

@@ -321,15 +321,16 @@ enum SmokeTest {
 
     /// Shows every page of a tab and checks that nothing is cut off.
     private static func pages(_ group: PaletteGroup, _ workspace: Workspace, name: String? = nil) async throws {
+        workspace.open(workspace.group == .raw ? .film : .raw)
+        try await Task.sleep(for: .milliseconds(200))
         workspace.open(group)
-        workspace.pager.page = 0
         try await Task.sleep(for: .milliseconds(600))
         for page in 1...workspace.pager.count {
             let room = workspace.paletteHeight - PaletteView.tabHeight - 18
             snapshot("4-\(name ?? group.rawValue)-\(page)", workspace: workspace)
             note("\(group.rawValue) page \(page) of \(workspace.pager.count): \(workspace.pager.tallest) of \(room) points")
             try check(workspace.pager.tallest > 0 && workspace.pager.tallest <= room, "\(group.rawValue) page \(page) fits")
-            workspace.press(group)
+            if workspace.pager.count > 1 { workspace.press(group) }
             try await Task.sleep(for: .milliseconds(500))
         }
     }
