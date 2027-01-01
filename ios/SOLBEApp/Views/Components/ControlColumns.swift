@@ -156,7 +156,13 @@ private struct PalettePages: View {
                 VStack(alignment: .leading, spacing: PaletteMetrics.gap) {
                     ForEach(column.blocks, id: \.self) { blocks[$0] }
                 }
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { pager.tallest = max(pager.tallest, $0) }
+                .background {
+                    GeometryReader { geo in
+                        Color.clear.onChange(of: geo.size.height, initial: true) { _, height in
+                            pager.tallest = max(pager.tallest, height)
+                        }
+                    }
+                }
                 .padding(.horizontal, PaletteMetrics.margin)
                 .frame(width: pitch * CGFloat(column.span), height: size.height, alignment: .topLeading)
                 .overlay(alignment: .leading) {
