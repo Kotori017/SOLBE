@@ -141,13 +141,18 @@ struct ScannerTabView: View {
                     viewModel.params = updated
                 }
                 #if os(macOS)
+                .help(Text(params.io.scanFilm
+                           ? LocalizedStringKey("Direct scans require a scanner. None is available for prints.") : ""))
+                #endif
+                #if os(macOS)
                 outputColorSpace
                 #endif
+                #if os(iOS)
                 if params.io.scanFilm {
                     Text("Direct scans require a scanner. None is available for prints.")
                         .font(DarkroomFont.note).foregroundStyle(DarkroomTheme.textSecondary)
-                        .paletteRow(16)
                 }
+                #endif
             }
 
             #if os(iOS)
