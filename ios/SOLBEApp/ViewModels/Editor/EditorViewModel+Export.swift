@@ -378,6 +378,34 @@ extension EditorViewModel {
         return (data, width, height)
     }
 
+    /// The RAW settings of an export, without what is applied after the decode.
+    internal var exportDecodeParams: ProRAWDecodeParams {
+        let params = effectiveProRAWParams(forBypass: bypassFilmSimulation)
+        return rawProfileApplier(for: params)?.decodeParams(params) ?? params
+    }
+
+    // Policy:
+    // - Stacked RAW (ProRAW / LinearRaw DNG): default is RAW 8 for both preview and export.
+    // - Non-stacked Bayer RAW: upgrades to RAW 9 on export only when a same-family RAW 9 decoder exists
+    //   (never crosses from a camera-native profile such as "7" to generic "9.dng").
+    // - Explicit user override in Photo Info (`decoderVersion != nil`) is respected for both.
+    internal var exportsWithRAW9: Bool {
+        guard sourceKind.isRAW else { return false }
+        if let explicit = effectiveProRAWParams(forBypass: bypassFilmSimulation).decoderVersion, !explicit.isEmpty {
+            return ProRAWDecoder.isRAW9Version(explicit)
+        }
+        return isAutoRAW9ExportActive
+    }
+
+    nonisolated static func exportDecodeLongEdge(
+        width: Int, height: Int, lensActive: Bool, memorySafetyEnabled: Bool
+    ) -> Int? {
+        guard memorySafetyEnabled else { return nil }
+        let memoryLongEdge = exportLongEdgeLimit(nativeWidth: width, nativeHeight: height, lensActive: lensActive)
+        let bandLongEdge = lensActive ? OpticalBokehRenderer.edgeBandExportLongEdge(width: width, height: height) : nil
+        return [memoryLongEdge, bandLongEdge].compactMap { $0 }.min()
+    }
+
     internal func exportFullResolutionData(
         format: ExportFormat,
         colorSpace: ExportColorSpace,
@@ -424,7 +452,7 @@ extension EditorViewModel {
         let bypassFilm = bypassFilmSimulation
         let currentDecodeParams = effectiveProRAWParams(forBypass: bypassFilm)
         let dngApplier = rawProfileApplier(for: currentDecodeParams)
-        let rawParams = dngApplier?.decodeParams(currentDecodeParams) ?? currentDecodeParams
+        let rawParams = exportDecodeParams
         let currentOpticalEXIF = opticalEXIF
         let currentRevision = sourceRevision
         let reusableDepthKey = cachedDepthKey
@@ -439,18 +467,11 @@ extension EditorViewModel {
             : nil
         let isRAWExport = sourceKind.isRAW
         let exportDecoderLabel = exportRAWDecoderVersion.map { ProRAWDecoder.displayName(forDecoderVersion: $0) }
-        // Policy:
-        // - Stacked RAW (ProRAW / LinearRaw DNG): default is RAW 8 for both preview and export.
-        // - Non-stacked Bayer RAW: upgrades to RAW 9 on export only when a same-family RAW 9 decoder exists
-        //   (never crosses from a camera-native profile such as "7" to generic "9.dng").
-        // - Explicit user override in Photo Info (`decoderVersion != nil`) is respected for both.
-        let wantsRAW9OnExport: Bool = {
-            guard isRAWExport else { return false }
-            if let explicit = currentDecodeParams.decoderVersion, !explicit.isEmpty {
-                return ProRAWDecoder.isRAW9Version(explicit)
-            }
-            return isAutoRAW9ExportActive
-        }()
+        let wantsRAW9OnExport = exportsWithRAW9
+        #if os(macOS)
+        let ahead = exportAhead
+        let sourceID = committedSourceID
+        #endif
 
         let generation = exportGeneration
         let reportProgress: @Sendable (Double, String) -> Void = { [weak self] value, stage in
@@ -510,17 +531,9 @@ extension EditorViewModel {
                     LensEmulationEngine.shared.releaseTransientGPUCache()
                 }
 
-                let memoryLongEdge = memorySafetyEnabled
-                    ? Self.exportLongEdgeLimit(
-                        nativeWidth: nativeW,
-                        nativeHeight: nativeH,
-                        lensActive: currentLensSettings.isActive
-                    )
-                    : nil
-                let bandLongEdge = currentLensSettings.isActive && memorySafetyEnabled
-                    ? OpticalBokehRenderer.edgeBandExportLongEdge(width: nativeW, height: nativeH)
-                    : nil
-                let maxLongEdge = [memoryLongEdge, bandLongEdge].compactMap { $0 }.min()
+                let maxLongEdge = Self.exportDecodeLongEdge(width: nativeW, height: nativeH,
+                                                            lensActive: currentLensSettings.isActive,
+                                                            memorySafetyEnabled: memorySafetyEnabled)
 
                 var preferLatestDecoder = wantsRAW9OnExport
                 if isRAWExport && wantsRAW9OnExport {
@@ -566,8 +579,15 @@ extension EditorViewModel {
 
                 if let gpuDevice {
                     // GPU-Direct zero-copy pipeline: RAW MTLTexture -> Bokeh MTLTexture -> Film MTLTexture -> HW Encode.
+                    #if os(macOS)
+                    let early = await ahead?.decoded(sourceID: sourceID, params: rawParams, longEdge: maxLongEdge,
+                                                     prefersLatestDecoder: preferLatestDecoder)
+                    try Task.checkCancellation()
+                    #else
+                    let early: DecodedTextureResult? = nil
+                    #endif
                     let (sourceTexture, sourceMetadata): (MTLTexture, ImageMetadata) = try autoreleasepool {
-                        let decoded = try Self.decodeToTexture(
+                        let decoded = try early ?? Self.decodeToTexture(
                             source: source,
                             params: rawParams,
                             device: gpuDevice,

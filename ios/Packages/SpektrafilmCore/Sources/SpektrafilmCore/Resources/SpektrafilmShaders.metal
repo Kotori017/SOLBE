@@ -1011,6 +1011,95 @@ kernel void dye_cloud_grain_layer_kernel(
     texAccumOut.write(float4(baseAccum + noise, 1.0f), pix);
 }
 
+// The same picture in two steps: each cloud is placed and sized once, then every pixel reads the clouds around
+// it. In the kernel above each pixel works out all of its neighbours' clouds again. One crystal per cell only.
+struct DyeCloudGrid {
+    int2 origin;
+    uint2 size;
+};
+
+kernel void dye_cloud_place_kernel(
+    texture2d<float, access::read> texDensityCMY [[texture(0)]],
+    constant DyeCloudGrainParams& p [[buffer(0)]],
+    constant DyeCloudGrid& grid [[buffer(1)]],
+    device packed_float3* clouds [[buffer(2)]],
+    uint3 gid [[thread_position_in_grid]]
+) {
+    if (gid.x >= grid.size.x || gid.y >= grid.size.y || gid.z >= 3u) return;
+    uint ch = gid.z;
+    int bx = grid.origin.x + int(gid.x);
+    int by = grid.origin.y + int(gid.y);
+    uint baseRng = rng_init(uint(bx + 1048576), uint(by + 1048576), ch, p.sublayerIndex, p.seedSalt);
+    uint rng = pcg_hash(baseRng ^ 0x9E3779B9u);
+    float ex = (float(bx) + rng_uniform(rng)) * p.cellUM;
+    float ey = (float(by) + rng_uniform(rng)) * p.cellUM;
+    float uAccept = rng_uniform(rng);
+
+    float invPixelSize = 1.0f / max(p.pixelSizeUM, 1e-6f);
+    float2 sampleCoord = float2(ex * invPixelSize - 0.5f, ey * invPixelSize - 0.5f);
+    float3 dSample = sample_bilinear_clamp(texDensityCMY, sampleCoord, texDensityCMY.get_width(), texDensityCMY.get_height());
+    float prob = dye_cloud_layer_prob(dSample[ch], p.capLo[ch], p.capWidth[ch]);
+
+    float sMult = 0.0f; // no cloud here
+    if (uAccept < prob) {
+        sMult = 1.0f;
+        if (p.sizeSigmaLnR > 0.0f) {
+            uint sizeRng = (pcg_hash(rng) ^ 0xA5A5A5A5u) | 1u;
+            float z = rng_normal(sizeRng);
+            sMult = clamp(exp(p.sizeSigmaLnR * z - 0.5f * p.sizeSigmaLnR * p.sizeSigmaLnR), p.sizeMinMult, p.sizeMaxMult);
+        }
+    }
+    clouds[(ch * grid.size.y + gid.y) * grid.size.x + gid.x] = packed_float3(ex, ey, sMult);
+}
+
+kernel void dye_cloud_gather_kernel(
+    texture2d<float, access::read> texExpectedBlurred [[texture(1)]],
+    texture2d<float, access::read> texAccumIn [[texture(2)]],
+    texture2d<float, access::write> texAccumOut [[texture(3)]],
+    constant DyeCloudGrainParams& p [[buffer(0)]],
+    constant DyeCloudGrid& grid [[buffer(1)]],
+    device const packed_float3* clouds [[buffer(2)]],
+    uint2 gid [[thread_position_in_grid]]
+) {
+    uint2 pix = uint2(gid.x, gid.y + p.yOffset);
+    if (pix.x >= texAccumOut.get_width() || gid.y >= p.stripHeight || pix.y >= texAccumOut.get_height()) return;
+
+    float3 baseAccum = (p.isFirstLayer != 0u) ? float3(0.0f) : texAccumIn.read(pix).xyz;
+    float invPixelArea = 1.0f / max(p.pixelSizeUM * p.pixelSizeUM, 1e-12f);
+    float2 lo = float2(pix) * p.pixelSizeUM;
+    float2 hi = lo + p.pixelSizeUM;
+    int2 last = int2(grid.size) - 1;
+    float3 cloudSum = float3(0.0f);
+
+    for (uint ch = 0u; ch < 3u; ++ch) {
+        float chSigma = p.sigmaUM[ch];
+        float maxCut = p.cutoffSigmas * chSigma * max(p.sizeMaxMult, 1.0f);
+        int2 from = clamp(int2(floor((lo - maxCut) / p.cellUM)) - grid.origin, int2(0), last);
+        int2 to = clamp(int2(floor((hi + maxCut) / p.cellUM)) - grid.origin, int2(0), last);
+        float chAcc = 0.0f;
+        for (int by = from.y; by <= to.y; ++by) {
+            device const packed_float3* row = clouds + (ch * grid.size.y + uint(by)) * grid.size.x;
+            for (int bx = from.x; bx <= to.x; ++bx) {
+                float3 cloud = float3(row[bx]);
+                float sMult = cloud.z;
+                float sigK = chSigma * sMult;
+                float cutK = p.cutoffSigmas * sigK;
+                float2 a0 = max(lo - cloud.xy, -cutK);
+                float2 a1 = min(hi - cloud.xy, cutK);
+                if (sMult <= 0.0f || a1.x <= a0.x || a1.y <= a0.y) continue;
+                float invSqrt2SigK = 0.7071067811865475f / max(sigK, 1e-6f);
+                float ix = (erf_approx(a1.x * invSqrt2SigK) - erf_approx(a0.x * invSqrt2SigK)) * p.invErfCutoff;
+                float iy = (erf_approx(a1.y * invSqrt2SigK) - erf_approx(a0.y * invSqrt2SigK)) * p.invErfCutoff;
+                chAcc += p.eventMass[ch] * (sMult * sMult) * (ix * iy * invPixelArea);
+            }
+        }
+        cloudSum[ch] = chAcc;
+    }
+
+    float3 expected = texExpectedBlurred.read(pix).xyz;
+    texAccumOut.write(float4(baseAccum + (cloudSum - expected), 1.0f), pix);
+}
+
 struct DyeCloudGaussPostDirParams {
     float3 capLo;
     float3 capWidth;

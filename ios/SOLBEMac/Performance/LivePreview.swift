@@ -1,3 +1,4 @@
+import Accelerate
 import Foundation
 import SpektrafilmCore
 
@@ -42,6 +43,52 @@ final class LivePreview {
     /// Changes with every new lens picture.
     var bokehRevision = 0
 
+    /// A decoded preview that is made lighter or darker while the exposure moves, instead of reading the RAW again.
+    struct Light: Sendable {
+        let sourceID: Int
+        let params: ProRAWDecodeParams
+        let isDisplayP3: Bool
+        var decoded: DecodedImageResult
+
+        func matches(_ other: ProRAWDecodeParams, sourceID: Int, isDisplayP3: Bool) -> Bool {
+            var same = other
+            same.exposureEV = params.exposureEV
+            return same == params && sourceID == self.sourceID && isDisplayP3 == self.isDisplayP3
+        }
+
+        /// Exposure multiplies linear light. The real decode that follows when the slider rests can differ by a
+        /// percent or so, and in highlights that the decoder rolls off.
+        func exposed(to ev: Double) -> DecodedImageResult {
+            var gain = Float(pow(2, ev - params.exposureEV))
+            let input = decoded.buffer
+            let data = [Float](unsafeUninitializedCapacity: input.data.count) { out, count in
+                vDSP_vsmul(input.data, 1, &gain, out.baseAddress!, 1, vDSP_Length(input.data.count))
+                count = input.data.count
+            }
+            return Self.replacing(ImageBuffer(width: input.width, height: input.height, channels: input.channels, data: data), in: decoded)
+        }
+
+        func draft() -> Light {
+            var copy = self
+            copy.decoded = Self.replacing(LivePreview.makeDraft(decoded.buffer), in: decoded)
+            return copy
+        }
+
+        private static func replacing(_ buffer: ImageBuffer, in old: DecodedImageResult) -> DecodedImageResult {
+            DecodedImageResult(
+                buffer: buffer, kind: old.kind, inputColorSpace: old.inputColorSpace,
+                inputCCTFDecoding: old.inputCCTFDecoding, metadata: old.metadata,
+                asShotTemperature: old.asShotTemperature, asShotTint: old.asShotTint,
+                nativeWidth: old.nativeWidth, nativeHeight: old.nativeHeight,
+                isLocalToneMapSupported: old.isLocalToneMapSupported, decoderVersion: old.decoderVersion,
+                supportedDecoderVersions: old.supportedDecoderVersions
+            )
+        }
+    }
+    var light: Light?
+    /// The preview input is a draft, not a full-size decode.
+    var hasDraftInput = false
+
     var stageTimings: [String: Double] = [:]
     private var nextID = 0
     /// Seconds per megapixel of the last full-size previews, with and without developing the film again.
@@ -51,6 +98,7 @@ final class LivePreview {
 
     func inputChanged() {
         inputRevision += 1
+        hasDraftInput = false
         draftInput = nil
         draftBokehKey = nil
         draftBokeh = nil
@@ -79,6 +127,12 @@ final class LivePreview {
               max(input.width, input.height) > Self.draftLongEdge * 5 / 4 else { return false }
         guard let cost = fullSizeCosts[needsFilm(editor)] else { return true }
         return cost * Double(input.pixelCount) / 1e6 > Self.smoothSeconds
+    }
+
+    nonisolated static func makeDraftWidth(_ input: ImageBuffer) -> Int {
+        let longEdge = max(input.width, input.height)
+        return longEdge <= draftLongEdge ? input.width
+            : max(1, Int((Double(input.width) * Double(draftLongEdge) / Double(longEdge)).rounded()))
     }
 
     nonisolated static func makeDraft(_ input: ImageBuffer) -> ImageBuffer {
@@ -166,7 +220,7 @@ extension EditorViewModel {
         live.finishDecodeTask = nil
         // Downloading a RAW model can take long, so that one is replaced instead of waited for.
         if let run = live.decode, run.sourceID == committedSourceID, decodeTask?.isCancelled == false,
-           !isDownloadingRAWResources {
+           !isDownloadingRAWResources, run.isDraft || !isGradual || !canMoveLight {
             live.wantsDecode = true
             live.wantsResources = live.wantsResources || ensureResources
             return
@@ -176,12 +230,43 @@ extension EditorViewModel {
 
     /// Saturation and vibrance only rework the decoded picture, which is fast at full size.
     private var needsDraftDecode: Bool {
+        if canMoveLight { return true }
         guard previewLongEdge > LivePreview.draftLongEdge * 5 / 4 else { return false }
         let params = effectiveProRAWParams(forBypass: bypassFilmSimulation)
         guard params != decodedProRAWParams else { return false }
         guard let base = previewDNGBase, base.longEdge == previewLongEdge,
               let applier = rawProfileApplier(for: params) else { return true }
         return applier.decodeParams(params) != base.params
+    }
+
+    /// Only the exposure differs from a decode that is at hand.
+    private var canMoveLight: Bool {
+        let params = effectiveProRAWParams(forBypass: bypassFilmSimulation)
+        guard live.hasDraftInput || params.exposureEV != decodedProRAWParams.exposureEV else { return false }
+        let applier = rawProfileApplier(for: params)
+        return movableLight(for: applier?.decodeParams(params) ?? params, isDisplayP3: applier != nil) != nil
+    }
+
+    func movableLight(for params: ProRAWDecodeParams, isDisplayP3: Bool) -> LivePreview.Light? {
+        if let light = live.light, light.matches(params, sourceID: committedSourceID, isDisplayP3: isDisplayP3) { return light }
+        guard !live.hasDraftInput, decodedBypassFilm == bypassFilmSimulation, let input = previewInputBuffer else { return nil }
+        let light: LivePreview.Light
+        if isDisplayP3 {
+            guard let base = previewDNGBase else { return nil }
+            light = LivePreview.Light(sourceID: committedSourceID, params: base.params, isDisplayP3: true, decoded: base.decoded)
+        } else {
+            guard previewDNGBase == nil, !sourceInputCCTFDecoding else { return nil }
+            light = LivePreview.Light(
+                sourceID: committedSourceID, params: decodedProRAWParams, isDisplayP3: false,
+                decoded: DecodedImageResult(
+                    buffer: input, kind: .standard, inputColorSpace: sourceInputColorSpace, metadata: ImageMetadata(),
+                    asShotTemperature: nil, asShotTint: nil, nativeWidth: nativeWidth, nativeHeight: nativeHeight,
+                    isLocalToneMapSupported: isLocalToneMapSupported, decoderVersion: rawDecoderVersion,
+                    supportedDecoderVersions: supportedRAWDecoderVersions
+                )
+            )
+        }
+        return light.matches(params, sourceID: committedSourceID, isDisplayP3: isDisplayP3) ? light : nil
     }
 
     private func startLiveDecode(isDraft: Bool, ensureResources: Bool) {

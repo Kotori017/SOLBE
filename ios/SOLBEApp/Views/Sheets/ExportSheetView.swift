@@ -202,9 +202,15 @@ struct ExportSheetView: View {
                 viewModel.lensSettings.persistDepthPreferences()
             }
             viewModel.scheduleExportDepthPreload()
+            #if os(macOS)
+            viewModel.prepareExport(memorySafetyEnabled: memorySafetyEnabled)
+            #endif
         }
         .onDisappear {
             viewModel.clearExportEstimateCache()
+            #if os(macOS)
+            viewModel.cancelPreparedExport()
+            #endif
         }
         .task(id: estimateTaskID) {
             isEstimatingSize = true

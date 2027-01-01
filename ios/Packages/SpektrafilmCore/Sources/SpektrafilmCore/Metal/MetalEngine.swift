@@ -33,6 +33,15 @@ public final class MetalEngine: @unchecked Sendable {
 
     internal var developedFilms: [DevelopedFilm] = []
 
+    /// Places every dye cloud once instead of once per pixel it touches. Much faster, for up to
+    /// `cloudBufferBytes` more memory while the grain is added, so only the Mac uses it.
+    #if os(macOS)
+    internal var placesCloudsOnce = true
+    #else
+    internal var placesCloudsOnce = false
+    #endif
+    internal static let cloudBufferBytes = 256 << 20
+
     internal var cachedCMaxKey: String?
     internal var cachedCMaxTexture: MTLTexture?
 

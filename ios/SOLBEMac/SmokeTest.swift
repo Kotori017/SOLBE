@@ -264,6 +264,22 @@ enum SmokeTest {
         try check(properties?[kCGImagePropertyPixelWidth] as? Int == 3000, "export has full resolution")
         try check(try Data(contentsOf: photos.appending(path: "IMG_0001.jpg")) == before, "the original is unchanged")
 
+        // An export from the sheet, which has read the photo ahead
+        func pixels(_ url: URL) -> Data? {
+            CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }?
+                .dataProvider?.data as Data?
+        }
+        for format in [ExportFormat.tiff16, .png16] {
+            let direct = try await editor.exportToTemporaryFile(format: format, colorSpace: .sRGB, quality: 0.9,
+                                                                memorySafetyEnabled: true).first.flatMap(pixels)
+            editor.prepareExport(memorySafetyEnabled: true)
+            try check(editor.exportAhead != nil, "the export sheet reads the photo ahead")
+            let prepared = try await editor.exportToTemporaryFile(format: format, colorSpace: .sRGB, quality: 0.9,
+                                                                  memorySafetyEnabled: true).first.flatMap(pixels)
+            editor.cancelPreparedExport()
+            try check(direct != nil && direct == prepared, "\(format.rawValue): the same picture when read ahead")
+        }
+
         // Missing original
         try FileManager.default.moveItem(at: photos.appending(path: "IMG_0003.jpg"),
                                          to: folder!.appending(path: "moved.jpg"))

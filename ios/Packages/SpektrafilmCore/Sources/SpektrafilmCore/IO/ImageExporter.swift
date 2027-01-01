@@ -252,6 +252,12 @@ public enum ImageExporter {
             }
         }
 
+        #if os(macOS)
+        if options.format.is16Bit {
+            return try encode16Bit(ciOut, context: ctx, width: outW, height: outH, colorSpace: dstCS,
+                                   properties: properties, format: options.format)
+        }
+        #endif
         let rect = CGRect(x: 0, y: 0, width: outW, height: outH)
         let format: CIFormat = options.format.is16Bit ? .RGBA16 : .RGBA8
         guard let cgImage = ctx.createCGImage(ciOut, from: rect, format: format, colorSpace: dstCS) else {
@@ -259,6 +265,56 @@ public enum ImageExporter {
         }
         return try encodeCGImage(cgImage, properties: properties, format: options.format)
     }
+
+    #if os(macOS)
+    /// 16-bit RGB without the unused alpha channel. PNG files are compressed on all cores.
+    private static func encode16Bit(
+        _ image: CIImage, context: CIContext, width: Int, height: Int, colorSpace: CGColorSpace,
+        properties: [String: Any], format: ExportFormat
+    ) throws -> Data {
+        let rowBytes = width * 6
+        guard let pixels = NSMutableData(length: rowBytes * height) else { throw ImageExporterError.failedToCreateCGImage }
+        nonisolated(unsafe) let rgb = pixels.mutableBytes.assumingMemoryBound(to: UInt16.self)
+        // In bands, so that the copy with an alpha channel stays small.
+        let bandRows = min(height, 512)
+        var rgba = [UInt16](repeating: 0, count: width * bandRows * 4)
+        for top in stride(from: 0, to: height, by: bandRows) {
+            let rows = min(bandRows, height - top)
+            rgba.withUnsafeMutableBytes { buffer in
+                autoreleasepool {
+                    context.render(image, toBitmap: buffer.baseAddress!, rowBytes: width * 8,
+                                   bounds: CGRect(x: 0, y: height - top - rows, width: width, height: rows),
+                                   format: .RGBA16, colorSpace: colorSpace)
+                }
+                nonisolated(unsafe) let source = buffer.baseAddress!.assumingMemoryBound(to: UInt16.self)
+                DispatchQueue.concurrentPerform(iterations: rows) { y in
+                    let from = source + y * width * 4, to = rgb + (top + y) * width * 3
+                    for x in 0..<width {
+                        to[x * 3] = from[x * 4]
+                        to[x * 3 + 1] = from[x * 4 + 1]
+                        to[x * 3 + 2] = from[x * 4 + 2]
+                    }
+                }
+            }
+        }
+
+        func cgImage(_ data: NSMutableData, width: Int, height: Int) throws -> CGImage {
+            guard let provider = CGDataProvider(data: data as CFData),
+                  let image = CGImage(
+                      width: width, height: height, bitsPerComponent: 16, bitsPerPixel: 48, bytesPerRow: width * 6,
+                      space: colorSpace,
+                      bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue | CGImageByteOrderInfo.order16Little.rawValue),
+                      provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent
+                  ) else { throw ImageExporterError.failedToCreateCGImage }
+            return image
+        }
+        if format == .png16, let small = NSMutableData(length: 8 * 8 * 6) {
+            let template = try encodeCGImage(cgImage(small, width: 8, height: 8), properties: properties, format: format)
+            if let png = ParallelPNG.encode(pixels: rgb, width: width, height: height, template: template) { return png }
+        }
+        return try encodeCGImage(cgImage(pixels, width: width, height: height), properties: properties, format: format)
+    }
+    #endif
 
     private static func encodeCGImage(
         _ cgImage: CGImage,
@@ -541,8 +597,13 @@ public enum ImageExporter {
         tiff[kCGImagePropertyTIFFSoftware as String] = softwareIdentifier
         tiff[kCGImagePropertyTIFFDateTime as String] = nowString
         if options.format == .tiff16 {
+            #if os(macOS)
+            // ZIP takes ImageIO over ten seconds for 24 megapixels and saves about a tenth of the size.
+            tiff[kCGImagePropertyTIFFCompression as String] = 1
+            #else
             // LZW/ZIP lossless compression for 16-bit TIFF.
             tiff[kCGImagePropertyTIFFCompression as String] = 8 // Adobe Deflate (ZIP)
+            #endif
         }
         props[kCGImagePropertyTIFFDictionary as String] = tiff
 

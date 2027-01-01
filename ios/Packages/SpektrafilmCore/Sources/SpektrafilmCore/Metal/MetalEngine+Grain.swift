@@ -288,7 +288,7 @@ extension MetalEngine {
             let accumIn = expCur!
             let accumOut = expNxt!
 
-            let layerStripHeight = DyeCloudGranularityCalibration.recommendedStripHeight(
+            var layerStripHeight = DyeCloudGranularityCalibration.recommendedStripHeight(
                 width: width,
                 height: height,
                 pixelSizeUM: pixelSizeUM,
@@ -298,6 +298,26 @@ extension MetalEngine {
                 targetCellLambda: targetLambda,
                 sizeMaxMult: sizeMaxMult
             )
+            // Cells that the clouds of some rows can come from, with one more on each side against rounding.
+            let reachUM = cutoffUM * max(sizeMaxMult, 1.0)
+            func cells(_ pixels: Range<Int>) -> Range<Int> {
+                let first = Int(floor((Double(pixels.lowerBound) * pixelSizeUM - reachUM) / cellUM)) - 1
+                let last = Int(floor((Double(pixels.upperBound) * pixelSizeUM + reachUM) / cellUM)) + 1
+                return first..<(last + 1)
+            }
+            func cloudBytes(rows: Range<Int>) -> Int { cells(0..<width).count * cells(rows).count * 3 * 12 }
+            var clouds: MTLBuffer?
+            if placesCloudsOnce, cellLambda.max() < 1.5 {
+                var rows = layerStripHeight
+                while rows > 16, cloudBytes(rows: 0..<rows) > Self.cloudBufferBytes { rows = max(16, rows * 3 / 4 / 8 * 8) }
+                // One more row of cells, because the count depends on where a strip begins.
+                let length = cloudBytes(rows: 0..<rows) + cells(0..<width).count * 3 * 12
+                if length <= device.maxBufferLength, let buffer = device.makeBuffer(length: length, options: .storageModePrivate) {
+                    clouds = buffer
+                    layerStripHeight = rows
+                    batch.retain(buffer)
+                }
+            }
             let flushEveryStrip = layerStripHeight < height
 
             var yOffset = 0
@@ -326,14 +346,36 @@ extension MetalEngine {
                     stripHeight: UInt32(curStripHeight),
                     seedSalt: seedSalt
                 )
-                try batch.encodeCompute { enc in
-                    enc.setComputePipelineState(grainPso)
-                    enc.setTexture(srcClean, index: 0)
-                    enc.setTexture(texExpBlurred, index: 1)
-                    enc.setTexture(accumIn, index: 2)
-                    enc.setTexture(accumOut, index: 3)
-                    enc.setBytes(&gp, length: MemoryLayout<DyeCloudGrainParamsGPU>.stride, index: 0)
-                    dispatch2D(enc, pipeline: grainPso, width: width, height: curStripHeight)
+                if let clouds {
+                    let columns = cells(0..<width), rows = cells(yOffset..<(yOffset + curStripHeight))
+                    var grid = DyeCloudGridGPU(origin: SIMD2(Int32(columns.lowerBound), Int32(rows.lowerBound)),
+                                               size: SIMD2(UInt32(columns.count), UInt32(rows.count)))
+                    let placePso = try pipeline(named: "dye_cloud_place_kernel")
+                    let gatherPso = try pipeline(named: "dye_cloud_gather_kernel")
+                    try batch.encodeCompute { enc in
+                        enc.setBytes(&gp, length: MemoryLayout<DyeCloudGrainParamsGPU>.stride, index: 0)
+                        enc.setBytes(&grid, length: MemoryLayout<DyeCloudGridGPU>.stride, index: 1)
+                        enc.setBuffer(clouds, offset: 0, index: 2)
+                        enc.setTexture(srcClean, index: 0)
+                        enc.setTexture(texExpBlurred, index: 1)
+                        enc.setTexture(accumIn, index: 2)
+                        enc.setTexture(accumOut, index: 3)
+                        enc.setComputePipelineState(placePso)
+                        enc.dispatchThreads(MTLSize(width: columns.count, height: rows.count, depth: 3),
+                                            threadsPerThreadgroup: MTLSize(width: placePso.threadExecutionWidth, height: 4, depth: 1))
+                        enc.setComputePipelineState(gatherPso)
+                        dispatch2D(enc, pipeline: gatherPso, width: width, height: curStripHeight)
+                    }
+                } else {
+                    try batch.encodeCompute { enc in
+                        enc.setComputePipelineState(grainPso)
+                        enc.setTexture(srcClean, index: 0)
+                        enc.setTexture(texExpBlurred, index: 1)
+                        enc.setTexture(accumIn, index: 2)
+                        enc.setTexture(accumOut, index: 3)
+                        enc.setBytes(&gp, length: MemoryLayout<DyeCloudGrainParamsGPU>.stride, index: 0)
+                        dispatch2D(enc, pipeline: grainPso, width: width, height: curStripHeight)
+                    }
                 }
                 yOffset += curStripHeight
                 if flushEveryStrip || (isLargeImage && yOffset >= height) {

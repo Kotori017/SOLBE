@@ -81,6 +81,11 @@ extension EditorViewModel {
         let initialAllowLatest = allowLatestRAWDecoder
         let explicitlyRequestsRAW9 = currentDecodeParams.decoderVersion.map(ProRAWDecoder.isRAW9Version) ?? false
 
+        #if os(macOS)
+        // While only the exposure moves, a decode at hand is made lighter or darker.
+        let light = isDraft ? movableLight(for: baseParams, isDisplayP3: applier != nil) : nil
+        #endif
+
         decodeTask = Task { [weak self] in
             defer { completion?() }
             if !immediate {
@@ -120,7 +125,20 @@ extension EditorViewModel {
                 // Serialize preview decodes: CIRAWFilter cannot be interrupted, so a new decode waits
                 // for the previous one and is skipped if it was cancelled in the meantime.
                 let previous = self.previewDecodeWork
+                #if os(macOS)
+                var movedLight: LivePreview.Light?
+                if let light {
+                    let draft = light.decoded.buffer.width == LivePreview.makeDraftWidth(light.decoded.buffer)
+                        ? light : try await Self.runDetached { light.draft() }
+                    self.live.light = draft
+                    movedLight = draft
+                }
+                let moved = movedLight
+                #endif
                 let work = Task.detached(priority: .userInitiated) { () throws -> DecodedImageResult in
+                    #if os(macOS)
+                    if let moved { return moved.exposed(to: baseParams.exposureEV) }
+                    #endif
                     _ = await previous?.result
                     try Task.checkCancellation()
                     if let cachedBase, cachedBase.params == baseParams, cachedBase.longEdge == maxLongEdge,
@@ -135,7 +153,14 @@ extension EditorViewModel {
                         rawInDisplayP3: applier != nil
                     )
                 }
+                #if os(macOS)
+                // The next real decode still has to wait for the last one.
+                if moved == nil { self.previewDecodeWork = work }
+                let keepsBase = moved != nil
+                #else
                 self.previewDecodeWork = work
+                let keepsBase = false
+                #endif
                 let decoded = try await withTaskCancellationHandler {
                     try await work.value
                 } onCancel: {
@@ -146,7 +171,9 @@ extension EditorViewModel {
                     try applier?.apply(to: decoded.buffer) ?? decoded.buffer
                 }
                 guard !Task.isCancelled, sourceID == self.committedSourceID else { return }
-                if applier != nil {
+                if keepsBase {
+                    // `previewDNGBase` stays the last real decode.
+                } else if applier != nil {
                     self.previewDNGBase = PreviewDNGBase(params: baseParams, longEdge: maxLongEdge,
                                                          preferLatestDecoder: resolvedUseLatest, decoded: decoded)
                 } else {
@@ -160,6 +187,10 @@ extension EditorViewModel {
                 }
                 self.decodedBypassFilm = bypassFilm
                 self.previewInputBuffer = preview
+                #if os(macOS)
+                self.live.hasDraftInput = isDraft
+                if !isDraft { self.live.light = nil }
+                #endif
                 self.decodedPreviewLongEdge = maxLongEdge
                 self.decodedProRAWParams = currentDecodeParams
                 self.cachedPreviewBokehKey = nil

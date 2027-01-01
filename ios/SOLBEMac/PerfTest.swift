@@ -112,8 +112,14 @@ enum PerfTest {
         library.select(id)
         await settled(library)
         let editor = library.editor
-        for (format, round) in [(ExportFormat.jpeg, 1), (.jpeg, 2), (.heic, 1), (.tiff16, 1), (.png16, 1)] {
+        for (format, round) in [(ExportFormat.jpeg, 1), (.jpeg, 2), (.heic, 1), (.tiff16, 1), (.png16, 1), (.jpeg, 3)] {
             try? await Task.sleep(for: .seconds(1))
+            // The last one as from the export sheet, a few seconds after it opened.
+            if round == 3 {
+                editor.prepareExport(memorySafetyEnabled: true)
+                try? await Task.sleep(for: .seconds(4))
+            }
+            defer { if round == 3 { editor.cancelPreparedExport() } }
             let start = ProcessInfo.processInfo.systemUptime
             var steps: [(String, Double)] = []
             let watcher = Task {

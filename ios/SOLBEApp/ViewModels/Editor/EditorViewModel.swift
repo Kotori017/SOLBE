@@ -330,6 +330,7 @@ final class EditorViewModel {
     }
     #if os(macOS)
     internal let live = LivePreview()
+    @ObservationIgnored internal var exportAhead: ExportAhead?
     #endif
     @ObservationIgnored internal var sourceInputColorSpace: String = "ITU-R BT.2020"
     @ObservationIgnored internal var sourceInputCCTFDecoding: Bool = false
