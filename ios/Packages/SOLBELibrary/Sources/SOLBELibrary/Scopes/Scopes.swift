@@ -95,8 +95,11 @@ public enum Scopes {
         let width = usedColumns * panels
         var light = [SIMD3<Float>](repeating: .zero, count: width * levels)
         var trace = ScopeTrace(width: width, height: levels)
-        // A level holding 4 % of a column's pixels is drawn at full brightness.
-        let gain = 1 / max(1, Float(frame.width * frame.height) / Float(usedColumns) * 0.04)
+        // A level holding 4 % of a column's pixels is drawn at full brightness. Columns can differ by one
+        // pixel in width, so each has its own gain; a shared one would draw stripes.
+        var columnWidths = [Int](repeating: 0, count: usedColumns)
+        for x in 0..<frame.width { columnWidths[x * usedColumns / frame.width] += 1 }
+        let gains = columnWidths.map { 1 / max(1, Float($0 * frame.height) * 0.04) }
         // Without separate channel colours the luma trace takes the photo's own colours.
         let usesPhotoColor = options.colorizes
 
@@ -142,7 +145,7 @@ public enum Scopes {
                 for column in 0..<usedColumns {
                     let bin = level * usedColumns + column
                     guard counts[bin] > 0 else { continue }
-                    let strength = min(1, 0.12 + (counts[bin] * gain).squareRoot())
+                    let strength = min(1, 0.12 + (counts[bin] * gains[column]).squareRoot())
                     let base = takesPhotoColor ? normalized(colors[bin]) : tint
                     light[(levels - 1 - level) * width + offset + column] += base * strength
                 }

@@ -50,6 +50,14 @@ final class ScopesTests: XCTestCase {
         }
     }
 
+    func testUnevenColumnsAreEquallyBright() {
+        let plain = frame(1000, 100) { _, y in (UInt8(y), UInt8(y), UInt8(y)) }
+        let trace = Scopes.trace(plain, options(.waveform) { $0.waveformMode = .y })
+        XCTAssertEqual(trace.width, 768)
+        let row = (255 - 50) * trace.width
+        XCTAssertEqual(Set((0..<trace.width).map { trace.pixels[(row + $0) * 4] }).count, 1)
+    }
+
     func testParadeSeparatesChannels() {
         let red = Scopes.trace(frame(64, 8) { _, _ in (255, 0, 0) }, options(.parade))
         XCTAssertEqual(red.width, 192)
