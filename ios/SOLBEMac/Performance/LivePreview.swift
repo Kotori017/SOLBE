@@ -17,6 +17,10 @@ final class LivePreview {
         let id: Int
         let sourceID: Int
         let isDraft: Bool
+        var needsFilm = true
+        var inputRevision = 0
+        var film: RuntimePhotoParams?
+        var lens = LensEmulationSettings()
     }
 
     // Rendering
@@ -35,11 +39,15 @@ final class LivePreview {
     var draftInput: ImageBuffer?
     var draftBokehKey: EditorViewModel.PreviewBokehCacheKey?
     var draftBokeh: ImageBuffer?
+    /// Changes with every new lens picture.
+    var bokehRevision = 0
 
     var stageTimings: [String: Double] = [:]
     private var nextID = 0
-    /// Seconds per megapixel of the last full-size preview.
-    private var fullSizeCost: Double?
+    /// Seconds per megapixel of the last full-size previews, with and without developing the film again.
+    private var fullSizeCosts: [Bool: Double] = [:]
+    /// What the engine keeps of the last full-size preview: its input and film settings.
+    private var developed: (input: Int, film: RuntimePhotoParams?, lens: LensEmulationSettings)?
 
     func inputChanged() {
         inputRevision += 1
@@ -53,15 +61,24 @@ final class LivePreview {
         return nextID
     }
 
-    func measured(seconds: Double, pixels: Int) {
-        guard pixels > 0 else { return }
-        fullSizeCost = seconds / (Double(pixels) / 1e6)
+    /// True when a full-size preview has to develop the film again rather than only print it.
+    func needsFilm(_ editor: EditorViewModel) -> Bool {
+        guard let developed else { return true }
+        return developed.input != inputRevision || developed.lens != editor.lensSettings
+            || developed.film != editor.params.filmingPart
     }
 
-    func needsDraft(_ input: ImageBuffer) -> Bool {
-        guard max(input.width, input.height) > Self.draftLongEdge * 5 / 4 else { return false }
-        guard let fullSizeCost else { return true }
-        return fullSizeCost * Double(input.pixelCount) / 1e6 > Self.smoothSeconds
+    func measured(_ run: Run, pixels: Int, seconds: Double) {
+        guard pixels > 0 else { return }
+        fullSizeCosts[run.needsFilm] = seconds / (Double(pixels) / 1e6)
+        developed = (run.inputRevision, run.film, run.lens)
+    }
+
+    func needsDraft(_ editor: EditorViewModel) -> Bool {
+        guard let input = editor.previewInputBuffer,
+              max(input.width, input.height) > Self.draftLongEdge * 5 / 4 else { return false }
+        guard let cost = fullSizeCosts[needsFilm(editor)] else { return true }
+        return cost * Double(input.pixelCount) / 1e6 > Self.smoothSeconds
     }
 
     nonisolated static func makeDraft(_ input: ImageBuffer) -> ImageBuffer {
@@ -79,7 +96,7 @@ extension EditorViewModel {
     func requestLiveRender(allowsOlderExposure: Bool = false, startsSharp: Bool = false) {
         live.sharpenTask?.cancel()
         live.sharpenTask = nil
-        let hasDraft = previewInputBuffer.map(live.needsDraft) ?? false
+        let hasDraft = live.needsDraft(self)
         if let run = live.render, run.sourceID == committedSourceID, renderTask?.isCancelled == false,
            run.isDraft || !hasDraft {
             live.wantsRender = true
@@ -93,12 +110,19 @@ extension EditorViewModel {
     private func startLiveRender(isDraft: Bool, allowsOlderExposure: Bool) {
         live.wantsRender = false
         live.wantsOlderExposure = false
-        let run = LivePreview.Run(id: live.makeID(), sourceID: committedSourceID, isDraft: isDraft)
+        var run = LivePreview.Run(id: live.makeID(), sourceID: committedSourceID, isDraft: isDraft)
+        if !isDraft {
+            run.needsFilm = live.needsFilm(self)
+            run.inputRevision = live.inputRevision
+            run.film = params.filmingPart
+            run.lens = lensSettings
+        }
+        let current = run
         let pixels = previewInputBuffer?.pixelCount ?? 0
         let start = ProcessInfo.processInfo.systemUptime
-        live.render = run
+        live.render = current
         let didStart = startSimulation(immediate: true, isDraft: isDraft, allowsOlderExposure: allowsOlderExposure) { [weak self] in
-            self?.liveRenderEnded(run, pixels: pixels, seconds: ProcessInfo.processInfo.systemUptime - start)
+            self?.liveRenderEnded(current, pixels: pixels, seconds: ProcessInfo.processInfo.systemUptime - start)
         }
         if !didStart {
             live.render = nil
@@ -112,7 +136,7 @@ extension EditorViewModel {
         live.render = nil
         // Cancelled from outside: a newer decode, load or export takes over.
         guard renderTask?.isCancelled == false, run.sourceID == committedSourceID else { return }
-        if !run.isDraft { live.measured(seconds: seconds, pixels: pixels) }
+        if !run.isDraft { live.measured(run, pixels: pixels, seconds: seconds) }
         if live.wantsRender {
             requestLiveRender(allowsOlderExposure: live.wantsOlderExposure)
         } else if run.isDraft {
@@ -152,7 +176,7 @@ extension EditorViewModel {
 
     /// Saturation and vibrance only rework the decoded picture, which is fast at full size.
     private var needsDraftDecode: Bool {
-        guard previewLongEdge > LivePreview.draftLongEdge * 5 / 4, sourceKind.isRAW else { return false }
+        guard previewLongEdge > LivePreview.draftLongEdge * 5 / 4 else { return false }
         let params = effectiveProRAWParams(forBypass: bypassFilmSimulation)
         guard params != decodedProRAWParams else { return false }
         guard let base = previewDNGBase, base.longEdge == previewLongEdge,

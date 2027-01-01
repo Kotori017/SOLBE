@@ -96,7 +96,7 @@ enum PerfTest {
         }
         let end = Usage.now()
         await settled(library)
-        let done = ProcessInfo.processInfo.systemUptime - end.wall
+        let done = settledAt - end.wall
         print(String(format: "[perf] %@: %.1f pictures/s, first after %.0f ms, sharp %.0f ms after the hand stops, longest stall %.0f ms, CPU %.0f %%",
                      title, Double(frames) / 1.5, (first ?? .nan) * 1000, done * 1000, longestStall * 1000,
                      (end.cpu - start.cpu) / (end.wall - start.wall) * 100))
@@ -115,6 +115,8 @@ enum PerfTest {
     }
 
     /// Until nothing has been in progress for a tenth of a second; that time is not counted.
+    private static var settledAt = 0.0
+
     private static func settled(_ library: LibraryController) async {
         var calm = 0
         let end = ProcessInfo.processInfo.systemUptime + 60
@@ -123,6 +125,7 @@ enum PerfTest {
             let isBusy = editor.isRendering || editor.isDecodingRAW || !editor.renderState.hasRenderedImage
                 || library.loadedID != library.index.selectedID
             calm = isBusy ? 0 : calm + 1
+            if calm <= 1 { settledAt = ProcessInfo.processInfo.systemUptime }
             try? await Task.sleep(for: .milliseconds(2))
         }
     }

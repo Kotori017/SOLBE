@@ -107,9 +107,12 @@ public final class MetalSimulationBackend: SimulationBackend, @unchecked Sendabl
 
     /// Same as `simulate(image:params:)`, reporting each film stage as it starts (GPU path only).
     /// Export callbacks follow completion of the preceding GPU work.
+    /// With `filmInputID`, a name for exactly these input pixels, the developed film is kept and reused while only
+    /// print or scanner settings change.
     public func simulate(
         image: ImageBuffer,
         params: RuntimePhotoParams,
+        filmInputID: String? = nil,
         stageHandler: (@Sendable (FilmSimulationStage) -> Void)?
     ) async throws -> SimulationResult {
         try Task.checkCancellation()
@@ -122,6 +125,7 @@ public final class MetalSimulationBackend: SimulationBackend, @unchecked Sendabl
                     image: image,
                     params: params,
                     grainSeedSalt: grainSeedSalt,
+                    filmInputID: filmInputID,
                     checkCancellation: { try Task.checkCancellation() },
                     stageHandler: stageHandler
                 )

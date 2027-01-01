@@ -219,7 +219,7 @@ extension EditorViewModel {
     private func decodedPreviewDidChange(isDraft: Bool) {
         #if os(macOS)
         // Show this exposure even if the slider has moved on; the next decode is already waiting.
-        requestLiveRender(allowsOlderExposure: true, startsSharp: !isDraft)
+        requestLiveRender(allowsOlderExposure: true, startsSharp: !isDraft && !live.wantsDecode)
         #else
         scheduleSimulation(immediate: true)
         #endif
@@ -261,7 +261,12 @@ extension EditorViewModel {
         let cachedBokeh: ImageBuffer? = !activeLens.isActive ? nil
             : isDraft ? (live.draftBokehKey == bokehKey ? live.draftBokeh : nil)
             : (cachedPreviewBokehKey == bokehKey ? cachedPreviewBokehBuffer : nil)
+        // Names the pixels that reach the film; unknown while a new lens picture is being made.
+        let filmInputID: String? = activeLens.isActive && cachedBokeh == nil ? nil
+            : "\(live.inputRevision) \(isDraft) \(activeLens.isActive ? live.bokehRevision : 0)"
+                + " \(String(describing: params.io.filmAspectRatio))"
         #else
+        let filmInputID: String? = nil
         let cachedBokeh: ImageBuffer? = (activeLens.isActive && cachedPreviewBokehKey == bokehKey)
             ? cachedPreviewBokehBuffer
             : nil
@@ -398,7 +403,9 @@ extension EditorViewModel {
                         previewParams.settings.useDyeCloudPreviewProxy = true
                         let result = try await MetalSimulationBackend.shared.simulate(
                             image: filmInputBuffer,
-                            params: previewParams
+                            params: previewParams,
+                            filmInputID: filmInputID,
+                            stageHandler: nil
                         )
                         endpoints = result.levelEndpoints
                         stageTimings = result.timings
@@ -439,6 +446,7 @@ extension EditorViewModel {
                 guard !Task.isCancelled else { return }
                 #if os(macOS)
                 self.live.stageTimings = outcome.stageTimings
+                if outcome.computedBokehBuffer != nil { self.live.bokehRevision += 1 }
                 if isDraft, self.live.inputRevision == inputRevision {
                     self.live.draftInput = outcome.draftInput
                     if let newBokeh = outcome.computedBokehBuffer {
