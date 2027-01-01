@@ -321,7 +321,16 @@ final class EditorViewModel {
 
     @ObservationIgnored internal var activeSource: ActiveImageSource?
     @ObservationIgnored internal var currentStagedImportURL: URL?
-    @ObservationIgnored internal var previewInputBuffer: ImageBuffer?
+    @ObservationIgnored internal var previewInputBuffer: ImageBuffer? {
+        didSet {
+            #if os(macOS)
+            live.inputChanged()
+            #endif
+        }
+    }
+    #if os(macOS)
+    internal let live = LivePreview()
+    #endif
     @ObservationIgnored internal var sourceInputColorSpace: String = "ITU-R BT.2020"
     @ObservationIgnored internal var sourceInputCCTFDecoding: Bool = false
     @ObservationIgnored internal var suppressReactiveUpdates: Bool = false
@@ -729,7 +738,9 @@ final class EditorViewModel {
         params.camera = camera
         suppressReactiveUpdates = false
         if decodeChanged {
+            #if !os(macOS)
             renderTask?.cancel()
+            #endif
             scheduleRAWDecodeAndSimulate()
         } else {
             scheduleSimulation()

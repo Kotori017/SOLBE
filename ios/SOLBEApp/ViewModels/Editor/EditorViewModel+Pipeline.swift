@@ -22,7 +22,12 @@ extension EditorViewModel {
         guard bucket != previewLongEdge else { return }
         previewLongEdge = bucket
         guard activeSource != nil, bucket != decodedPreviewLongEdge, !isExporting else { return }
+        #if os(macOS)
+        // The canvas already waited for the zoom to rest, and a smaller draft would only look worse.
+        scheduleRAWDecodeAndSimulate(immediate: true)
+        #else
         scheduleRAWDecodeAndSimulate()
+        #endif
     }
 
     // MARK: - Scene Phase
@@ -50,6 +55,18 @@ extension EditorViewModel {
     // MARK: - Debounced RAW Decode & Simulation
 
     internal func scheduleRAWDecodeAndSimulate(immediate: Bool = false, ensureResources: Bool = false) {
+        #if os(macOS)
+        requestLiveDecode(isGradual: !immediate, ensureResources: ensureResources)
+        #else
+        startRAWDecode(immediate: immediate, ensureResources: ensureResources)
+        #endif
+    }
+
+    /// `draftLongEdge` decodes a smaller preview while a setting is still moving (Mac).
+    internal func startRAWDecode(
+        immediate: Bool, ensureResources: Bool, draftLongEdge: Int? = nil,
+        completion: (@MainActor () -> Void)? = nil
+    ) {
         guard !isExporting else { return }
         decodeTask?.cancel()
         guard let source = activeSource else { return }
@@ -58,12 +75,14 @@ extension EditorViewModel {
         let applier = rawProfileApplier(for: currentDecodeParams)
         let baseParams = applier?.decodeParams(currentDecodeParams) ?? currentDecodeParams
         let cachedBase = applier == nil ? nil : previewDNGBase
-        let maxLongEdge = previewLongEdge
+        let isDraft = draftLongEdge != nil
+        let maxLongEdge = draftLongEdge ?? previewLongEdge
         let sourceID = committedSourceID
         let initialAllowLatest = allowLatestRAWDecoder
         let explicitlyRequestsRAW9 = currentDecodeParams.decoderVersion.map(ProRAWDecoder.isRAW9Version) ?? false
 
         decodeTask = Task { [weak self] in
+            defer { completion?() }
             if !immediate {
                 try? await Task.sleep(nanoseconds: 120_000_000)
             }
@@ -165,6 +184,10 @@ extension EditorViewModel {
                     self.decodedProRAWParams.decoderVersion = actual
                 }
 
+                if isDraft {
+                    self.decodedPreviewDidChange(isDraft: true)
+                    return
+                }
                 let origImage = try await Self.runDetached {
                     ImagePixelConverter.makePreviewUIImage(
                         from: preview,
@@ -177,7 +200,7 @@ extension EditorViewModel {
                 self.originalUIImage = origImage
                 // Keep the busy indicator while a newer import is still in flight.
                 self.isDecodingRAW = self.pendingLoadGeneration != nil
-                self.scheduleSimulation(immediate: true)
+                self.decodedPreviewDidChange(isDraft: false)
             } catch is CancellationError {
                 return
             } catch {
@@ -193,11 +216,35 @@ extension EditorViewModel {
         }
     }
 
+    private func decodedPreviewDidChange(isDraft: Bool) {
+        #if os(macOS)
+        // Show this exposure even if the slider has moved on; the next decode is already waiting.
+        requestLiveRender(allowsOlderExposure: true, startsSharp: !isDraft)
+        #else
+        scheduleSimulation(immediate: true)
+        #endif
+    }
+
     internal func scheduleSimulation(immediate: Bool = false) {
+        #if os(macOS)
+        requestLiveRender()
+        #else
+        startSimulation(immediate: immediate)
+        #endif
+    }
+
+    /// Renders the preview. `isDraft` renders a smaller copy of it and leaves `isRendering` on, because the
+    /// full-size render follows (Mac). Returns false when there is nothing that can be rendered now.
+    @discardableResult
+    internal func startSimulation(
+        immediate: Bool, isDraft: Bool = false, allowsOlderExposure: Bool = false,
+        completion: (@MainActor () -> Void)? = nil
+    ) -> Bool {
         renderTask?.cancel()
         guard let rawInputBuffer = previewInputBuffer, let source = activeSource,
               !bypassChangesRAWDecode || decodedBypassFilm == bypassFilmSimulation,
-              decodedProRAWParams.exposureEV == activeProRAWParams.exposureEV else { return }
+              allowsOlderExposure || decodedProRAWParams.exposureEV == activeProRAWParams.exposureEV
+        else { return false }
 
         let activeLens = lensSettings
         let bypassFilm = bypassFilmSimulation
@@ -208,9 +255,17 @@ extension EditorViewModel {
             previewLongEdge: decodedPreviewLongEdge,
             lensRenderKey: activeLens.renderKey
         )
+        #if os(macOS)
+        let cachedDraftInput = live.draftInput
+        let inputRevision = live.inputRevision
+        let cachedBokeh: ImageBuffer? = !activeLens.isActive ? nil
+            : isDraft ? (live.draftBokehKey == bokehKey ? live.draftBokeh : nil)
+            : (cachedPreviewBokehKey == bokehKey ? cachedPreviewBokehBuffer : nil)
+        #else
         let cachedBokeh: ImageBuffer? = (activeLens.isActive && cachedPreviewBokehKey == bokehKey)
             ? cachedPreviewBokehBuffer
             : nil
+        #endif
         let needsBokehPass = activeLens.isActive && cachedBokeh == nil
 
         var rawSimParams = effectiveFilmParams
@@ -241,12 +296,15 @@ extension EditorViewModel {
             let elapsedSeconds: Double
             let backendName: String
             let computedBokehBuffer: ImageBuffer?
+            var draftInput: ImageBuffer?
+            var stageTimings: [String: Double] = [:]
             let computedDepthTexture: MTLTexture?
             let computedDepthKey: DepthCacheKey?
             let resolvedFocusMeters: Float?
         }
 
         renderTask = Task { [weak self] in
+            defer { completion?() }
             if !immediate {
                 try? await Task.sleep(nanoseconds: 55_000_000)
             }
@@ -267,6 +325,11 @@ extension EditorViewModel {
                 let outcome: PreviewOutcome = try await Self.runDetached {
                     try Task.checkCancellation()
 
+                    #if os(macOS)
+                    let inputBuffer = isDraft ? cachedDraftInput ?? LivePreview.makeDraft(rawInputBuffer) : rawInputBuffer
+                    #else
+                    let inputBuffer = rawInputBuffer
+                    #endif
                     let fullFrame: ImageBuffer
                     var newBokehBuffer: ImageBuffer? = nil
                     var newDepthTex: MTLTexture? = nil
@@ -298,7 +361,7 @@ extension EditorViewModel {
                         }
                         try Task.checkCancellation()
                         let bokehRes = try LensEmulationEngine.shared.applyBokehToBuffer(
-                            sourceBuffer: rawInputBuffer,
+                            sourceBuffer: inputBuffer,
                             sourceColorSpace: capturedSourceColorSpace,
                             isCCTFEncoded: capturedSourceCCTF,
                             depthMetersTexture: depthTex,
@@ -311,7 +374,7 @@ extension EditorViewModel {
                         resolvedFocus = bokehRes.resolvedFocusMeters
                         lensElapsed = bokehRes.elapsedSeconds
                     } else {
-                        fullFrame = rawInputBuffer
+                        fullFrame = inputBuffer
                     }
 
                     try Task.checkCancellation()
@@ -322,6 +385,7 @@ extension EditorViewModel {
                     let outputCCTF: Bool
                     let simElapsed: Double
                     let backendName: String
+                    var stageTimings: [String: Double] = [:]
                     if bypassFilm {
                         endpoints = nil
                         outputBuffer = filmInputBuffer
@@ -337,6 +401,7 @@ extension EditorViewModel {
                             params: previewParams
                         )
                         endpoints = result.levelEndpoints
+                        stageTimings = result.timings
                         outputBuffer = result.image
                         outputSpace = capturedParams.io.outputColorSpace
                         outputCCTF = capturedParams.io.outputCCTFEncoding
@@ -363,6 +428,8 @@ extension EditorViewModel {
                         elapsedSeconds: simElapsed + lensElapsed,
                         backendName: backendName,
                         computedBokehBuffer: newBokehBuffer,
+                        draftInput: isDraft ? inputBuffer : nil,
+                        stageTimings: stageTimings,
                         computedDepthTexture: newDepthTex,
                         computedDepthKey: newDepthKey,
                         resolvedFocusMeters: resolvedFocus
@@ -370,7 +437,17 @@ extension EditorViewModel {
                 }
 
                 guard !Task.isCancelled else { return }
-                if let newBokeh = outcome.computedBokehBuffer, self.sourceRevision == rev {
+                #if os(macOS)
+                self.live.stageTimings = outcome.stageTimings
+                if isDraft, self.live.inputRevision == inputRevision {
+                    self.live.draftInput = outcome.draftInput
+                    if let newBokeh = outcome.computedBokehBuffer {
+                        self.live.draftBokehKey = bokehKey
+                        self.live.draftBokeh = newBokeh
+                    }
+                }
+                #endif
+                if !isDraft, let newBokeh = outcome.computedBokehBuffer, self.sourceRevision == rev {
                     self.cachedPreviewBokehKey = bokehKey
                     self.cachedPreviewBokehBuffer = newBokeh
                 }
@@ -409,6 +486,7 @@ extension EditorViewModel {
                     self.renderTimingLabel = "\(ms) ms · \(outcome.backendName)"
                 }
                 self.isApplyingLens = false
+                if isDraft { return }
                 self.isRendering = false
                 self.scheduleExportDepthPreload()
             } catch is CancellationError {
@@ -428,6 +506,7 @@ extension EditorViewModel {
                 }
             }
         }
+        return true
     }
 
 }

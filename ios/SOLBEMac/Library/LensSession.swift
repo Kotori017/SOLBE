@@ -46,10 +46,12 @@ final class LensSession {
     func draftChanged(in editor: EditorViewModel) {
         guard let studio, studio.draft != editor.lensSettings else { return }
         hasPendingCommit = true
-        commitTask?.cancel()
+        guard commitTask == nil else { return }
+        // Collects the changes of one screen update; the editor renders one picture at a time.
         commitTask = Task { [weak self, weak editor] in
-            try? await Task.sleep(for: .milliseconds(60))
+            try? await Task.sleep(for: .milliseconds(12))
             guard !Task.isCancelled, let self, let editor else { return }
+            self.commitTask = nil
             // One depth estimate is already running; its result triggers the commit.
             if let studio = self.studio, studio.draft.isActive, studio.isPreparingDepth { return }
             self.commit(to: editor)

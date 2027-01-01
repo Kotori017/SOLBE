@@ -39,6 +39,9 @@ final class LibraryController {
     @ObservationIgnored private var indexSaveTask: Task<Void, Never>?
     @ObservationIgnored private var editedThumbnailTask: Task<Void, Never>?
     @ObservationIgnored private var thumbnailRequests: Set<UUID> = []
+    @ObservationIgnored private let preloader = PhotoPreloader()
+    @ObservationIgnored private var preloadTask: Task<Void, Never>?
+    @ObservationIgnored private var travel = 1
 
     nonisolated static var defaultRoot: URL {
         URL.applicationSupportDirectory.appending(path: "SOLBE Mac Library", directoryHint: .isDirectory)
@@ -78,6 +81,8 @@ final class LibraryController {
 
     func select(_ id: UUID) {
         guard !editor.isExporting, index[id] != nil, index.selectedID != id else { return }
+        let positions = [index.selectedID, id].map { id in index.photos.firstIndex { $0.id == id } ?? 0 }
+        travel = positions[1] < positions[0] ? -1 : 1
         index.selectedID = id
         saveIndexSoon()
         load(id)
@@ -91,13 +96,14 @@ final class LibraryController {
         let isBusy = editor.pendingLoadGeneration != nil || loadTask != nil
         loadTask?.cancel()
         loadTask = nil
+        preloadTask?.cancel()
         if loadedID == id {
             editor.cancelPendingLoad()
             return
         }
         loadTask = Task { [weak self] in
             // While stepping through photos quickly, only the one the user stops at is decoded.
-            if isBusy { try? await Task.sleep(for: .milliseconds(160)) }
+            if isBusy, self?.preloader.isReady(id) != true { try? await Task.sleep(for: .milliseconds(160)) }
             guard !Task.isCancelled else { return }
             await self?.open(id)
             if !Task.isCancelled { self?.loadTask = nil }
@@ -115,7 +121,9 @@ final class LibraryController {
 
         let restored = readEdit(for: id)
         editor.previewLongEdge = fittedPreviewLongEdge
+        let prepared = preloadKey(id, url: url, restored: restored).flatMap(preloader.prepared)
         let hooks = LoadHooks(
+            prepared: prepared,
             willReplace: { [weak self] in self?.flush() },
             didReplace: { [weak self] in self?.didOpen(id, name: record.name, restored: restored) }
         )
@@ -125,6 +133,40 @@ final class LibraryController {
         if !didLoad, !Task.isCancelled, index.selectedID == id, loadedID != id {
             problems[id] = .unreadable
         }
+        if didLoad { preloadNeighbours(of: id) }
+    }
+
+    /// Opens the photos next to this one in the background, the likely next one first.
+    private func preloadNeighbours(of id: UUID) {
+        preloadTask?.cancel()
+        let wanted = [travel, -travel].compactMap { offset -> UUID? in
+            let neighbour = index.neighbour(of: id, offset: offset)
+            return neighbour == id ? nil : neighbour
+        }.prefix(PhotoPreloader.capacity)
+        preloadTask = Task { [weak self] in
+            self?.preloader.keep(Set(wanted).union([id]))
+            for neighbour in wanted {
+                // The photo on screen always comes first.
+                repeat {
+                    try? await Task.sleep(for: .milliseconds(250))
+                    guard !Task.isCancelled, let self, self.loadedID == id else { return }
+                } while self.map { $0.editor.isRendering || $0.editor.isDecodingRAW || $0.editor.isExporting } ?? false
+                    || NSEvent.pressedMouseButtons != 0
+                guard let self, let record = self.index[neighbour], let url = self.resolve(record) else { continue }
+                let restored: PhotoEdit?
+                do {
+                    restored = try self.store.edit(for: neighbour).map(PhotoEdit.read)
+                } catch {
+                    continue // Opening the photo reports it.
+                }
+                guard let key = self.preloadKey(neighbour, url: url, restored: restored) else { continue }
+                await self.preloader.prepare(key, live: self.editor.params)
+            }
+        }
+    }
+
+    private func preloadKey(_ id: UUID, url: URL, restored: PhotoEdit?) -> PhotoPreloader.Key? {
+        PhotoPreloader.Key(id: id, url: url, restored: restored, longEdge: fittedPreviewLongEdge)
     }
 
     private func didOpen(_ id: UUID, name: String, restored: PhotoEdit?) {

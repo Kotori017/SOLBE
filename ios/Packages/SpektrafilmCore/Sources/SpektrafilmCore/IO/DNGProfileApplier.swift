@@ -65,18 +65,25 @@ public struct DNGProfileApplier: Sendable {
     public func apply(to input: ImageBuffer) throws -> ImageBuffer {
         guard !isIdentity, input.channels == 3 else { return input }
         var output = input
-        for y in 0..<input.height {
-            try Task.checkCancellation()
-            for x in 0..<input.width {
-                let i = (y * input.width + x) * 3
-                let rgb = SIMD3(input.data[i], input.data[i + 1], input.data[i + 2])
-                let uv = SIMD2((Float(x) + 0.5) / Float(input.width), (Float(y) + 0.5) / Float(input.height))
-                let result = apply(rgb, at: uv)
-                output.data[i] = result.x
-                output.data[i + 1] = result.y
-                output.data[i + 2] = result.z
+        let width = input.width, height = input.height
+        try Task.checkCancellation()
+        input.data.withUnsafeBufferPointer { source in
+            output.data.withUnsafeMutableBufferPointer { target in
+                nonisolated(unsafe) let target = target
+                DispatchQueue.concurrentPerform(iterations: height) { y in
+                    for x in 0..<width {
+                        let i = (y * width + x) * 3
+                        let rgb = SIMD3(source[i], source[i + 1], source[i + 2])
+                        let uv = SIMD2((Float(x) + 0.5) / Float(width), (Float(y) + 0.5) / Float(height))
+                        let result = apply(rgb, at: uv)
+                        target[i] = result.x
+                        target[i + 1] = result.y
+                        target[i + 2] = result.z
+                    }
+                }
             }
         }
+        try Task.checkCancellation()
         return output
     }
 

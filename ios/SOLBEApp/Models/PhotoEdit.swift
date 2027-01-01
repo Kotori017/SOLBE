@@ -105,6 +105,8 @@ enum LoadEditPolicy: Sendable {
 /// Called on the main actor right before and right after the loaded photo replaces the current one, with
 /// no suspension in between, so an edit can never be attributed to the wrong photo.
 struct LoadHooks {
+    /// The same load, already made or being made ahead of time.
+    var prepared: Task<EditorViewModel.PreparedLoad, Error>?
     var willReplace: @MainActor () -> Void = {}
     var didReplace: @MainActor () -> Void = {}
 }

@@ -44,6 +44,18 @@ enum PerfTest {
             await settled(library)
             print("[perf] \(name) one full render: \(editor.renderTimingLabel ?? "?")")
             for (title, change) in changes(editor) { await drag("\(name) \(title)", library, change) }
+            // What a large or Retina window asks for.
+            for longEdge in [2560, 3840] {
+                editor.previewLongEdge = longEdge
+                editor.scheduleRAWDecodeAndSimulate(immediate: true)
+                await settled(library)
+                editor.params.enlarger.printExposure *= 1.001
+                await settled(library)
+                let stages = editor.live.stageTimings.sorted { $0.value > $1.value }.prefix(5)
+                    .map { String(format: "%@ %.0f", $0.key, $0.value * 1000) }.joined(separator: ", ")
+                print("[perf] \(name) at \(longEdge): \(editor.renderTimingLabel ?? "?") (\(stages))")
+                for (title, change) in changes(editor) { await drag("\(name) at \(longEdge) \(title)", library, change) }
+            }
             library.undo()
             await settled(library)
         }
@@ -59,6 +71,7 @@ enum PerfTest {
             ("camera exposure", { editor.params.camera.exposureCompensationEV = $0 }),
             ("halation", { editor.params.filmRender.halation.halationAmount = 1 + $0 }),
             ("Y/M wheel", { editor.params.enlarger.yFilterShift = 20 * $0 }),
+            ("saturation", { editor.proRAWParams.saturation = 1 + 0.5 * $0 }),
             ("RAW exposure", { editor.setProRAWExposureEV(editor.initialFilmEV + $0) }),
         ]
     }

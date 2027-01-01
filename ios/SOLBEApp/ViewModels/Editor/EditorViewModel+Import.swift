@@ -217,69 +217,24 @@ extension EditorViewModel {
             case .defaults: startParams = Self.makeDefaultParams()
             case .restore(let edit): startParams = try edit.resolvedParams(live: params)
             }
-            let meteringParams = startParams
-            // Policy: initial preview always decodes with RAW 8 (`preferLatestDecoder: false`) for both
-            // stacked RAW (ProRAW / LinearRaw) and Bayer RAW so import & interactive editing stay fast.
-            let useLatestDecoder = false
-            // Decode into locals; nothing committed until the decode has succeeded and is still current.
             let bypassFilm: Bool
             switch policy {
             case .carryOver: bypassFilm = bypassFilmSimulation
             case .defaults: bypassFilm = false
             case .restore(let edit): bypassFilm = edit.bypassesFilm
             }
-            let (decoded, profile, base, preview, appleBypassSupported, effectiveParams, meter, filmEV) = try await Self.runDetached {
-                try Task.checkCancellation()
-                let profile = isSample ? nil : Self.extractDNGProfile(source: source)
-                let appleBypassSupported = !isSample && profile?.hasUsableGainTable != true
-                    && (try? ProRAWDecoder.supportsAppleBypass(source: source)) == true
-                let meter = try Self.makeFilmMeter(source: source, profile: profile)
-                try Task.checkCancellation()
-                var initial = meteringParams
-                if restored == nil { initial.io.filmAspectRatio = meter.aspect }
-                let filmEV = meter.ev(for: initial)
-                var effectiveParams = Self.defaultProRAWParams(
-                    forBypass: bypassFilm, hasGainTable: profile?.hasUsableGainTable == true,
-                    supportsAppleBypass: appleBypassSupported
-                )
-                if !bypassFilm { effectiveParams.exposureEV = filmEV }
-                if let restored {
-                    effectiveParams = bypassFilm
-                        ? (restored.bypassTone ?? RAWBypassToneOverrides(effectiveParams)).applying(to: restored.raw)
-                        : restored.raw
+            // Decode into locals; nothing committed until the decode has succeeded and is still current.
+            let loaded: PreparedLoad
+            if let prepared = hooks.prepared, let result = try? await prepared.value {
+                loaded = result
+            } else {
+                loaded = try await Self.runDetached {
+                    try Self.prepareLoad(source: source, isSample: isSample, startParams: startParams, restored: restored,
+                                         bypassFilm: bypassFilm, maxLongEdge: maxLongEdge)
                 }
-                let appleBypass = bypassFilm && appleBypassSupported
-                let applier = (appleBypass ? nil : profile).map {
-                    DNGProfileApplier(profile: $0, bypassFilm: bypassFilm,
-                                      localToneMapAmount: effectiveParams.localToneMapAmount)
-                }
-                let decodeParams = applier?.decodeParams(effectiveParams) ?? effectiveParams
-                let decoded = try Self.decode(
-                    source: source,
-                    params: decodeParams,
-                    maxLongEdge: maxLongEdge,
-                    preferLatestDecoder: useLatestDecoder,
-                    rawInDisplayP3: applier != nil
-                )
-                let base = applier.map { _ in
-                    PreviewDNGBase(params: decodeParams, longEdge: maxLongEdge,
-                                   preferLatestDecoder: useLatestDecoder, decoded: decoded)
-                }
-                let preview = try applier?.apply(to: decoded.buffer) ?? decoded.buffer
-                return (decoded, profile, base, preview, appleBypassSupported, effectiveParams, meter, filmEV)
             }
-            guard generation == loadGeneration else {
-                discardStagedFile(of: source)
-                return false
-            }
-
-            let origImage = try await Self.runDetached {
-                ImagePixelConverter.makePreviewUIImage(
-                    from: preview,
-                    colorSpaceName: decoded.inputColorSpace,
-                    isCCTFEncoded: decoded.inputCCTFDecoding
-                )
-            }
+            let decoded = loaded.decoded, preview = loaded.preview, filmEV = loaded.filmEV
+            let origImage = loaded.original
             guard generation == loadGeneration else {
                 discardStagedFile(of: source)
                 return false
@@ -293,9 +248,9 @@ extension EditorViewModel {
             depthPrewarmTask = nil
             replaceStagedImportTracking(for: source)
             activeSource = source
-            activeDNGProfile = profile
-            supportsAppleBypass = appleBypassSupported
-            previewDNGBase = base
+            activeDNGProfile = loaded.profile
+            supportsAppleBypass = loaded.supportsAppleBypass
+            previewDNGBase = loaded.base
             decodedBypassFilm = bypassFilm
             committedSourceID &+= 1
             sourceRevision &+= 1
@@ -305,7 +260,7 @@ extension EditorViewModel {
                 params = startParams
                 bypassFilmSimulation = bypassFilm
             }
-            filmMeter = meter
+            filmMeter = loaded.meter
             initialFilmEV = filmEV
             proRAWParams = restored?.raw ?? ProRAWDecodeParams(exposureEV: filmEV)
             bypassToneOverrides = restored?.bypassTone
@@ -331,8 +286,8 @@ extension EditorViewModel {
             }
             previewInputBuffer = preview
             decodedPreviewLongEdge = maxLongEdge
-            decodedProRAWParams = effectiveParams
-            allowLatestRAWDecoder = useLatestDecoder
+            decodedProRAWParams = loaded.effectiveParams
+            allowLatestRAWDecoder = false
             sourceInputColorSpace = decoded.inputColorSpace
             sourceInputCCTFDecoding = decoded.inputCCTFDecoding
             params.io.inputColorSpace = decoded.inputColorSpace
@@ -364,6 +319,74 @@ extension EditorViewModel {
             resyncPreviewAfterFailedLoad()
             return false
         }
+    }
+
+    /// Everything a load needs from the file, made off the main actor.
+    internal struct PreparedLoad: @unchecked Sendable {
+        let decoded: DecodedImageResult
+        let profile: DNGSDRProfile?
+        let base: PreviewDNGBase?
+        let preview: ImageBuffer
+        let original: UIImage?
+        let supportsAppleBypass: Bool
+        let effectiveParams: ProRAWDecodeParams
+        let meter: FilmMeter
+        let filmEV: Double
+    }
+
+    nonisolated internal static func prepareLoad(
+        source: ActiveImageSource, isSample: Bool, startParams: RuntimePhotoParams, restored: PhotoEdit?,
+        bypassFilm: Bool, maxLongEdge: Int
+    ) throws -> PreparedLoad {
+        // Policy: initial preview always decodes with RAW 8 (`preferLatestDecoder: false`) for both
+        // stacked RAW (ProRAW / LinearRaw) and Bayer RAW so import & interactive editing stay fast.
+        let useLatestDecoder = false
+        try Task.checkCancellation()
+        let profile = isSample ? nil : extractDNGProfile(source: source)
+        let appleBypassSupported = !isSample && profile?.hasUsableGainTable != true
+            && (try? ProRAWDecoder.supportsAppleBypass(source: source)) == true
+        let meter = try makeFilmMeter(source: source, profile: profile)
+        try Task.checkCancellation()
+        var initial = startParams
+        if restored == nil { initial.io.filmAspectRatio = meter.aspect }
+        let filmEV = meter.ev(for: initial)
+        var effectiveParams = defaultProRAWParams(
+            forBypass: bypassFilm, hasGainTable: profile?.hasUsableGainTable == true,
+            supportsAppleBypass: appleBypassSupported
+        )
+        if !bypassFilm { effectiveParams.exposureEV = filmEV }
+        if let restored {
+            effectiveParams = bypassFilm
+                ? (restored.bypassTone ?? RAWBypassToneOverrides(effectiveParams)).applying(to: restored.raw)
+                : restored.raw
+        }
+        let appleBypass = bypassFilm && appleBypassSupported
+        let applier = (appleBypass ? nil : profile).map {
+            DNGProfileApplier(profile: $0, bypassFilm: bypassFilm,
+                              localToneMapAmount: effectiveParams.localToneMapAmount)
+        }
+        let decodeParams = applier?.decodeParams(effectiveParams) ?? effectiveParams
+        let decoded = try decode(
+            source: source,
+            params: decodeParams,
+            maxLongEdge: maxLongEdge,
+            preferLatestDecoder: useLatestDecoder,
+            rawInDisplayP3: applier != nil
+        )
+        let base = applier.map { _ in
+            PreviewDNGBase(params: decodeParams, longEdge: maxLongEdge,
+                           preferLatestDecoder: useLatestDecoder, decoded: decoded)
+        }
+        let preview = try applier?.apply(to: decoded.buffer) ?? decoded.buffer
+        try Task.checkCancellation()
+        let original = ImagePixelConverter.makePreviewUIImage(
+            from: preview,
+            colorSpaceName: decoded.inputColorSpace,
+            isCCTFEncoded: decoded.inputCCTFDecoding
+        )
+        return PreparedLoad(decoded: decoded, profile: profile, base: base, preview: preview, original: original,
+                            supportsAppleBypass: appleBypassSupported, effectiveParams: effectiveParams,
+                            meter: meter, filmEV: filmEV)
     }
 
     /// Deletes a staged import copy that was never committed (failed or superseded load).
