@@ -95,7 +95,12 @@ jobs:
           bash ios/Scripts/build_mac.sh > package.log 2>&1 || { grep -E "error" package.log | sort -u | head -50; exit 1; }
           tail -2 package.log
       - name: Test the film engine
-        run: swift test -j 4 --package-path ios/Packages/SpektrafilmCore 2>&1 | tail -40
+        run: |
+          status=0
+          swift test -j 4 --package-path ios/Packages/SpektrafilmCore > film-tests.log 2>&1 || status=$?
+          tail -40 film-tests.log
+          grep -E "error:|Executed .* tests" film-tests.log | sort -u || true
+          exit $status
         shell: bash -eo pipefail {0}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
