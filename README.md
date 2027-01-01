@@ -83,7 +83,7 @@ Sideloading notes:
 
 ## Mac app
 
-Runs on Apple silicon Macs with macOS 26 or later. It shares the processing and controls of the iPhone app and adds a layout built around a large photo, a photo list along the bottom, automatically saved edits per photo, and keyboard shortcuts.
+Runs on Apple silicon Macs with macOS 26 or later. It shares the processing and controls of the iPhone app and adds a layout built around a large photo, a photo list beside it, automatically saved edits per photo, and keyboard shortcuts.
 
 - Add photos, folders, or pictures from the Photos app. Original files are never written to.
 - Edits are stored in `~/Library/Application Support/SOLBE Mac Library`.

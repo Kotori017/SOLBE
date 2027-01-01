@@ -165,6 +165,8 @@ final class LibraryController {
         }
     }
 
+    func isPreloaded(_ id: UUID) -> Bool { preloader.isReady(id) }
+
     private func preloadKey(_ id: UUID, url: URL, restored: PhotoEdit?) -> PhotoPreloader.Key? {
         PhotoPreloader.Key(id: id, url: url, restored: restored, longEdge: fittedPreviewLongEdge)
     }

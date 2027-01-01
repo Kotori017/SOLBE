@@ -118,6 +118,9 @@ enum SmokeTest {
         try check(migrated.autoLevels && migrated.whiteLevelShift == nil && migrated.blackLevelShift == 0,
                   "an edit from version 1 keeps its levels")
 
+        try await following(library)
+        try await preloaded(ids, library)
+
         // Zoom
         canvas.toggleActualSize(editor: editor)
         try check(canvas.percent == 100, "100% shows one photo pixel per screen pixel")
@@ -409,6 +412,64 @@ enum SmokeTest {
         guard let view = window.contentView, let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
         view.cacheDisplay(in: view.bounds, to: bitmap)
         try? bitmap.representation(using: .png, properties: [:])?.write(to: folder!.appending(path: "\(name).png"))
+    }
+
+    /// The picture follows a moving setting, and what is left afterwards is the full, exact picture.
+    private static func following(_ library: LibraryController) async throws {
+        let editor = library.editor, before = editor.captureEdit()
+        editor.previewLongEdge = 2560
+        editor.scheduleRAWDecodeAndSimulate(immediate: true)
+        try await rendered(library)
+        let changes: [(String, (Double) -> Void)] = [
+            ("print exposure", { editor.params.enlarger.printExposure = 1 + 0.4 * $0 }),
+            ("halation", { editor.params.filmRender.halation.halationAmount = 1 + $0 }),
+            ("RAW exposure", { editor.setProRAWExposureEV($0) }),
+            ("RAW exposure and print together", {
+                editor.setProRAWExposureEV(-0.5 * $0)
+                editor.params.enlarger.printExposure = 1 - 0.3 * $0
+            }),
+        ]
+        for (title, change) in changes {
+            var shown = editor.renderedUIImage, pictures = 0
+            for step in 1...150 {
+                change(sin(Double(step) / 40))
+                try await Task.sleep(for: .milliseconds(10))
+                if editor.renderedUIImage !== shown { shown = editor.renderedUIImage; pictures += 1 }
+            }
+            try await rendered(library)
+            try check(pictures >= 3, "\(title): the picture follows the hand (\(pictures) pictures)")
+            guard let image = editor.renderedUIImage?.cgImage else { throw Failure(description: "no picture") }
+            try check(max(image.width, image.height) == 2560, "\(title): the full size is back (\(image.width))")
+            let pixels = image.dataProvider?.data as Data?
+            MetalSimulationBackend.shared.releaseTransientResources()
+            editor.scheduleRAWDecodeAndSimulate(immediate: true)
+            try await rendered(library)
+            try check(pixels != nil && pixels == editor.renderedUIImage?.cgImage?.dataProvider?.data as Data?,
+                      "\(title): same pixels as a render from scratch")
+        }
+        editor.applyEdit(before)
+        library.flush()
+        try await rendered(library)
+    }
+
+    /// Opening a photo that was decoded ahead gives the same picture and edit as opening it directly.
+    private static func preloaded(_ ids: [UUID], _ library: LibraryController) async throws {
+        library.select(ids[0])
+        try await loaded(ids[0], library)
+        try await rendered(library)
+        let pixels = library.editor.renderedUIImage?.cgImage?.dataProvider?.data as Data?
+        let edit = library.editor.captureEdit()
+        library.select(ids[1])
+        try await loaded(ids[1], library)
+        try await wait("neighbours") { library.isPreloaded(ids[0]) && library.isPreloaded(ids[2]) }
+        library.select(ids[0])
+        try await loaded(ids[0], library)
+        try await rendered(library)
+        try check(library.editor.captureEdit() == edit, "a photo opened ahead keeps its edit")
+        try check(pixels != nil && pixels == library.editor.renderedUIImage?.cgImage?.dataProvider?.data as Data?,
+                  "a photo opened ahead looks the same")
+        library.select(ids[1])
+        try await loaded(ids[1], library)
     }
 
     private static func writePhoto(_ number: Int, to url: URL) throws {
