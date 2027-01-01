@@ -321,7 +321,7 @@ enum SmokeTest {
 
     /// Shows every page of a tab and checks that nothing is cut off.
     private static func pages(_ group: PaletteGroup, _ workspace: Workspace, name: String? = nil) async throws {
-        workspace.open(workspace.group == .raw ? .film : .raw)
+        workspace.open(group == .raw ? .film : .raw)
         try await Task.sleep(for: .milliseconds(200))
         workspace.open(group)
         try await Task.sleep(for: .milliseconds(600))
