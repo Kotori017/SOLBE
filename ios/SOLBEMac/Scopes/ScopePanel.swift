@@ -117,7 +117,7 @@ private struct ScopePlot: View {
     private var pointer: (color: SIMD3<Float>, u: Double)? {
         guard result != nil, let point = library.canvas.pointer, !library.canvas.showsOriginal,
               library.lens.studio?.showDepthOverlay != true, let frame = library.scopes.frame else { return nil }
-        return (frame.color(u: point.x, v: point.y), point.x)
+        return (frame.color(u: point.x, v: point.y), Double(point.x))
     }
 
     var body: some View {
