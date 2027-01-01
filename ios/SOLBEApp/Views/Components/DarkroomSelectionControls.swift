@@ -22,6 +22,7 @@ struct DarkroomPickerRow<Selection: Hashable, Options: View>: View {
                 .labelsHidden()
                 .tint(DarkroomTheme.accent)
         }
+        .paletteRow(PaletteMetrics.line)
     }
 }
 
@@ -66,6 +67,7 @@ struct DarkroomToggle: View {
         .buttonStyle(.plain)
         .accessibilityAddTraits(.isToggle)
         .accessibilityValue(isOn ? "On" : "Off")
+        .paletteRow(PaletteMetrics.line)
     }
 }
 

@@ -18,6 +18,8 @@ final class KeyCommandTests: XCTestCase {
         XCTAssertEqual(resolve(53, "\u{1B}"), .leavePhotoOnly)
         XCTAssertEqual(resolve(51, "\u{7F}"), .removePhoto)
         XCTAssertEqual(resolve(117, "\u{F728}"), .removePhoto)
+        XCTAssertEqual(resolve(116, "\u{F72C}"), .previousPage)
+        XCTAssertEqual(resolve(121, "\u{F72D}"), .nextPage)
         XCTAssertEqual(resolve(6, "z"), .toggleZoom)
         XCTAssertEqual(resolve(3, "f"), .togglePhotoOnly)
         XCTAssertEqual(resolve(4, "h"), .toggleHistogram)

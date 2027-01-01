@@ -84,16 +84,45 @@ enum StockVisualStyle {
 
 private struct StockTileSize: ViewModifier {
     let width: CGFloat
-    @Environment(\.paletteColumns) private var paletteColumns
 
     func body(content: Content) -> some View {
-        if paletteColumns {
-            content.frame(maxWidth: .infinity).frame(height: 68)
-        } else {
-            content.frame(width: width, height: 68)
+        #if os(macOS)
+        content.frame(maxWidth: .infinity).frame(height: 68)
+        #else
+        content.frame(width: width, height: 68)
+        #endif
+    }
+}
+
+#if os(macOS)
+/// The film or paper in use; pressing it opens the list.
+struct StockChoice: View {
+    enum Kind { case film, paper }
+
+    let kind: Kind
+    @Binding var selectedStock: String
+
+    private var summary: ProfileSummary? {
+        let all = kind == .film ? ProfileRepository.shared.filmSummaries : ProfileRepository.shared.printSummaries
+        return all.first { $0.stock == selectedStock }
+    }
+
+    var body: some View {
+        PaletteChoice(selection: selectedStock) { open in
+            if let summary {
+                StockCartridgeTile(summary: summary, isSelected: true, action: open)
+            } else {
+                BypassFilmCartridgeTile(isSelected: true, action: open)
+            }
+        } cards: {
+            switch kind {
+            case .film: FilmStockStripView(selectedStock: $selectedStock)
+            case .paper: PrintPaperStripView(selectedStock: $selectedStock)
+            }
         }
     }
 }
+#endif
 
 // MARK: - Horizontal Analog Film Stock Cartridge Strip
 
@@ -152,7 +181,7 @@ struct FilmStockStripView: View {
             }
 
             ScrollViewReader { proxy in
-                CardStrip(minimum: 92) {
+                CardStrip(minimum: 112) {
                     BypassFilmCartridgeTile(
                         isSelected: selectedStock == EditorViewModel.bypassFilmStockID
                     ) {
@@ -244,7 +273,15 @@ struct InstrumentStrip<ID: Hashable>: View {
         ScrollViewReader { proxy in
             Group {
                 if paletteColumns {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 7)], spacing: 7) { cards }
+                    // Not lazy, so that all cards are there at once.
+                    Grid(horizontalSpacing: 7, verticalSpacing: 7) {
+                        ForEach(Array(stride(from: 0, to: options.count + 1, by: 2)), id: \.self) { first in
+                            GridRow {
+                                cell(first)
+                                if first < options.count { cell(first + 1) } else { Color.clear.frame(height: 1) }
+                            }
+                        }
+                    }
                 } else {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 7) { cards }
@@ -254,6 +291,16 @@ struct InstrumentStrip<ID: Hashable>: View {
             .onChange(of: selected, initial: true) { _, value in
                 proxy.scrollTo(value)
             }
+        }
+        .paletteRow(CGFloat((options.count + 2) / 2) * 55 + 3)
+    }
+
+    /// The card at a place of the grid; the first one is None.
+    @ViewBuilder private func cell(_ index: Int) -> some View {
+        if index == 0 {
+            card(nil).disabled(bypassDisabled).opacity(bypassDisabled ? 0.4 : 1)
+        } else {
+            card(options[index - 1])
         }
     }
 
@@ -290,7 +337,7 @@ struct InstrumentStrip<ID: Hashable>: View {
                 .fixedSize()
                 .padding(.trailing, 10)
             }
-            .frame(minWidth: option == nil ? 78 : 96, maxWidth: paletteColumns ? .infinity : nil, minHeight: 52, alignment: .leading)
+            .frame(minWidth: option == nil ? 78 : 96, maxWidth: paletteColumns ? .infinity : nil, minHeight: paletteColumns ? 48 : 52, alignment: .leading)
             .background(active ? DarkroomTheme.elevated : DarkroomTheme.card)
             .clipShape(shape)
             .overlay(shape.strokeBorder(active ? Color.white.opacity(0.35) : DarkroomTheme.border,

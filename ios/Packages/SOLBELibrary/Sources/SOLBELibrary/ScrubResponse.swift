@@ -5,9 +5,9 @@ import Foundation
 
 /// How far a knob moves for a movement of the pointer: a fraction of it when slow, more than it when fast.
 public struct ScrubResponse: Sendable {
-    public static let slowGain = 0.15, fastGain = 1.6
+    public static let slowGain = 0.08, fastGain = 1.6
     /// Pointer speed in points per second at which the gain is halfway between the two.
-    public static let middleSpeed = 700.0
+    public static let middleSpeed = 2800.0
 
     private var lastTime: TimeInterval?
     private var speed = 0.0

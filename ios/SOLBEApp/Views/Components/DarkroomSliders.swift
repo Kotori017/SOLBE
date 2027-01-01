@@ -308,10 +308,7 @@ struct DarkroomSlider: View {
 
     private func commitValueText() {
         isEditingValue = false
-        // Full-width digits from a Japanese input method count as digits.
-        let halfWidth = valueText.applyingTransform(.fullwidthToHalfwidth, reverse: false) ?? valueText
-        let cleaned = halfWidth.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)
-        guard let entered = Double(cleaned), entered.isFinite else { return }
+        guard let entered = Double(typed: valueText) else { return }
         value = min(max(entered, range.lowerBound), range.upperBound)
     }
 
@@ -509,7 +506,7 @@ private struct HorizontalScrubOverlay: NSViewRepresentable {
         view.labelHeight = 18
         // The track is the lowest 22 points, above 2 points of padding.
         view.knob = { CGPoint(x: 4 + position * max($0.width - 8, 1), y: $0.height - 13) }
-        view.knobArea = { CGRect(x: 4, y: $0.height - 13, width: max($0.width - 8, 1), height: 0) }
+        view.confine = { CGPoint(x: min(max($0.x, 4), max($1.width - 4, 4)), y: $1.height - 13) }
         view.onBegin = onBegin
         view.onMove = { [weak view] delta in onIncrementalDelta(delta.width, view?.bounds.width ?? 0) }
         view.onEnd = onEnd
@@ -561,5 +558,6 @@ struct DarkroomTripleSlider: View {
             )
         }
         .padding(.vertical, 2)
+        .paletteRow(176)
     }
 }

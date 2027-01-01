@@ -9,9 +9,11 @@ final class PointerScrubView: NSView {
     private static let grabDistance: CGFloat = 7
 
     var isScrubEnabled = true
-    /// The knob and the area it can move in, in this view's coordinates.
+    /// The knob, and the nearest place to a point where it can be, in this view's coordinates.
     var knob: (CGRect) -> CGPoint = { CGPoint(x: $0.midX, y: $0.midY) }
-    var knobArea: (CGRect) -> CGRect = { $0 }
+    var confine: (CGPoint, CGRect) -> CGPoint = { point, _ in point }
+    /// Presses elsewhere do nothing.
+    var accepts: (CGPoint, CGRect) -> Bool = { _, _ in true }
     /// Height at the top that holds the name and the number, where pressing does not move the knob.
     var labelHeight: CGFloat = 0
     var onBegin: () -> Void = {}
@@ -22,6 +24,7 @@ final class PointerScrubView: NSView {
     var onNudge: ((Double, Bool) -> Void)?
 
     private(set) var isScrubbing = false
+    private var isPressed = false
     private var pressPoint = CGPoint.zero
     private var knobPoint = CGPoint.zero
     private var response = ScrubResponse()
@@ -63,7 +66,7 @@ final class PointerScrubView: NSView {
     override func mouseUp(with event: NSEvent) {
         let wasDragged = holdsPointer
         finish()
-        guard isScrubEnabled, !wasDragged else { return }
+        guard isScrubEnabled, isPressed, !wasDragged else { return }
         if pressPoint.y < labelHeight, pressPoint.x > bounds.width - 80, let onEditValue {
             if event.clickCount == 1 { onEditValue() }
         } else if event.clickCount == 2 {
@@ -74,7 +77,8 @@ final class PointerScrubView: NSView {
     func press(at point: CGPoint, clickCount: Int = 1) {
         pressPoint = point
         response = ScrubResponse()
-        guard isScrubEnabled, clickCount == 1, point.y >= labelHeight else { return }
+        isPressed = accepts(point, bounds)
+        guard isScrubEnabled, isPressed, clickCount == 1, point.y >= labelHeight else { return }
         begin()
         // A press on the knob itself takes hold of it without changing the value.
         guard hypot(point.x - knobPoint.x, point.y - knobPoint.y) > Self.grabDistance else { return }
@@ -82,6 +86,7 @@ final class PointerScrubView: NSView {
     }
 
     func drag(dx: CGFloat, dy: CGFloat, time: TimeInterval) {
+        guard isPressed else { return }
         guard isScrubEnabled else { return finish() }
         if !isScrubbing {
             guard dx != 0 || dy != 0 else { return }
@@ -114,8 +119,7 @@ final class PointerScrubView: NSView {
     }
 
     private func move(to point: CGPoint) {
-        let area = knobArea(bounds)
-        let target = CGPoint(x: min(max(point.x, area.minX), area.maxX), y: min(max(point.y, area.minY), area.maxY))
+        let target = confine(point, bounds)
         let delta = CGSize(width: target.x - knobPoint.x, height: target.y - knobPoint.y)
         knobPoint = target
         if delta != .zero { onMove(delta) }

@@ -18,6 +18,7 @@ struct ShortcutsSheet: View {
         ("Fullscreen Preview", "F / Esc"),
         ("Scopes", "H"),
         ("Open RAW – Scanner", "⌘1 – ⌘6"),
+        ("Previous / Next Page", "Page Up / Page Down  (fn ↑ / ↓)"),
         ("Adjust the slider under the pointer", "↑ / ↓  (⇧)"),
         ("Remove from List…", "Delete"),
         ("Keyboard Shortcuts", "⌘/"),

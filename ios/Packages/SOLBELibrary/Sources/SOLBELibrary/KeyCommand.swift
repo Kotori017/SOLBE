@@ -7,6 +7,7 @@ public enum KeyCommand: Equatable, Sendable {
     case toggleOriginal, toggleZoom, toggleHistogram
     case toggleInspector, togglePanels, togglePhotoOnly, leavePhotoOnly
     case removePhoto
+    case previousPage, nextPage
     case nudge(direction: Double, isLarge: Bool)
 
     public static func resolve(
@@ -24,6 +25,8 @@ public enum KeyCommand: Equatable, Sendable {
         case 123: return .previousPhoto
         case 124: return .nextPhoto
         case 53: return .leavePhotoOnly
+        case 116: return .previousPage
+        case 121: return .nextPage
         case 51, 117: return .removePhoto
         case 93: return .toggleOriginal // the ¥ key, which only Japanese keyboards have
         default: break

@@ -12460,6 +12460,86 @@
           }
         }
       }
+    },
+    "List": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一覧"
+          }
+        }
+      }
+    },
+    "Exposure & Optics": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "露出・光学"
+          }
+        }
+      }
+    },
+    "Color & Gamma": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "色とガンマ"
+          }
+        }
+      }
+    },
+    "Page %lld of %lld": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld / %2$lld ページ"
+          }
+        }
+      }
+    },
+    "Previous / Next Page": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前 / 次のページ"
+          }
+        }
+      }
+    },
+    "Previous / Next Page  (Page Up / Page Down)": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前 / 次のページ（Page Up / Page Down）"
+          }
+        }
+      }
+    },
+    "Previous Page  (Page Up)": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前のページ（Page Up）"
+          }
+        }
+      }
+    },
+    "Next Page  (Page Down)": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次のページ（Page Down）"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

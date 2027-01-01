@@ -130,18 +130,15 @@ enum SmokeTest {
         workspace.open(.lens)
         try await Task.sleep(for: .seconds(1))
         snapshot("4-lens", workspace: workspace)
-        for (name, group) in [("raw", PaletteGroup.raw), ("effects", .effects)] {
-            workspace.open(group)
-            try await Task.sleep(for: .milliseconds(700))
-            snapshot("4-\(name)", workspace: workspace)
-        }
+        for group in PaletteGroup.allCases { try await pages(group, workspace) }
+        try check(workspace.pager.page == 0, "after the last page comes the first")
         workspace.open(.print)
-        try await Task.sleep(for: .milliseconds(700))
-        snapshot("5-print", workspace: workspace)
-        workspace.open(.scanner)
+        try check(workspace.pager.count > 1, "print has more than one page")
+        try await turnWheel(library, workspace)
         editor.params.setDigitalScan(true)
         try await rendered(library)
-        snapshot("5-scanner", workspace: workspace)
+        try await pages(.scanner, workspace, name: "scan")
+        library.flush()
         library.undo()
         workspace.togglePanels()
         try await Task.sleep(for: .milliseconds(700))
@@ -176,9 +173,9 @@ enum SmokeTest {
             try await Task.sleep(for: .milliseconds(200))
             return slider.knob(slider.bounds).x - start
         }
-        let slow = try await travel(0.5, 120), fast = try await travel(20, 3)
+        let slow = try await travel(0.5, 120), fast = try await travel(60, 1)
         note("60 points move the knob by \(slow) slowly and \(fast) quickly")
-        try check(slow > 2 && slow < 15 && fast > 3 * slow, "a slow drag is fine and a fast one goes far")
+        try check(slow > 2 && slow < 8 && fast > 3 * slow, "a slow drag is fine and a fast one goes far")
         library.flush()
         library.undo()
 
@@ -320,6 +317,47 @@ enum SmokeTest {
     private static func loaded(_ id: UUID, _ library: LibraryController) async throws {
         try await wait("load") { library.loadedID == id && library.canEdit && !library.editor.isDecodingRAW }
         try check(library.index.selectedID == id, "opened \(library.selected?.name ?? "?")")
+    }
+
+    /// Shows every page of a tab and checks that nothing is cut off.
+    private static func pages(_ group: PaletteGroup, _ workspace: Workspace, name: String? = nil) async throws {
+        workspace.open(group)
+        workspace.pager.page = 0
+        try await Task.sleep(for: .milliseconds(600))
+        for page in 1...workspace.pager.count {
+            let room = workspace.paletteHeight - PaletteView.tabHeight - 18
+            snapshot("4-\(name ?? group.rawValue)-\(page)", workspace: workspace)
+            note("\(group.rawValue) page \(page) of \(workspace.pager.count): \(workspace.pager.tallest) of \(room) points")
+            try check(workspace.pager.tallest > 0 && workspace.pager.tallest <= room, "\(group.rawValue) page \(page) fits")
+            workspace.press(group)
+            try await Task.sleep(for: .milliseconds(500))
+        }
+    }
+
+    private static func turnWheel(_ library: LibraryController, _ workspace: Workspace) async throws {
+        PointerScrubView.movesPointer = false
+        try await Task.sleep(for: .milliseconds(500))
+        let editor = library.editor
+        let wheels = scrubViews(in: workspace.window?.contentView).filter { $0.onNudge == nil }
+        try check(wheels.count == 2, "print has two wheels")
+        let wheel = wheels[0], side = wheel.bounds
+        wheel.press(at: CGPoint(x: side.midX + side.width * 0.2, y: side.midY - side.height * 0.25))
+        wheel.finish()
+        try await Task.sleep(for: .milliseconds(300))
+        let (y, m) = (editor.params.enlarger.yFilterShift, editor.params.enlarger.mFilterShift)
+        note("the wheel gives Y \(y), M \(m)")
+        try check(y > 1 && m > y, "right and up add yellow and magenta")
+        let knob = wheel.knob(wheel.bounds)
+        try check(abs(knob.x - side.midX - side.width * 0.2) < 2 && abs(knob.y - side.midY + side.height * 0.25) < 2,
+                  "the wheel's knob comes to the pointer")
+        wheel.press(at: CGPoint(x: 1, y: 1))
+        wheel.finish()
+        try check(editor.params.enlarger.yFilterShift == y, "pressing outside the wheel does nothing")
+        try await rendered(library)
+        snapshot("5-wheel", workspace: workspace)
+        wheel.onReset()
+        try await Task.sleep(for: .milliseconds(300))
+        try check(editor.params.enlarger.yFilterShift == 0 && editor.params.enlarger.mFilterShift == 0, "a wheel can be reset")
     }
 
     private static func scrubViews(in view: NSView?) -> [PointerScrubView] {

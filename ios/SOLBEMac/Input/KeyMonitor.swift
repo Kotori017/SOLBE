@@ -58,6 +58,9 @@ final class KeyMonitor {
         case .removePhoto:
             guard let id = library.index.selectedID else { return false }
             library.pendingRemoval = id
+        case .previousPage, .nextPage:
+            guard workspace.isShowing(workspace.group) else { return false }
+            workspace.pager.page += command == .nextPage ? 1 : -1
         case .nudge(let direction, let isLarge):
             return library.canEdit && SliderUnderPointer.nudge(direction, isLarge: isLarge)
         }

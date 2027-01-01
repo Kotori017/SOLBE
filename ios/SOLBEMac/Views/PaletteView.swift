@@ -10,6 +10,7 @@ struct PaletteView: View {
     let height: CGFloat
 
     private var editor: EditorViewModel { library.editor }
+    private var pager: PalettePager { workspace.pager }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -32,6 +33,10 @@ struct PaletteView: View {
         HStack(spacing: 2) {
             ForEach(PaletteGroup.allCases) { tab($0) }
             Spacer()
+            if workspace.showsPalette {
+                if workspace.group == .lens, library.lens.studio?.draft.isActive == true { focusButton }
+                if pager.count > 1 { pageControl }
+            }
             Button { workspace.togglePalette() } label: {
                 HStack(spacing: 6) {
                     Image(systemName: workspace.showsPalette ? "chevron.down" : "chevron.up")
@@ -54,7 +59,7 @@ struct PaletteView: View {
         let isOpen = workspace.group == group && workspace.showsPalette
         return Button {
             DarkroomHaptics.tick()
-            workspace.open(group)
+            workspace.press(group)
         } label: {
             HStack(spacing: 6) {
                 Text(group.title)
@@ -78,6 +83,43 @@ struct PaletteView: View {
         .accessibilityAddTraits(isOpen ? .isSelected : [])
     }
 
+    private var pageControl: some View {
+        HStack(spacing: 2) {
+            Text("Page \(pager.page + 1) of \(pager.count)")
+                .font(DarkroomFont.note)
+                .foregroundStyle(DarkroomTheme.textSecondary)
+                .padding(.trailing, 4)
+            ForEach(0..<pager.count, id: \.self) { page in
+                Button { pager.page = page } label: {
+                    Circle()
+                        .fill(page == pager.page ? DarkroomTheme.accent : DarkroomTheme.textMuted)
+                        .frame(width: 7, height: 7)
+                        .frame(width: 18)
+                        .frame(maxHeight: .infinity)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Page \(page + 1) of \(pager.count)")
+            }
+        }
+        .padding(.horizontal, 8)
+        .help("Previous / Next Page  (Page Up / Page Down)")
+    }
+
+    private var focusButton: some View {
+        let isOn = library.lens.isPickingFocus
+        return Button { library.lens.isPickingFocus.toggle() } label: {
+            Label("Choose focus on the photo", systemImage: "scope")
+                .font(DarkroomFont.note)
+                .foregroundStyle(isOn ? DarkroomTheme.accent : DarkroomTheme.textSecondary)
+                .frame(maxHeight: .infinity)
+                .padding(.horizontal, 8)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
     // MARK: - Controls
 
     private func isBypassed(_ group: PaletteGroup) -> Bool {
@@ -86,18 +128,19 @@ struct PaletteView: View {
 
     private var controls: some View {
         let isBypassed = isBypassed(workspace.group)
-        return ScrollView(.vertical) {
-            VStack(alignment: .leading, spacing: 12) {
-                if isBypassed { FilmBypassNotice().frame(maxWidth: 420).padding(.horizontal, ColumnLayout.margin) }
-                content(workspace.group)
-                    .opacity(isBypassed ? 0.45 : 1)
-                    .allowsHitTesting(!isBypassed)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 12)
+        return GeometryReader { geo in
+            content(workspace.group)
+                .environment(\.paletteSize, CGSize(width: geo.size.width, height: max(geo.size.height - 18, 60)))
+                .padding(.top, 12)
+                .opacity(isBypassed ? 0.35 : 1)
+                .allowsHitTesting(!isBypassed)
+                .overlay {
+                    if isBypassed { FilmBypassNotice().frame(maxWidth: 420) }
+                }
         }
+        .clipped()
         .id(workspace.group)
-        .environment(\.paletteHeight, height - Self.tabHeight - 24)
+        .environment(pager)
         .disabled(!library.canEdit)
         .opacity(library.canEdit ? 1 : 0.45)
     }
@@ -140,16 +183,8 @@ struct PaletteView: View {
             Text("Lens unavailable · Missing optical EXIF")
                 .font(DarkroomFont.note)
                 .foregroundStyle(DarkroomTheme.textSecondary)
-                .padding(.horizontal, ColumnLayout.margin)
+                .padding(.horizontal, PaletteMetrics.margin)
         } else if let studio = library.lens.studio {
-            if studio.draft.isActive {
-                DarkroomToggle(title: "Choose focus on the photo", isOn: Binding(
-                    get: { library.lens.isPickingFocus },
-                    set: { library.lens.isPickingFocus = $0 }
-                ))
-                .frame(maxWidth: ColumnLayout.minimumWidth - 2 * ColumnLayout.margin)
-                .padding(.horizontal, ColumnLayout.margin)
-            }
             LensStudioView(editorViewModel: editor, studioVM: studio)
                 .id(ObjectIdentifier(studio))
         } else {

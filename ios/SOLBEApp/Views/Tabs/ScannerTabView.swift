@@ -3,7 +3,7 @@ import SpektrafilmCore
 
 struct ScannerTabView: View {
     @Bindable var viewModel: EditorViewModel
-    @State private var isGamutCollapsed = ControlDefaults.foldsSections
+    @State private var isGamutCollapsed = true
     @State private var adjustingColor = false
     @State private var adjustingGamma = false
     @AppStorage("didUsePrintPad") private var didUsePrintPad = false
@@ -56,6 +56,10 @@ struct ScannerTabView: View {
             densityCurves: film.data.densityCurves.map { row in
                 row.indices.map { $0 < 3 ? row[$0] * reference[$0] / gamma[$0] : row[$0] }
             },
+            numbers: active ? [
+                WheelNumber(label: "R", value: gammaValue(0), range: ScannerParams.negativeGammaRange),
+                WheelNumber(label: "B", value: gammaValue(2), range: ScannerParams.negativeGammaRange),
+            ] : [],
             onEditing: { editing in
                 adjustingGamma = editing
                 if !editing { didUsePrintPad = true }
@@ -66,14 +70,19 @@ struct ScannerTabView: View {
         .opacity(active ? 1 : 0.5)
     }
 
+    private func gammaValue(_ channel: Int) -> Binding<Double> {
+        let film = viewModel.params.film
+        return Binding(
+            get: { viewModel.params.scanner.negativeGamma(film: film)[channel] },
+            set: { viewModel.params.scanner.setNegativeGamma($0, channel: channel, film: film) }
+        )
+    }
+
     private func gammaSlider(_ title: LocalizedStringKey, channel: Int) -> some View {
         let film = viewModel.params.film
         return DarkroomSlider(
             title: title,
-            value: Binding(
-                get: { viewModel.params.scanner.negativeGamma(film: film)[channel] },
-                set: { viewModel.params.scanner.setNegativeGamma($0, channel: channel, film: film) }
-            ),
+            value: gammaValue(channel),
             range: ScannerParams.negativeGammaRange,
             defaultValue: viewModel.params.scanner.referenceGamma(film: film)[channel],
             format: "%.2f",
@@ -107,6 +116,15 @@ struct ScannerTabView: View {
         .opacity(initial == nil ? 0.5 : 1)
     }
 
+    private var outputColorSpace: some View {
+        ControlStackWithTitle(title: "Output Color Space") {
+            DarkroomSegmentedPicker(
+                options: colorSpaceOptions,
+                selection: $viewModel.params.io.outputColorSpace
+            )
+        }
+    }
+
     var body: some View {
         ControlColumns {
             DarkroomSection(title: "Scanner Model", showTopDivider: false) {
@@ -122,18 +140,19 @@ struct ScannerTabView: View {
                     }
                     viewModel.params = updated
                 }
+                #if os(macOS)
+                outputColorSpace
+                #endif
                 if params.io.scanFilm {
                     Text("Direct scans require a scanner. None is available for prints.")
                         .font(DarkroomFont.note).foregroundStyle(DarkroomTheme.textSecondary)
+                        .paletteRow(16)
                 }
             }
 
-            DarkroomSection(title: "Output Color Space") {
-                DarkroomSegmentedPicker(
-                    options: colorSpaceOptions,
-                    selection: $viewModel.params.io.outputColorSpace
-                )
-            }
+            #if os(iOS)
+            DarkroomSection(title: "Output Color Space") { outputColorSpace }
+            #endif
 
             if viewModel.params.io.scanFilm {
                 DarkroomSection(
@@ -142,6 +161,13 @@ struct ScannerTabView: View {
                     isModified: viewModel.isScannerColorModified,
                     onReset: { viewModel.resetScannerColorSection() }
                 ) {
+                    #if os(macOS)
+                    let showsGammaPad = !viewModel.params.film.isBW
+                    WheelRow(count: showsGammaPad ? 2 : 1) {
+                        FilterShiftControls(viewModel: viewModel, adjustingColor: $adjustingColor, part: .pad)
+                        if showsGammaPad { gammaPad }
+                    }
+                    #else
                     if !didUsePrintPad {
                         Label(FilterShiftControls.padHint, systemImage: "hand.draw")
                             .font(DarkroomFont.note)
@@ -154,6 +180,7 @@ struct ScannerTabView: View {
                             .frame(maxWidth: showsGammaPad ? .infinity : 180)
                     }
                     FilterShiftControls(viewModel: viewModel, adjustingColor: $adjustingColor, part: .sliders)
+                    #endif
                     if viewModel.params.film.isNegative {
                         if viewModel.params.film.isBW {
                             gammaSlider("Gamma", channel: 1)
@@ -178,6 +205,7 @@ struct ScannerTabView: View {
                 if toneDisabled {
                     Text("Tone contrast is available for direct negative scans.")
                         .font(DarkroomFont.note).foregroundStyle(DarkroomTheme.textSecondary)
+                        .paletteRow(PaletteMetrics.line)
                 }
                 DarkroomSlider(
                     title: "Tone Contrast",

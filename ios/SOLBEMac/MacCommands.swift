@@ -52,8 +52,10 @@ struct MacCommands: Commands {
             Button("Fullscreen Preview  (F)") { workspace.togglePhotoOnly() }
             Button("Scopes  (H)") { library.editor.showHistogram.toggle() }
             Divider()
+            Button("Previous Page  (Page Up)") { workspace.pager.page -= 1 }
+            Button("Next Page  (Page Down)") { workspace.pager.page += 1 }
             ForEach(Array(PaletteGroup.allCases.enumerated()), id: \.element) { number, group in
-                Button(group.title) { workspace.open(group) }
+                Button(group.title) { workspace.press(group) }
                     .keyboardShortcut(KeyEquivalent(Character("\(number + 1)")))
             }
             Divider()

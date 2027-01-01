@@ -32,7 +32,7 @@ final class Workspace {
         static let group = "mac.paletteGroup", scopes = "mac.scopes"
     }
 
-    static let paletteHeights: ClosedRange<CGFloat> = 180...560
+    static let paletteHeights: ClosedRange<CGFloat> = 200...480
     static let filmstripWidths: ClosedRange<CGFloat> = 90...220
     static let scopesWidths: ClosedRange<CGFloat> = 260...620
 
@@ -46,7 +46,13 @@ final class Workspace {
     var scopesWidth: CGFloat { didSet { defaults.set(Double(scopesWidth), forKey: Key.scopesWidth) } }
     /// Share of the height the first of two scopes takes.
     var scopeSplit: CGFloat { didSet { defaults.set(Double(scopeSplit), forKey: Key.scopeSplit) } }
-    var group: PaletteGroup { didSet { defaults.set(group.rawValue, forKey: Key.group) } }
+    var group: PaletteGroup {
+        didSet {
+            defaults.set(group.rawValue, forKey: Key.group)
+            pager.tab = group.rawValue
+        }
+    }
+    let pager = PalettePager()
     /// One or two scopes, top first.
     var scopes: [ScopeSlot] {
         didSet { defaults.set(try? JSONEncoder().encode(scopes), forKey: Key.scopes) }
@@ -67,7 +73,7 @@ final class Workspace {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         defaults.register(defaults: [
-            Key.palette: true, Key.filmstrip: true, Key.paletteHeight: 312.0, Key.filmstripWidth: 122.0,
+            Key.palette: true, Key.filmstrip: true, Key.paletteHeight: 324.0, Key.filmstripWidth: 122.0,
             Key.scopesWidth: 400.0, Key.scopeSplit: 0.44,
         ])
         func size(_ key: String, _ range: ClosedRange<CGFloat>) -> CGFloat {
@@ -81,6 +87,7 @@ final class Workspace {
         scopeSplit = size(Key.scopeSplit, 0.2...0.8)
         group = defaults.string(forKey: Key.group).flatMap(PaletteGroup.init) ?? .film
         let saved = defaults.data(forKey: Key.scopes).flatMap { try? JSONDecoder().decode([ScopeSlot].self, from: $0) } ?? []
+        pager.tab = group.rawValue
         scopes = saved.isEmpty ? [ScopeSlot(.histogram), ScopeSlot(.vectorscope)] : Array(saved.prefix(2))
     }
 
@@ -89,6 +96,11 @@ final class Workspace {
         showsPanels = true
         showsPalette = true
         self.group = group
+    }
+
+    /// The tab and its shortcut: opens the group, or turns the page when it is open already.
+    func press(_ group: PaletteGroup) {
+        if isShowing(group) { pager.advance() } else { open(group) }
     }
 
     /// The controls of this group are on screen.
