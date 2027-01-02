@@ -410,62 +410,87 @@ private struct StockCartridgeTile: View {
     var body: some View {
         let (brand, shortName) = StockVisualStyle.brandAndShortName(for: summary)
         let stripe = StockVisualStyle.stripeColor(for: summary.stock, category: summary.category)
-        let micro = StockVisualStyle.microTag(for: summary)
-
         Button(action: action) {
-            HStack(spacing: 0) {
-                Rectangle()
-                    .fill(stripe.opacity(isSelected ? 1.0 : 0.72))
-                    .frame(width: isSelected ? 4.5 : 3.5)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(brand)
-                        .font(.system(size: 8.5, weight: .medium, design: .monospaced))
-                        .tracking(0.8)
-                        .foregroundStyle(isSelected ? DarkroomTheme.textSecondary : DarkroomTheme.textMuted)
-                        .lineLimit(1)
-
-                    Text(shortName)
-                        .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
-                        .foregroundStyle(isSelected ? DarkroomTheme.textPrimary : DarkroomTheme.textPrimary.opacity(0.75))
-                        .lineLimit(summary.category == .print ? 1 : 2)
-                        .minimumScaleFactor(summary.category == .print ? 0.65 : 1)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-
-                    Spacer(minLength: 2)
-
-                    Text(micro)
-                        .font(.system(size: 8.5, weight: .regular, design: .monospaced))
-                        .tracking(0.5)
-                        .foregroundStyle(isSelected ? stripe : DarkroomTheme.textMuted)
-                        .lineLimit(1)
-                }
-                .padding(.horizontal, 9)
-                .padding(.vertical, 7)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .modifier(StockTileSize(width: summary.category == .print ? 168 : (isSelected ? 118 : 106)))
-            .background {
-                DensityTraces.stocks[summary.stock]
-                    .padding(.leading, 26)
-                    .padding(.trailing, 5)
-                    .padding(.vertical, 9)
-                    .mask(LinearGradient(colors: [.clear, .white.opacity(0.28), .white],
-                                         startPoint: .leading, endPoint: .trailing))
-                    .opacity(isSelected ? 0.68 : 0.44)
-            }
-            .background(isSelected ? DarkroomTheme.elevated : DarkroomTheme.card)
-            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .strokeBorder(
-                        isSelected ? Color.white.opacity(0.32) : DarkroomTheme.border,
-                        lineWidth: isSelected ? 1.0 : 0.5
-                    )
+            CartridgeCard(
+                brand: brand, title: shortName, tag: StockVisualStyle.microTag(for: summary),
+                stripes: [stripe], tagColor: stripe, traceStock: summary.stock,
+                isSingleLine: summary.category == .print,
+                width: summary.category == .print ? 168 : (isSelected ? 118 : 106), isSelected: isSelected
             )
-            .animation(.easeOut(duration: 0.16), value: isSelected)
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// The look of a film or paper tile, also used for the Mac's stills.
+struct CartridgeCard: View {
+    let brand: String
+    let title: String
+    let tag: String
+    /// From top to bottom; one for a film or paper.
+    let stripes: [Color]
+    /// The tag's color while selected.
+    let tagColor: Color
+    /// The film or paper whose curves are drawn behind the text.
+    let traceStock: String
+    let isSingleLine: Bool
+    var width: CGFloat = 118
+    let isSelected: Bool
+
+    var body: some View {
+        HStack(spacing: 0) {
+            VStack(spacing: 0) {
+                ForEach(stripes.indices, id: \.self) { Rectangle().fill(stripes[$0]) }
+            }
+            .opacity(isSelected ? 1.0 : 0.72)
+            .frame(width: isSelected ? 4.5 : 3.5)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: brand)
+                    .font(.system(size: 8.5, weight: .medium, design: .monospaced))
+                    .tracking(0.8)
+                    .foregroundStyle(isSelected ? DarkroomTheme.textSecondary : DarkroomTheme.textMuted)
+                    .lineLimit(1)
+
+                Text(verbatim: title)
+                    .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
+                    .foregroundStyle(isSelected ? DarkroomTheme.textPrimary : DarkroomTheme.textPrimary.opacity(0.75))
+                    .lineLimit(isSingleLine ? 1 : 2)
+                    .minimumScaleFactor(isSingleLine ? 0.65 : 1)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Spacer(minLength: 2)
+
+                Text(verbatim: tag)
+                    .font(.system(size: 8.5, weight: .regular, design: .monospaced))
+                    .tracking(0.5)
+                    .foregroundStyle(isSelected ? tagColor : DarkroomTheme.textMuted)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 7)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .modifier(StockTileSize(width: width))
+        .background {
+            DensityTraces.stocks[traceStock]
+                .padding(.leading, 26)
+                .padding(.trailing, 5)
+                .padding(.vertical, 9)
+                .mask(LinearGradient(colors: [.clear, .white.opacity(0.28), .white],
+                                     startPoint: .leading, endPoint: .trailing))
+                .opacity(isSelected ? 0.68 : 0.44)
+        }
+        .background(isSelected ? DarkroomTheme.elevated : DarkroomTheme.card)
+        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .strokeBorder(
+                    isSelected ? Color.white.opacity(0.32) : DarkroomTheme.border,
+                    lineWidth: isSelected ? 1.0 : 0.5
+                )
+        )
+        .animation(.easeOut(duration: 0.16), value: isSelected)
     }
 }

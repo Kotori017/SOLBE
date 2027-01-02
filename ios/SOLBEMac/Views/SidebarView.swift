@@ -1,4 +1,5 @@
 import SOLBELibrary
+import SpektrafilmCore
 import SwiftUI
 
 /// The left panel: the photo list or the saved stills.
@@ -16,7 +17,7 @@ struct SidebarView: View {
             Rectangle().fill(DarkroomTheme.border).frame(height: 0.5)
             switch workspace.sidebar {
             case .photos: FilmstripView(library: library, workspace: workspace)
-            case .gallery: GalleryView(library: library, width: workspace.filmstripWidth)
+            case .gallery: GalleryView(library: library)
             }
         }
         .frame(width: workspace.filmstripWidth)
@@ -46,14 +47,12 @@ struct SidebarView: View {
 
 private struct GalleryView: View {
     var library: LibraryController
-    let width: CGFloat
     @State private var showsItems = false
     @State private var renamed: UUID?
     @State private var name = ""
     @State private var removed: UUID?
 
     private var gallery: StillGallery { library.gallery }
-    private var cardWidth: CGFloat { min(width - 30, 180) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -93,11 +92,11 @@ private struct GalleryView: View {
                 Spacer(minLength: 0)
             } else {
                 ScrollView(.vertical) {
-                    LazyVStack(spacing: cardWidth * 0.15) {
+                    LazyVStack(spacing: 7) {
                         ForEach(gallery.stills) { card($0) }
                     }
-                    .padding(.vertical, 10)
-                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
                 }
             }
         }
@@ -124,7 +123,7 @@ private struct GalleryView: View {
 
     private func card(_ still: StillRecord) -> some View {
         Button { library.applyStill(still.id) } label: {
-            StillCard(still: still, width: cardWidth, isCurrent: gallery.currentID == still.id && library.loadedID != nil)
+            StillCard(still: still, edit: gallery.edits[still.id], isCurrent: gallery.currentID == still.id && library.loadedID != nil)
         }
         .buttonStyle(.plain)
         .help(still.name)
@@ -141,48 +140,40 @@ private struct GalleryView: View {
     }
 }
 
-/// Four colours and a short name; an orange frame marks the still the photo has.
+/// A still as a film card: its film, name and paper. The band on the left shows how it renders blue, red, yellow and green.
 private struct StillCard: View {
     let still: StillRecord
-    let width: CGFloat
+    let edit: PhotoEdit?
     let isCurrent: Bool
 
     var body: some View {
-        // Proportions of a card 300 wide.
-        let unit = width / 300
-        ZStack {
-            RoundedRectangle(cornerRadius: 24 * unit, style: .continuous).fill(Color(white: 0.2))
-            HStack(spacing: 9 * unit) {
-                ForEach(still.colors.indices, id: \.self) { index in
-                    let color = still.colors[index]
-                    Capsule()
-                        .fill(color.count == 3 ? Color(.sRGB, red: color[0], green: color[1], blue: color[2]) : .clear)
-                        .frame(width: 24 * unit, height: 46 * unit)
-                }
-            }
-            .padding(20 * unit)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-            Text(verbatim: still.name)
-                .font(.system(size: 45 * unit))
-                .foregroundStyle(Color(white: 0.58))
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .padding(.horizontal, 16 * unit)
-                .padding(.bottom, 14 * unit)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-        }
-        .frame(width: width, height: 182 * unit)
-        .overlay {
-            if isCurrent {
-                RoundedRectangle(cornerRadius: 36 * unit, style: .continuous)
-                    .strokeBorder(DarkroomTheme.accent, lineWidth: max(1.5, 6 * unit))
-                    .padding(-12 * unit)
-            }
-        }
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(still.name)
-        .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : .isButton)
+        CartridgeCard(brand: film?.name ?? "NO FILM", title: still.name, tag: paper, stripes: colors,
+                      tagColor: film?.color ?? DarkroomTheme.textSecondary, traceStock: film?.stock ?? "",
+                      isSingleLine: false, isSelected: isCurrent)
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(still.name)
+            .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private var film: (name: String, color: Color, stock: String)? {
+        guard let edit, !edit.bypassesFilm else { return nil }
+        let stock = edit.params.film.info.stock
+        guard let summary = ProfileRepository.shared.filmSummaries.first(where: { $0.stock == stock }) else { return nil }
+        return (StockVisualStyle.brandAndShortName(for: summary).shortName,
+                StockVisualStyle.stripeColor(for: stock, category: summary.category), stock)
+    }
+
+    private var paper: String {
+        guard let edit, !edit.bypassesFilm else { return "" }
+        if edit.params.io.scanFilm { return "SCAN" }
+        let stock = edit.params.print.info.stock
+        return ProfileRepository.shared.printSummaries.first { $0.stock == stock }
+            .map { StockVisualStyle.brandAndShortName(for: $0).shortName } ?? ""
+    }
+
+    private var colors: [Color] {
+        still.colors.filter { $0.count == 3 }.map { Color(.sRGB, red: $0[0], green: $0[1], blue: $0[2]) }
     }
 }
 

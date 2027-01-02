@@ -3,8 +3,9 @@
 Approved 2027-01-02, with changes by the user: lenses, grain, halation and sharpness are applied too, and what is applied can be
 switched.
 
-- The left panel has two tabs, Photos and Gallery. The gallery lists the saved stills as cards: four colours, a short
-  name, and an orange frame around the still whose settings the photo has.
+- The left panel has two tabs, Photos and Gallery. The gallery lists the saved stills as the same cards as the films
+  (user request): the film, the still's name and the paper over the film's curves. The band on the left shows the four
+  colours. The still whose settings the photo has is highlighted like a chosen film.
 - A still stores the whole edit. Applying copies only the chosen groups; the rest stays as it is on the photo.
   On at first: film, paper and scanner; color and gamma; lens; grain and film format; halation, diffusion and
   glare; sharpness and noise. Off: white balance, exposure and levels. The focus point, frame shape and RAW decoder are never applied.
