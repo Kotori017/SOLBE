@@ -92,11 +92,11 @@ private struct GalleryView: View {
                 Spacer(minLength: 0)
             } else {
                 ScrollView(.vertical) {
-                    LazyVStack(spacing: 7) {
+                    LazyVStack(spacing: 11) {
                         ForEach(gallery.stills) { card($0) }
                     }
                     .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
+                    .padding(.vertical, 6)
                 }
             }
         }
@@ -140,40 +140,51 @@ private struct GalleryView: View {
     }
 }
 
-/// A still as a film card: its film, name and paper. The band on the left shows how it renders blue, red, yellow and green.
+/// A still as a film card: its name above the film it uses. The four colours at the top right show how it renders the
+/// same blue, red, yellow and green; an orange frame marks the still the photo has.
 private struct StillCard: View {
     let still: StillRecord
     let edit: PhotoEdit?
     let isCurrent: Bool
 
+    private static let colorSize = CGSize(width: 7, height: 14), colorSpacing: CGFloat = 3
+    private static let colorsWidth = colorSize.width * 4 + colorSpacing * 3
+
     var body: some View {
-        CartridgeCard(brand: film?.name ?? "NO FILM", title: still.name, tag: paper, stripes: colors,
-                      tagColor: film?.color ?? DarkroomTheme.textSecondary, traceStock: film?.stock ?? "",
-                      isSingleLine: false, isSelected: isCurrent)
+        CartridgeCard(brand: film?.brand ?? "FILM", title: still.name, tag: film?.name ?? "NO FILM",
+                      stripe: film?.stripe ?? DarkroomTheme.textSecondary, traceStock: film?.stock ?? "",
+                      isSingleLine: true, cornerWidth: Self.colorsWidth, isSelected: isCurrent)
+            .overlay(alignment: .topTrailing) { colors.padding(7) }
+            .overlay {
+                if isCurrent {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(DarkroomTheme.accent, lineWidth: 1.5)
+                        .padding(-4)
+                }
+            }
             .contentShape(Rectangle())
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(still.name)
             .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : .isButton)
     }
 
-    private var film: (name: String, color: Color, stock: String)? {
+    private var colors: some View {
+        HStack(spacing: Self.colorSpacing) {
+            ForEach(still.colors.indices, id: \.self) { index in
+                let color = still.colors[index]
+                Capsule()
+                    .fill(color.count == 3 ? Color(.sRGB, red: color[0], green: color[1], blue: color[2]) : .clear)
+                    .frame(width: Self.colorSize.width, height: Self.colorSize.height)
+            }
+        }
+    }
+
+    private var film: (brand: String, name: String, stripe: Color, stock: String)? {
         guard let edit, !edit.bypassesFilm else { return nil }
         let stock = edit.params.film.info.stock
         guard let summary = ProfileRepository.shared.filmSummaries.first(where: { $0.stock == stock }) else { return nil }
-        return (StockVisualStyle.brandAndShortName(for: summary).shortName,
-                StockVisualStyle.stripeColor(for: stock, category: summary.category), stock)
-    }
-
-    private var paper: String {
-        guard let edit, !edit.bypassesFilm else { return "" }
-        if edit.params.io.scanFilm { return "SCAN" }
-        let stock = edit.params.print.info.stock
-        return ProfileRepository.shared.printSummaries.first { $0.stock == stock }
-            .map { StockVisualStyle.brandAndShortName(for: $0).shortName } ?? ""
-    }
-
-    private var colors: [Color] {
-        still.colors.filter { $0.count == 3 }.map { Color(.sRGB, red: $0[0], green: $0[1], blue: $0[2]) }
+        let (brand, name) = StockVisualStyle.brandAndShortName(for: summary)
+        return (brand, name, StockVisualStyle.stripeColor(for: stock, category: summary.category), stock)
     }
 }
 

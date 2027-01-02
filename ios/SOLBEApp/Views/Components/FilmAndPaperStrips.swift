@@ -413,7 +413,7 @@ private struct StockCartridgeTile: View {
         Button(action: action) {
             CartridgeCard(
                 brand: brand, title: shortName, tag: StockVisualStyle.microTag(for: summary),
-                stripes: [stripe], tagColor: stripe, traceStock: summary.stock,
+                stripe: stripe, traceStock: summary.stock,
                 isSingleLine: summary.category == .print,
                 width: summary.category == .print ? 168 : (isSelected ? 118 : 106), isSelected: isSelected
             )
@@ -427,23 +427,20 @@ struct CartridgeCard: View {
     let brand: String
     let title: String
     let tag: String
-    /// From top to bottom; one for a film or paper.
-    let stripes: [Color]
-    /// The tag's color while selected.
-    let tagColor: Color
+    let stripe: Color
     /// The film or paper whose curves are drawn behind the text.
     let traceStock: String
     let isSingleLine: Bool
     var width: CGFloat = 118
+    /// Room kept free at the top right.
+    var cornerWidth: CGFloat = 0
     let isSelected: Bool
 
     var body: some View {
         HStack(spacing: 0) {
-            VStack(spacing: 0) {
-                ForEach(stripes.indices, id: \.self) { Rectangle().fill(stripes[$0]) }
-            }
-            .opacity(isSelected ? 1.0 : 0.72)
-            .frame(width: isSelected ? 4.5 : 3.5)
+            Rectangle()
+                .fill(stripe.opacity(isSelected ? 1.0 : 0.72))
+                .frame(width: isSelected ? 4.5 : 3.5)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: brand)
@@ -451,6 +448,8 @@ struct CartridgeCard: View {
                     .tracking(0.8)
                     .foregroundStyle(isSelected ? DarkroomTheme.textSecondary : DarkroomTheme.textMuted)
                     .lineLimit(1)
+                    .minimumScaleFactor(cornerWidth > 0 ? 0.7 : 1)
+                    .padding(.trailing, cornerWidth)
 
                 Text(verbatim: title)
                     .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
@@ -465,7 +464,7 @@ struct CartridgeCard: View {
                 Text(verbatim: tag)
                     .font(.system(size: 8.5, weight: .regular, design: .monospaced))
                     .tracking(0.5)
-                    .foregroundStyle(isSelected ? tagColor : DarkroomTheme.textMuted)
+                    .foregroundStyle(isSelected ? stripe : DarkroomTheme.textMuted)
                     .lineLimit(1)
             }
             .padding(.horizontal, 9)
