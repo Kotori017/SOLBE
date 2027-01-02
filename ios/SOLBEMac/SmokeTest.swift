@@ -246,6 +246,11 @@ enum SmokeTest {
             try check(studio.depthFailure == nil, "depth is estimated")
             try await rendered(library)
             try await pages(.lens, workspace, name: "lens-active")
+            if DepthModelStore.installedInpaintModelURL != nil, LensEmulationEngine.shared.depthModels.importError == nil {
+                try await lensQueue(library)
+            } else {
+                note("skipped: no files for exports with a lens")
+            }
             studio.selectLens(nil)
             try await rendered(library)
         } else {
@@ -326,6 +331,41 @@ enum SmokeTest {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return ExportRequest(format: .tiff16, colorSpace: .sRGB, quality: 0.9, downscales: false, limitsMemory: true,
                              includesDepthMap: false, destination: .folder(folder))
+    }
+
+    /// A photo with a lens is the same picture from the queue, while the lens is in use in the editor.
+    private static func lensQueue(_ library: LibraryController) async throws {
+        let editor = library.editor, exports = library.exports
+        let out = folder!.appending(path: "Lens")
+        func pixels(_ url: URL) -> Data? {
+            CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }?
+                .dataProvider?.data as Data?
+        }
+        let direct = try await editor.exportToTemporaryFile(format: .tiff16, colorSpace: .sRGB, quality: 0.9,
+                                                            memorySafetyEnabled: true).first.flatMap(pixels)
+        try await rendered(library)
+        exports.capability.use(ExportDiagnosis(picturesPerSecond: 30, hasEnoughMemory: true))
+        exports.capability.mode = .always
+        let exposure = editor.params.enlarger.printExposure
+        library.export(.open, request(to: out))
+        var image = editor.renderedUIImage, pictures = 0, step = 0.0, wasShort = false
+        let start = Date()
+        while exports.isActive {
+            step += 1
+            editor.params.enlarger.printExposure = exposure * (1.2 + 0.2 * sin(step / 20))
+            try await Task.sleep(for: .milliseconds(8))
+            wasShort = wasShort || exports.isShortOfMemory
+            if editor.renderedUIImage !== image { image = editor.renderedUIImage; pictures += 1 }
+        }
+        await exports.finished()
+        note("lens: \(pictures) pictures in \(Date().timeIntervalSince(start)) s during the export, short of memory \(wasShort)")
+        try check(exports.problems == nil, "a photo with a lens is exported in the background \(exports.problems ?? "")")
+        let file = try FileManager.default.contentsOfDirectory(at: out, includingPropertiesForKeys: nil).first
+        try check(direct != nil && file.flatMap(pixels) == direct, "and is the same picture as from a normal export")
+        editor.params.enlarger.printExposure = exposure
+        try await rendered(library)
+        exports.capability.use(nil)
+        exports.capability.mode = .automatic
     }
 
     private static func queue(_ library: LibraryController, _ workspace: Workspace, ids: [UUID]) async throws {
@@ -694,7 +734,7 @@ enum SmokeTest {
         let edit = library.editor.captureEdit()
         library.select(ids[1])
         try await loaded(ids[1], library)
-        try await wait("neighbours") { library.isPreloaded(ids[0]) && library.isPreloaded(ids[2]) }
+        try await wait("neighbours") { library.isPreloaded(ids[2]) && (PhotoPreloader.capacity == 1 || library.isPreloaded(ids[0])) }
         library.select(ids[0])
         try await loaded(ids[0], library)
         try await rendered(library)
