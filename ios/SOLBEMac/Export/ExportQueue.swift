@@ -5,20 +5,22 @@ import SOLBELibrary
 import SpektrafilmCore
 
 /// What the export sheet was set to.
-struct ExportRequest {
-    enum Destination {
-        /// Chosen in the save panel, which already asked before replacing a file.
-        case file(URL)
-        case folder(URL)
-    }
-
+struct ExportRequest: Codable, Equatable {
     var format: ExportFormat
     var colorSpace: ExportColorSpace
     var quality: Double
     var downscales: Bool
     var limitsMemory: Bool
     var includesDepthMap: Bool
-    var destination: Destination
+    var folder: URL
+
+    /// False once the folder was deleted or its disk is gone.
+    var hasFolder: Bool { Self.isFolder(folder) }
+
+    static func isFolder(_ url: URL) -> Bool {
+        var isDirectory: ObjCBool = false
+        return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) && isDirectory.boolValue
+    }
 }
 
 /// One photo to export, with its file and edit as they were when the export was ordered.
@@ -64,6 +66,13 @@ final class ExportQueue {
     /// True for a few seconds after the last photo.
     private(set) var justFinished = false
 
+    /// Where and how the last photos were exported.
+    private(set) var lastRequest: ExportRequest? {
+        didSet { defaults.set(try? JSONEncoder().encode(lastRequest), forKey: Self.lastRequestKey) }
+    }
+    private static let lastRequestKey = "mac.lastExport"
+    @ObservationIgnored private let defaults: UserDefaults
+
     let capability: ExportCapability
     /// Loads and exports the photos; its progress is the running job's.
     let exporter = EditorViewModel(isExporter: true)
@@ -74,8 +83,11 @@ final class ExportQueue {
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var finishedTask: Task<Void, Never>?
 
-    init(capability: ExportCapability) {
-        self.capability = capability
+    init(defaults: UserDefaults) {
+        self.defaults = defaults
+        capability = ExportCapability(defaults: defaults)
+        lastRequest = defaults.data(forKey: Self.lastRequestKey)
+            .flatMap { try? JSONDecoder().decode(ExportRequest.self, from: $0) }
         // The preview is not looked at, so the smallest one will do.
         exporter.previewLongEdge = EditorViewModel.minPreviewLongEdge
     }
@@ -104,7 +116,8 @@ final class ExportQueue {
     }
 
     func add(_ new: [ExportJob]) {
-        guard !new.isEmpty else { return }
+        guard let request = new.last?.request else { return }
+        lastRequest = request
         if !isActive { jobs = [] }
         finishedTask?.cancel()
         justFinished = false
@@ -212,17 +225,17 @@ final class ExportQueue {
             format: request.format, colorSpace: request.colorSpace, quality: request.quality,
             autoDownscaleHighRes: request.downscales, memorySafetyEnabled: request.limitsMemory, includeDepthMap: depthMap
         )
-        let target: URL
-        switch request.destination {
-        case .file(let url):
-            target = url
-        case .folder(let folder):
-            target = ExportNaming.freeURL(in: folder, name: job.name, extension: request.format.fileExtension) {
+        let name = job.name
+        // Another disk can take seconds.
+        try await Task.detached(priority: .userInitiated) {
+            guard request.hasFolder else {
+                throw ExportProblem(message: String(localized: "The export folder was not found."))
+            }
+            let target = ExportNaming.freeURL(in: request.folder, name: name, extension: request.format.fileExtension) {
                 FileManager.default.fileExists(atPath: $0.path)
             }
-        }
-        // Another disk can take seconds.
-        try await Task.detached(priority: .userInitiated) { try ExportDestinationPanel.move(urls, to: target) }.value
+            try ExportDestinationPanel.move(urls, to: target)
+        }.value
         set(job.id) { $0.note = exporter.lastExportNotice }
     }
 

@@ -264,7 +264,6 @@ enum SmokeTest {
         let urls = try await editor.exportToTemporaryFile(format: .jpeg, colorSpace: .sRGB, quality: 0.9,
                                                           memorySafetyEnabled: true)
         let destination = folder!.appending(path: "\(editor.exportBaseName).jpg")
-        try Data("old".utf8).write(to: destination)
         try ExportDestinationPanel.move(urls, to: destination)
         let source = CGImageSourceCreateWithURL(destination as CFURL, nil)
         let properties = source.flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) } as? [CFString: Any]
@@ -330,7 +329,7 @@ enum SmokeTest {
     private static func request(to folder: URL) -> ExportRequest {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return ExportRequest(format: .tiff16, colorSpace: .sRGB, quality: 0.9, downscales: false, limitsMemory: true,
-                             includesDepthMap: false, destination: .folder(folder))
+                             includesDepthMap: false, folder: folder)
     }
 
     /// A photo with a lens is the same picture from the queue, while the lens is in use in the editor.
@@ -435,6 +434,20 @@ enum SmokeTest {
         await exports.finished()
         try check(files().count == 4 && files().contains { $0.hasPrefix("IMG_0001_SOLBE-2") }, "an existing file is not overwritten")
         try check(library.photos(in: .changed).isEmpty, "nothing is due after that")
+
+        // Like the last time, without the sheet
+        try check(exports.lastRequest == request(to: out) && ExportQueue(defaults: defaults).lastRequest == exports.lastRequest,
+                  "the last export's settings are remembered")
+        let before = files().count, selected = library.photos(in: .selected).count
+        try check(library.exportLikeLastTime(), "⌥-click exports without the sheet")
+        await exports.finished()
+        try check(files().count == before + selected && exports.problems == nil, "the selected photos go to the same folder")
+        let gone = folder!.appending(path: "Gone")
+        library.export(.open, request(to: gone))
+        try FileManager.default.removeItem(at: gone)
+        await exports.finished()
+        try check(exports.problems != nil && !library.exportLikeLastTime(), "a folder that is gone is reported")
+        exports.problems = nil
 
         // The warning, and stopping
         capability.use(slow)

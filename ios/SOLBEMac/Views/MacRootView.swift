@@ -126,13 +126,17 @@ struct MacRootView: View {
                 Text("Reset").foregroundStyle(DarkroomTheme.textSecondary).contentShape(Rectangle())
             }
             .disabled(!library.canEdit)
-            Button { workspace.showsExport = true } label: {
+            Button {
+                // ⌥-click exports like the last time; without a last time the sheet opens.
+                if !NSEvent.modifierFlags.contains(.option) || !library.exportLikeLastTime() { workspace.showsExport = true }
+            } label: {
                 Text("Export")
                     .fontWeight(.semibold)
                     .foregroundStyle(library.canExport ? DarkroomTheme.accent : DarkroomTheme.textMuted)
                     .contentShape(Rectangle())
             }
             .disabled(!library.canExport)
+            .help("⌥-click: export with the previous settings")
         }
         .font(.system(size: 14, weight: .medium))
         .buttonStyle(.plain)

@@ -55,6 +55,48 @@ struct ExportScopeSection: View {
     }
 }
 
+/// The folder photos are exported to. The icon opens the dialog to choose another one.
+struct ExportFolderRow: View {
+    @Binding var folder: URL?
+
+    private var isMissing: Bool { folder.map { !ExportRequest.isFolder($0) } ?? false }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Button {
+                if let chosen = ExportDestinationPanel.chooseFolder(from: folder) { folder = chosen }
+            } label: {
+                Image(systemName: "folder")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(DarkroomTheme.textPrimary)
+                    .frame(width: 34, height: 30)
+                    .background(DarkroomTheme.card, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(DarkroomTheme.borderStrong, lineWidth: 0.5)
+                    }
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Choose the Export Folder")
+            .accessibilityLabel("Choose the Export Folder")
+            if let folder {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: (folder.path as NSString).abbreviatingWithTildeInPath)
+                        .foregroundStyle(DarkroomTheme.textSecondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .help(Text(verbatim: folder.path))
+                    if isMissing { Text("The export folder was not found.").foregroundStyle(DarkroomTheme.accent) }
+                }
+            } else {
+                Text("No export folder chosen yet").foregroundStyle(DarkroomTheme.textMuted)
+            }
+            Spacer(minLength: 0)
+        }
+        .font(.system(size: 12))
+    }
+}
+
 /// Auto, always on or always off, and what the benchmark says about this Mac.
 struct BackgroundExportSettings: View {
     @Bindable var capability: ExportCapability

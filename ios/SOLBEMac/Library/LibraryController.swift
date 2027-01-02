@@ -62,7 +62,7 @@ final class LibraryController {
             editor.errorMessage = String(localized: "Edits cannot be saved: \(error.localizedDescription)")
         }
         gallery = StillGallery(store: store, defaults: defaults)
-        exports = ExportQueue(capability: ExportCapability(defaults: defaults))
+        exports = ExportQueue(defaults: defaults)
         let (index, recovered) = store.load()
         self.index = index
         if let recovered {
@@ -527,6 +527,14 @@ final class LibraryController {
             }
             return job
         })
+    }
+
+    /// Exports the open photo and the ones picked with it like the last time, without the sheet.
+    /// False when there was no export yet or its folder is gone.
+    func exportLikeLastTime() -> Bool {
+        guard canExport, let request = exports.lastRequest, request.hasFolder else { return false }
+        export(.selected, request)
+        return true
     }
 
     private func didExport(_ job: ExportJob) {

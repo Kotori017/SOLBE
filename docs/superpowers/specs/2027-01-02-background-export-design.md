@@ -9,8 +9,12 @@ Approved 2027-01-02. The user wants to keep editing while photos are exported, a
   while a preview is rendered or was just rendered, at most a quarter of a second per step so it always gets on.
 - The top bar shows progress; clicking it lists the jobs and stops one or all.
 - A photo that fails is skipped and named in one message at the end. An existing file is never overwritten by a batch;
-  a number is added. A single photo keeps the save panel.
-- Every export asks for its destination in a Finder dialog. Saving to the Photos app was removed on the Mac (user request);
+  a number is added.
+- The export sheet shows the folder of the last export; the icon left of the path opens the Finder dialog. Without a
+  folder yet, or when it is gone, the export button opens the dialog first (user request).
+- ⌥-clicking Export in the top bar (or ⌥⌘⇧E) exports the selected photos with the last export's settings and folder,
+  without the sheet. Whether editing goes on follows the background setting.
+- Saving to the Photos app was removed on the Mac (user request);
   adding photos from it stays.
 
 **When editing goes on**

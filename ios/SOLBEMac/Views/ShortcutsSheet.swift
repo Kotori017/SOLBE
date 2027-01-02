@@ -8,6 +8,7 @@ struct ShortcutsSheet: View {
         ("Previous / Next Photo", "← / →"),
         ("Select Several Photos", "⌘ / ⇧ + Click"),
         ("Export", "⌘⇧E"),
+        ("Export with Previous Settings", "⌥⌘⇧E"),
         ("Undo / Redo", "⌘Z / ⌘⇧Z"),
         ("Copy / Paste Settings", "⌘⇧C / ⌘⇧V"),
         ("Save Still", "⌥⌘G"),

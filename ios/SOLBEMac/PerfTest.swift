@@ -121,7 +121,7 @@ enum PerfTest {
         await library.add([SmokeTest.folder!.appending(path: "Input", directoryHint: .isDirectory)])
         let count = library.index.photos.count
         let request = ExportRequest(format: .jpeg, colorSpace: .displayP3, quality: 0.94, downscales: false, limitsMemory: true,
-                                    includesDepthMap: false, destination: .folder(SmokeTest.folder!))
+                                    includesDepthMap: false, folder: SmokeTest.folder!)
         await settled(library)
         func clock() -> Double { ProcessInfo.processInfo.systemUptime }
         var start = clock()

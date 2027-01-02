@@ -11,6 +11,8 @@ struct ExportSheetView: View {
     var library: LibraryController
     @State private var scope = ExportScope.open
     private var isBatch: Bool { scope != .open }
+    /// Starts as the last export's folder.
+    @State private var folder: URL?
     #else
     private var isBatch: Bool { false }
     #endif
@@ -218,6 +220,7 @@ struct ExportSheetView: View {
             #if os(macOS)
             viewModel.prepareExport(memorySafetyEnabled: memorySafetyEnabled)
             if !library.selection.picked.isEmpty { scope = .selected }
+            folder = library.exports.lastRequest?.folder
             #endif
         }
         .onDisappear {
@@ -595,15 +598,15 @@ struct ExportSheetView: View {
 
             VStack(spacing: 8) {
                 #if os(macOS)
-                // Always asks where to save.
+                ExportFolderRow(folder: $folder)
                 Button {
-                    if isBatch {
-                        if let folder = ExportDestinationPanel.chooseFolder() { queue(.folder(folder)) }
-                    } else if let file = ExportDestinationPanel.choose(baseName: viewModel.exportBaseName, format: selectedFormat) {
-                        queue(.file(file))
+                    // The first time, or when the folder is gone.
+                    if folder.map(ExportRequest.isFolder) != true {
+                        folder = ExportDestinationPanel.chooseFolder(from: nil) ?? folder
                     }
+                    if let folder, ExportRequest.isFolder(folder) { queue(to: folder) }
                 } label: {
-                    Label("Export…", systemImage: "square.and.arrow.up")
+                    Label("Export Now", systemImage: "square.and.arrow.up")
                         .font(.system(size: 13.5, weight: .semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12.5)
@@ -681,10 +684,10 @@ struct ExportSheetView: View {
     #if os(macOS)
     private var isEmpty: Bool { library.photos(in: scope).isEmpty }
 
-    private func queue(_ destination: ExportRequest.Destination) {
+    private func queue(to folder: URL) {
         library.export(scope, ExportRequest(
             format: selectedFormat, colorSpace: selectedColorSpace, quality: quality, downscales: autoDownscaleHighRes,
-            limitsMemory: memorySafetyEnabled, includesDepthMap: includeDepthMap, destination: destination
+            limitsMemory: memorySafetyEnabled, includesDepthMap: includeDepthMap, folder: folder
         ))
         DarkroomHaptics.detent()
         dismiss()

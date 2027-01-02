@@ -18,6 +18,11 @@ struct MacCommands: Commands {
             Button("Export…") { workspace.showsExport = true }
                 .keyboardShortcut("e", modifiers: [.command, .shift])
                 .disabled(!library.canExport)
+            Button("Export with Previous Settings") {
+                if !library.exportLikeLastTime() { workspace.showsExport = true }
+            }
+            .keyboardShortcut("e", modifiers: [.command, .shift, .option])
+            .disabled(!library.canExport)
             Divider()
             Button("Remove from List…  (Delete)") { library.pendingRemoval = library.index.selectedID }
                 .disabled(library.index.selectedID == nil || library.isLocked)
