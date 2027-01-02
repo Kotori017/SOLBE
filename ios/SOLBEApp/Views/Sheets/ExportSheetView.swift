@@ -33,11 +33,6 @@ struct ExportSheetView: View {
 
     private var isExporting: Bool { viewModel.isExporting }
 
-    #if os(macOS)
-    private static let fileActionTitle: LocalizedStringKey = "Save to Folder…"
-    #else
-    private static let fileActionTitle: LocalizedStringKey = "Share / Save to Files"
-    #endif
     private var modelImportError: LensEmulationError? {
         guard !isBatch, viewModel.lensSettings.isActive else { return nil }
         if let error = LensEmulationEngine.shared.depthModels.importError { return error }
@@ -599,13 +594,29 @@ struct ExportSheetView: View {
                 .frame(height: 0.5)
 
             VStack(spacing: 8) {
+                #if os(macOS)
+                // Always asks where to save.
+                Button {
+                    if isBatch {
+                        if let folder = ExportDestinationPanel.chooseFolder() { queue(.folder(folder)) }
+                    } else if let file = ExportDestinationPanel.choose(baseName: viewModel.exportBaseName, format: selectedFormat) {
+                        queue(.file(file))
+                    }
+                } label: {
+                    Label("Export…", systemImage: "square.and.arrow.up")
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12.5)
+                        .background(DarkroomTheme.accent, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        .foregroundStyle(Color.black)
+                }
+                .buttonStyle(.plain)
+                .disabled(modelImportError != nil || isEmpty)
+                .opacity(modelImportError != nil || isEmpty ? 0.45 : 1)
+                #else
                 Button {
                     DarkroomHaptics.detent()
-                    #if os(macOS)
-                    queue(.photosLibrary)
-                    #else
                     viewModel.beginExport { await runSaveToPhotos() }
-                    #endif
                 } label: {
                     HStack(spacing: 7) {
                         if isExporting {
@@ -634,20 +645,12 @@ struct ExportSheetView: View {
 
                 Button {
                     DarkroomHaptics.tick()
-                    #if os(macOS)
-                    if isBatch {
-                        if let folder = ExportDestinationPanel.chooseFolder() { queue(.folder(folder)) }
-                    } else if let file = ExportDestinationPanel.choose(baseName: viewModel.exportBaseName, format: selectedFormat) {
-                        queue(.file(file))
-                    }
-                    #else
                     viewModel.beginExport { await runShareExport() }
-                    #endif
                 } label: {
                     HStack(spacing: 7) {
                         Image(systemName: "square.and.arrow.up")
                             .font(.system(size: 12.5, weight: .medium))
-                        Text(Self.fileActionTitle)
+                        Text("Share / Save to Files")
                             .font(.system(size: 13, weight: .medium))
                     }
                     .frame(maxWidth: .infinity)
@@ -664,6 +667,7 @@ struct ExportSheetView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(isExporting || modelImportError != nil || isEmpty)
+                #endif
             }
             .padding(.horizontal, 16)
             .padding(.top, 12)

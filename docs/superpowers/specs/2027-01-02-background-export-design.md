@@ -10,6 +10,8 @@ Approved 2027-01-02. The user wants to keep editing while photos are exported, a
 - The top bar shows progress; clicking it lists the jobs and stops one or all.
 - A photo that fails is skipped and named in one message at the end. An existing file is never overwritten by a batch;
   a number is added. A single photo keeps the save panel.
+- Every export asks for its destination in a Finder dialog. Saving to the Photos app was removed on the Mac (user request);
+  adding photos from it stays.
 
 **When editing goes on**
 - Auto, Always On, Always Off. Auto needs a good diagnosis and, for the photo at hand, enough free memory. Otherwise

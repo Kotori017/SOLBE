@@ -12080,23 +12080,6 @@
         }
       }
     },
-    "Save to Folder…": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Save to Folder…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "フォルダに保存…"
-          }
-        }
-      }
-    },
     "%@ (%@) will be removed from this Mac. You can import it again later.": {
       "extractionState": "manual",
       "localizations": {

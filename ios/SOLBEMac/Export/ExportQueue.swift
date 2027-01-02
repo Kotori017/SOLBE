@@ -7,7 +7,6 @@ import SpektrafilmCore
 /// What the export sheet was set to.
 struct ExportRequest {
     enum Destination {
-        case photosLibrary
         /// Chosen in the save panel, which already asked before replacing a file.
         case file(URL)
         case folder(URL)
@@ -209,30 +208,21 @@ final class ExportQueue {
 
         let request = job.request
         let depthMap = request.includesDepthMap && exporter.lensSettings.isActive
+        let urls = try await exporter.exportToTemporaryFile(
+            format: request.format, colorSpace: request.colorSpace, quality: request.quality,
+            autoDownscaleHighRes: request.downscales, memorySafetyEnabled: request.limitsMemory, includeDepthMap: depthMap
+        )
+        let target: URL
         switch request.destination {
-        case .photosLibrary:
-            try await exporter.exportAndSaveToPhotos(
-                format: request.format, colorSpace: request.colorSpace, quality: request.quality,
-                autoDownscaleHighRes: request.downscales, memorySafetyEnabled: request.limitsMemory, includeDepthMap: depthMap
-            )
-        case .file, .folder:
-            let urls = try await exporter.exportToTemporaryFile(
-                format: request.format, colorSpace: request.colorSpace, quality: request.quality,
-                autoDownscaleHighRes: request.downscales, memorySafetyEnabled: request.limitsMemory, includeDepthMap: depthMap
-            )
-            let target: URL
-            if case .folder(let folder) = request.destination {
-                target = ExportNaming.freeURL(in: folder, name: job.name, extension: request.format.fileExtension) {
-                    FileManager.default.fileExists(atPath: $0.path)
-                }
-            } else if case .file(let url) = request.destination {
-                target = url
-            } else {
-                return
+        case .file(let url):
+            target = url
+        case .folder(let folder):
+            target = ExportNaming.freeURL(in: folder, name: job.name, extension: request.format.fileExtension) {
+                FileManager.default.fileExists(atPath: $0.path)
             }
-            // Another disk can take seconds.
-            try await Task.detached(priority: .userInitiated) { try ExportDestinationPanel.move(urls, to: target) }.value
         }
+        // Another disk can take seconds.
+        try await Task.detached(priority: .userInitiated) { try ExportDestinationPanel.move(urls, to: target) }.value
         set(job.id) { $0.note = exporter.lastExportNotice }
     }
 

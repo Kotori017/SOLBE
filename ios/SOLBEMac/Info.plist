@@ -71,8 +71,6 @@
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>GPL-3.0</string>
-	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>SOLBE needs permission to save film-simulated photos to your Photo Library.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>SOLBE needs permission to import ProRAW DNGs and photos from your Photo Library.</string>
 	<key>NSRemovableVolumesUsageDescription</key>
