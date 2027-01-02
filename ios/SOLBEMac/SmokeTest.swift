@@ -372,6 +372,7 @@ enum SmokeTest {
         editor.params.enlarger.printExposure = 1.9
         editor.params.filmRender.grain.agxParticleAreaUM2 *= 2
         editor.params.camera.exposureCompensationEV = 0.5
+        editor.params.camera.lensBlurUM = 3
         editor.lensSettings.fNumber = 4
         editor.lensSettings.focusPoint = CGPoint(x: 0.2, y: 0.3)
         library.flush()
@@ -399,6 +400,7 @@ enum SmokeTest {
                   && applied.raw.exposureEV == plain.raw.exposureEV, "exposure stays")
         try check(applied.params.filmRender.grain == look.params.filmRender.grain
                   && applied.params.filmRender.grain != plain.params.filmRender.grain, "grain is applied")
+        try check(applied.params.camera.lensBlurUM == 3, "sharpness is applied")
         let colorOnly = try plain.applying(look, items: [.film, .color])
         try check(colorOnly.params.filmRender.grain == plain.params.filmRender.grain && colorOnly.lens == plain.lens
                   && colorOnly.params.filmRender.halation == look.params.filmRender.halation,

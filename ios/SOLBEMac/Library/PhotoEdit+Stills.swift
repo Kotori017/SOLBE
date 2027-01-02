@@ -5,7 +5,7 @@ import SwiftUI
 enum StillItem: String, CaseIterable, Identifiable {
     case film, color, lens, whiteBalance, exposure, grain, effects, sharpness
 
-    static let standard: Set<StillItem> = [.film, .color, .lens, .grain, .effects]
+    static let standard: Set<StillItem> = [.film, .color, .lens, .grain, .effects, .sharpness]
 
     var id: String { rawValue }
 
