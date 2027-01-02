@@ -8,6 +8,7 @@ switched.
 - A still stores the whole edit. Applying copies only the chosen groups; the rest stays as it is on the photo.
   On at first: film, paper and scanner; color and gamma; lens; grain and film format; halation, diffusion and
   glare. Off: white balance, exposure and levels, sharpness and noise. The focus point, frame shape and RAW decoder are never applied.
+- The groups are one setting of the whole gallery, behind the gear button. They are not asked for when applying.
 - A group that is left alone but still at its default follows the new film or scanner, as it does when one is picked by
   hand. Without this a photo would keep the halation of the film it had before.
 - The four colours show how the still renders the same blue, red, yellow and green at normal exposure.

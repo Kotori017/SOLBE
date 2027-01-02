@@ -70,14 +70,14 @@ private struct GalleryView: View {
                 .disabled(!library.canEdit)
                 .help("Save Still")
                 Button { showsItems.toggle() } label: {
-                    Image(systemName: "slider.horizontal.3")
+                    Image(systemName: "gearshape")
                         .font(.system(size: 11))
                         .frame(width: 24, height: 24)
                         .background(DarkroomTheme.card, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                         .contentShape(Rectangle())
                 }
-                .help("Settings to Apply")
-                .accessibilityLabel("Settings to Apply")
+                .help("Gallery Settings")
+                .accessibilityLabel("Gallery Settings")
                 .popover(isPresented: $showsItems, arrowEdge: .trailing) { StillItemsView(library: library) }
             }
             .buttonStyle(.plain)
@@ -186,13 +186,14 @@ private struct StillCard: View {
     }
 }
 
-/// Which settings a click on a still changes.
+/// The gallery's own settings, shared by all stills: what applying one changes.
 struct StillItemsView: View {
     var library: LibraryController
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Settings to Apply").font(DarkroomFont.section).foregroundStyle(DarkroomTheme.textPrimary)
+            Text("Gallery Settings").font(DarkroomFont.section).foregroundStyle(DarkroomTheme.textPrimary)
+            Text("Settings that every still applies").font(DarkroomFont.note).foregroundStyle(DarkroomTheme.textSecondary)
                 .padding(.bottom, 4)
             ForEach(StillItem.allCases) { item in
                 DarkroomToggle(title: item.title, isOn: Binding(

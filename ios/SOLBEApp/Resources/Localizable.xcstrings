@@ -12592,23 +12592,6 @@
         }
       }
     },
-    "Settings to Apply": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Settings to Apply"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "適用する項目"
-          }
-        }
-      }
-    },
     "Save the look of a photo here and apply it to others.": {
       "extractionState": "manual",
       "localizations": {
@@ -12860,6 +12843,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "スチルを保存できません: %@"
+          }
+        }
+      }
+    },
+    "Gallery Settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gallery Settings"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ギャラリーの設定"
+          }
+        }
+      }
+    },
+    "Settings that every still applies": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings that every still applies"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべてのスチルに共通の、適用する項目"
           }
         }
       }
