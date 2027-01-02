@@ -4,8 +4,8 @@ import Foundation
 internal final class PreviewPriority: @unchecked Sendable {
     /// Previews follow each other this closely while a setting moves.
     private static let calmSeconds = 0.025
-    /// Longest wait per step, so an export gets on even while a setting keeps moving.
-    private static let longestWait = 0.12
+    /// Longest wait before each GPU pass, so an export gets on even while a setting keeps moving.
+    private static let longestWait = 0.08
 
     private let lock = NSLock()
     private var active = 0

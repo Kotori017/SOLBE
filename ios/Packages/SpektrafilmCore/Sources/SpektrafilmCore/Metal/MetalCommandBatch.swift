@@ -8,6 +8,9 @@ import simd
 internal final class CommandBatch {
     var onStage: ((CommandBatch, FilmSimulationStage) throws -> Void)?
 
+    /// Set for background work: each GPU pass is finished on its own, and this is called before the next one.
+    var betweenPasses: (() throws -> Void)?
+
     func begin(_ stage: FilmSimulationStage) throws {
         try onStage?(self, stage)
     }
@@ -56,6 +59,10 @@ internal final class CommandBatch {
             enc = created
         }
         body(enc)
+        if let betweenPasses {
+            try flush()
+            try betweenPasses()
+        }
     }
 
     func encodeBlit(_ body: (MTLBlitCommandEncoder) -> Void) throws {

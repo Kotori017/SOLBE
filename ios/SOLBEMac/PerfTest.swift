@@ -27,6 +27,7 @@ enum PerfTest {
 
     private static func steps(library: LibraryController, workspace: Workspace) async {
         let editor = library.editor
+        if CommandLine.arguments.contains("--perf-background") { return await background(library, workspace) }
         workspace.showsPalette = true
         workspace.open(.print)
         editor.showHistogram = true
@@ -105,6 +106,36 @@ enum PerfTest {
         print(String(format: "[perf] %@: %.1f pictures/s, first after %.0f ms, sharp %.0f ms after the hand stops, longest stall %.0f ms, CPU %.0f %%",
                      title, Double(frames) / 1.5, (first ?? .nan) * 1000, done * 1000, longestStall * 1000,
                      (end.cpu - start.cpu) / (end.wall - start.wall) * 100))
+    }
+
+    /// How well the window follows the hand while photos are exported, and what that costs the export.
+    private static func background(_ library: LibraryController, _ workspace: Workspace) async {
+        let editor = library.editor, exports = library.exports
+        workspace.window?.setContentSize(NSSize(width: 1440, height: 860))
+        for _ in 1...3 {
+            await exports.capability.diagnose()
+            print("[perf] diagnosis: \(exports.capability.diagnosis!)")
+        }
+        exports.capability.mode = .always
+        try? await Task.sleep(for: .seconds(1))
+        await library.add([SmokeTest.folder!.appending(path: "Input", directoryHint: .isDirectory)])
+        let count = library.index.photos.count
+        let request = ExportRequest(format: .jpeg, colorSpace: .displayP3, quality: 0.94, downscales: false, limitsMemory: true,
+                                    includesDepthMap: false, destination: .folder(SmokeTest.folder!))
+        await settled(library)
+        func clock() -> Double { ProcessInfo.processInfo.systemUptime }
+        var start = clock()
+        library.export(.all, request)
+        await exports.finished()
+        print(String(format: "[perf] %d exports alone: %.1f s", count, clock() - start))
+        for (title, change) in changes(editor) {
+            await drag("\(title), no export", library, change)
+            start = clock()
+            library.export(.all, request)
+            while exports.isActive { await drag("\(title), exporting", library, change) }
+            print(String(format: "[perf] %d exports during that: %.1f s", count, clock() - start))
+        }
+        fflush(stdout)
     }
 
     /// Full-size exports in every format, with the time spent in each step.

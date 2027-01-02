@@ -66,6 +66,12 @@ public final class MetalSimulationBackend: SimulationBackend, @unchecked Sendabl
     public init(engine: MetalEngine? = try? MetalEngine(), grainSeedSalt: UInt32 = 0, givesWay: Bool = false) {
         self.engine = engine
         self.givesWay = givesWay
+        if givesWay {
+            engine?.betweenPasses = {
+                try Task.checkCancellation()
+                Self.previews.giveWay()
+            }
+        }
         self.grainSeedSalt = grainSeedSalt
     }
 

@@ -300,7 +300,7 @@ enum SmokeTest {
         library.export(.all, request(to: folder!.appending(path: "Missing")))
         await library.exports.finished()
         try check(library.exports.jobs.map { $0.state == .done } == [true, true, false], "a missing photo does not stop the others")
-        try check(library.exports.problems?.contains("IMG_0003") == true, "and is named at the end")
+        try check(library.exports.problems?.contains((library.index[ids[2]]!.name as NSString).deletingPathExtension) == true, "and is named at the end")
         library.exports.problems = nil
         snapshot("7-missing", workspace: workspace)
 
@@ -419,11 +419,13 @@ enum SmokeTest {
         library.undo()
         for (name, view) in [("24-jobs", AnyView(ExportJobList(exports: exports))),
                              ("25-settings", AnyView(BackgroundExportSettings(capability: capability).frame(width: 292).padding(14)))] {
-            let renderer = ImageRenderer(content: view.background(DarkroomTheme.panel).environment(\.colorScheme, .dark))
-            renderer.scale = 2
-            guard let image = renderer.cgImage else { continue }
-            try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?
-                .write(to: folder!.appending(path: "\(name).png"))
+            let window = NSWindow(contentViewController: NSHostingController(
+                rootView: view.background(DarkroomTheme.panel).environment(\.colorScheme, .dark)))
+            window.isReleasedWhenClosed = false
+            window.orderFront(nil)
+            try await Task.sleep(for: .milliseconds(500))
+            snapshot(name, window: window)
+            window.close()
         }
         capability.use(good)
         try await rendered(library)

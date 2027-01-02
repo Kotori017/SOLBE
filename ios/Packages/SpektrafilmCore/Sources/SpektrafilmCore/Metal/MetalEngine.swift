@@ -11,6 +11,8 @@ public final class MetalEngine: @unchecked Sendable {
     public let library: MTLLibrary
 
     internal let lock = NSLock()
+    /// See `CommandBatch.betweenPasses`. Set before the first use only.
+    internal var betweenPasses: (() throws -> Void)?
     internal var pipelines: [String: MTLComputePipelineState] = [:]
 
     // Cached LUTs for interactive preview responsiveness
@@ -408,6 +410,7 @@ public final class MetalEngine: @unchecked Sendable {
         var resultTexture: MTLTexture?
         try autoreleasepool {
             let batch = CommandBatch(commandQueue: commandQueue)
+            batch.betweenPasses = betweenPasses
             if let stageHandler {
                 batch.onStage = { batch, stage in
                     if !params.settings.previewMode {
