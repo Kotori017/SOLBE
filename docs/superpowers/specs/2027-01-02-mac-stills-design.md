@@ -1,12 +1,13 @@
 # Stills (Mac)
 
-Approved 2027-01-02, with two changes by the user: lenses are applied too, and what is applied can be switched.
+Approved 2027-01-02, with changes by the user: lenses, grain and halation are applied too, and what is applied can be
+switched.
 
 - The left panel has two tabs, Photos and Gallery. The gallery lists the saved stills as cards: four colours, a short
   name, and an orange frame around the still whose settings the photo has.
 - A still stores the whole edit. Applying copies only the chosen groups; the rest stays as it is on the photo.
-  On at first: film, paper and scanner; color and gamma; lens. Off: white balance, exposure and levels, grain and film
-  format, halation, diffusion and glare, sharpness and noise. The focus point, frame shape and RAW decoder are never applied.
+  On at first: film, paper and scanner; color and gamma; lens; grain and film format; halation, diffusion and
+  glare. Off: white balance, exposure and levels, sharpness and noise. The focus point, frame shape and RAW decoder are never applied.
 - A group that is left alone but still at its default follows the new film or scanner, as it does when one is picked by
   hand. Without this a photo would keep the halation of the film it had before.
 - The four colours show how the still renders the same blue, red, yellow and green at normal exposure.

@@ -396,8 +396,13 @@ enum SmokeTest {
                   && editor.lensSettings.fNumber == 4, "a still brings film, colour and lens")
         try check(applied.params.enlarger.printExposure == plain.params.enlarger.printExposure
                   && applied.params.camera.exposureCompensationEV == plain.params.camera.exposureCompensationEV
-                  && applied.params.filmRender.grain == plain.params.filmRender.grain
-                  && applied.raw.exposureEV == plain.raw.exposureEV, "exposure and grain stay")
+                  && applied.raw.exposureEV == plain.raw.exposureEV, "exposure stays")
+        try check(applied.params.filmRender.grain == look.params.filmRender.grain
+                  && applied.params.filmRender.grain != plain.params.filmRender.grain, "grain is applied")
+        let colorOnly = try plain.applying(look, items: [.film, .color])
+        try check(colorOnly.params.filmRender.grain == plain.params.filmRender.grain && colorOnly.lens == plain.lens
+                  && colorOnly.params.filmRender.halation == look.params.filmRender.halation,
+                  "without them, grain and lens stay and halation follows the new film")
         try check(editor.lensSettings.focusPoint == plain.lens.focusPoint, "the focus point stays")
         try check(applied.params.filmRender.halation == look.params.filmRender.halation
                   && applied.params.enlarger.mFilterNeutral == look.params.enlarger.mFilterNeutral,
