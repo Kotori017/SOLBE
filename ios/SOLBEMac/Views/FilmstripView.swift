@@ -67,10 +67,11 @@ private struct FilmstripCell: View {
     let width: CGFloat
 
     private var isSelected: Bool { library.index.selectedID == photo.id }
+    private var isPicked: Bool { library.selection.picked.contains(photo.id) }
 
     var body: some View {
         let image = library.thumbnails[photo.id]
-        Button { library.select(photo.id) } label: {
+        Button { library.click(photo.id, modifiers: NSEvent.modifierFlags) } label: {
             ZStack {
                 DarkroomTheme.card
                 if let image {
@@ -93,13 +94,14 @@ private struct FilmstripCell: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous)
-                .strokeBorder(isSelected ? DarkroomTheme.accent : DarkroomTheme.border, lineWidth: isSelected ? 2 : 0.5))
+                .strokeBorder(isSelected ? DarkroomTheme.accent : isPicked ? DarkroomTheme.textPrimary.opacity(0.75) : DarkroomTheme.border,
+                              lineWidth: isSelected || isPicked ? 2 : 0.5))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .help(photo.name)
         .accessibilityLabel(photo.name)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityAddTraits(isSelected || isPicked ? .isSelected : [])
         .task(id: image == nil) { await library.requestThumbnail(photo.id) }
         .contextMenu {
             if library.isOriginalInFinder(photo.id) {
@@ -109,6 +111,6 @@ private struct FilmstripCell: View {
             }
             Button("Remove from List…") { library.pendingRemoval = photo.id }
         }
-        .disabled(library.editor.isExporting)
+        .disabled(library.isLocked)
     }
 }

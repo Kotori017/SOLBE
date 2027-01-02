@@ -11,6 +11,8 @@ Faster on the Mac: the preview follows a moving slider instead of waiting for it
 Faster exports on the Mac: each grain of the film is worked out once, the RAW is read while the export sheet is open, and PNG files are compressed on all cores. TIFF files are written without compression, which makes them about a tenth larger. The pictures are the same.
 RAW exposure follows the slider by brightening the decoded picture; the RAW is read again when the slider rests.
 Added a gallery of stills: save the look of a photo and apply it to others. Film, color, lens, grain, halation and sharpness are applied at first, exposure and white balance are not; what is applied can be chosen.
+Export in the background while editing goes on: previews go first, each photo is exported with the settings it had when the export was ordered, and the top bar shows the progress. A short benchmark at the first launch decides whether this is on; it can be forced on or off, with a warning in the top bar when editing may slow down.
+Choose what to export: the open photo, selected ones (⌘-click, ⇧-click), those changed since their last export, all edited ones or the whole list. Files are numbered instead of overwritten.
 Added scopes, two at a time: histogram, waveform, parade, vectorscope and CIE chromaticity.
 Merged SOLBE 1.0.5. Saved edits of digital scans keep their white and black point corrections;
 a custom white or black level from before is replaced by the automatic one.

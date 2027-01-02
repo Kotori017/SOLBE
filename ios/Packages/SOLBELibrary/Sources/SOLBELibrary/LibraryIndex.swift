@@ -12,6 +12,10 @@ public struct PhotoRecord: Codable, Equatable, Identifiable, Sendable {
     public var name: String
     public var source: PhotoSource
     public var isEdited = false
+    /// Names the saved edit's content; nil for an edit saved before exports were tracked.
+    public var editDigest: String?
+    /// The edit the last export was made with, "" for none; nil when the photo was never exported.
+    public var exportedDigest: String?
 
     public init(id: UUID = UUID(), name: String, source: PhotoSource) {
         self.id = id
@@ -67,6 +71,20 @@ public struct LibraryIndex: Codable, Equatable, Sendable {
     public mutating func setEdited(_ id: UUID, _ isEdited: Bool) {
         guard let i = photos.firstIndex(where: { $0.id == id }) else { return }
         photos[i].isEdited = isEdited
+    }
+
+    /// `digest` names the saved edit, nil when the photo has none any more.
+    public mutating func setEdit(_ id: UUID, digest: String?) {
+        guard let i = photos.firstIndex(where: { $0.id == id }) else { return }
+        photos[i].isEdited = digest != nil
+        photos[i].editDigest = digest
+    }
+
+    /// `digest` names the edit that was exported, "" for an unedited photo.
+    public mutating func setExported(_ id: UUID, digest: String) {
+        guard let i = photos.firstIndex(where: { $0.id == id }) else { return }
+        photos[i].exportedDigest = digest
+        if photos[i].isEdited, photos[i].editDigest == nil { photos[i].editDigest = digest }
     }
 
     /// Removes the photo from the list. When it was selected, the next photo (or the previous one) is.

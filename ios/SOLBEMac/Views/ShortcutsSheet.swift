@@ -6,6 +6,7 @@ struct ShortcutsSheet: View {
     private static let rows: [(LocalizedStringKey, String)] = [
         ("Add Photos…", "⌘O"),
         ("Previous / Next Photo", "← / →"),
+        ("Select Several Photos", "⌘ / ⇧ + Click"),
         ("Export", "⌘⇧E"),
         ("Undo / Redo", "⌘Z / ⌘⇧Z"),
         ("Copy / Paste Settings", "⌘⇧C / ⌘⇧V"),

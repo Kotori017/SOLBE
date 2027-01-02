@@ -319,6 +319,9 @@ final class EditorViewModel {
         return rawDecoderVersionDisplayName
     }
 
+    /// Only loads and exports photos, next to the editor in use, and never renders a preview (Mac).
+    let isExporter: Bool
+
     @ObservationIgnored internal var activeSource: ActiveImageSource?
     @ObservationIgnored internal var currentStagedImportURL: URL?
     @ObservationIgnored internal var previewInputBuffer: ImageBuffer? {
@@ -495,9 +498,14 @@ final class EditorViewModel {
         }
     }
 
-    init() {
+    /// The film engine exports run on.
+    var exportBackend: MetalSimulationBackend { isExporter ? .background : .shared }
+
+    init(isExporter: Bool = false) {
+        self.isExporter = isExporter
         self.params = Self.makeDefaultParams()
         self.proRAWParams = ProRAWDecodeParams()
+        guard !isExporter else { return }
         Task.detached(priority: .utility) {
             ImportStagingStore.purgeStaleStagedImports(olderThan: 24 * 60 * 60)
             ImportStagingStore.purgeExports()
@@ -508,6 +516,7 @@ final class EditorViewModel {
     }
 
     func cancelExportDepthPreload(releaseAll: Bool = false) {
+        guard !isExporter else { return }
         isPreparingExportDepth = false
         exportDepthPreload?.cancel()
         exportDepthPreload = nil
@@ -522,7 +531,7 @@ final class EditorViewModel {
 
     /// Loads the H+ export slot once the photo's first preview is up, whether or not a lens is selected.
     func scheduleExportDepthPreload() {
-        guard exportDepthPreload == nil, canPreloadExportDepth, scenePhase == .active,
+        guard !isExporter, exportDepthPreload == nil, canPreloadExportDepth, scenePhase == .active,
               !isExporting, pendingLoadGeneration == nil, activeSource != nil else { return }
         exportDepthPreload = Task(priority: .utility) { [weak self] in
             try? await Task.sleep(for: .milliseconds(350))
@@ -584,7 +593,7 @@ final class EditorViewModel {
     internal func schedulePreviewDepthPrewarm() {
         depthPrewarmTask?.cancel()
         depthPrewarmTask = nil
-        guard !isExporting, scenePhase != .background,
+        guard !isExporter, !isExporting, scenePhase != .background,
               cachedDepthTexture == nil,
               LensEmulationEngine.shared.depthModels.importError == nil,
               let source = activeSource else { return }

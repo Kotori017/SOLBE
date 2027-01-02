@@ -55,6 +55,7 @@ extension EditorViewModel {
     // MARK: - Debounced RAW Decode & Simulation
 
     internal func scheduleRAWDecodeAndSimulate(immediate: Bool = false, ensureResources: Bool = false) {
+        guard !isExporter else { return }
         #if os(macOS)
         requestLiveDecode(isGradual: !immediate, ensureResources: ensureResources)
         #else
@@ -257,6 +258,7 @@ extension EditorViewModel {
     }
 
     internal func scheduleSimulation(immediate: Bool = false) {
+        guard !isExporter else { return }
         #if os(macOS)
         requestLiveRender()
         #else

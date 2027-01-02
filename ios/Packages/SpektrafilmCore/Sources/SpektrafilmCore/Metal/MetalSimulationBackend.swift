@@ -49,18 +49,31 @@ public enum FilmSimulationStage: Sendable, Equatable {
 
 public final class MetalSimulationBackend: SimulationBackend, @unchecked Sendable {
     public static let shared = MetalSimulationBackend()
+    /// For exports next to an editor in use (Mac): has its own engine and caches, and lets the previews of the
+    /// other backends go first between its GPU steps. The pixels are the same.
+    public static let background = MetalSimulationBackend(givesWay: true)
+    private static let previews = PreviewPriority()
 
     public let name: String = "Metal GPU"
     private let engine: MetalEngine?
     private let grainSeedSalt: UInt32
     private let serialGate = AsyncSerialGate()
+    private let givesWay: Bool
 
     public var isMetalAvailable: Bool { engine != nil }
     public var metalDevice: MTLDevice? { engine?.device }
 
-    public init(engine: MetalEngine? = try? MetalEngine(), grainSeedSalt: UInt32 = 0) {
+    public init(engine: MetalEngine? = try? MetalEngine(), grainSeedSalt: UInt32 = 0, givesWay: Bool = false) {
         self.engine = engine
+        self.givesWay = givesWay
         self.grainSeedSalt = grainSeedSalt
+    }
+
+    private func pause() throws {
+        try Task.checkCancellation()
+        guard givesWay else { return }
+        Self.previews.giveWay()
+        try Task.checkCancellation()
     }
 
     public func clearCaches() {
@@ -118,6 +131,8 @@ public final class MetalSimulationBackend: SimulationBackend, @unchecked Sendabl
         try Task.checkCancellation()
 
         if let engine, !requiresCPUFallback(params: params) {
+            if !givesWay { Self.previews.begin() }
+            defer { if !givesWay { Self.previews.end() } }
             try await serialGate.acquire()
             do {
                 try Task.checkCancellation()
@@ -126,7 +141,7 @@ public final class MetalSimulationBackend: SimulationBackend, @unchecked Sendabl
                     params: params,
                     grainSeedSalt: grainSeedSalt,
                     filmInputID: filmInputID,
-                    checkCancellation: { try Task.checkCancellation() },
+                    checkCancellation: pause,
                     stageHandler: stageHandler
                 )
                 await serialGate.release()
@@ -152,6 +167,8 @@ public final class MetalSimulationBackend: SimulationBackend, @unchecked Sendabl
         guard let engine else {
             throw MetalEngineError.metalUnavailable
         }
+        if !givesWay { Self.previews.begin() }
+        defer { if !givesWay { Self.previews.end() } }
         try await serialGate.acquire()
         do {
             try Task.checkCancellation()
@@ -159,7 +176,7 @@ public final class MetalSimulationBackend: SimulationBackend, @unchecked Sendabl
                 inputTexture: inputTexture,
                 params: params,
                 grainSeedSalt: grainSeedSalt,
-                checkCancellation: { try Task.checkCancellation() },
+                checkCancellation: pause,
                 stageHandler: stageHandler
             )
             await serialGate.release()

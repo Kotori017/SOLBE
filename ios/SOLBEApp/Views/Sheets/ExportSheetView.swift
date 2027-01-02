@@ -1,9 +1,19 @@
 import OpticalBokehKit
 import SwiftUI
 import SpektrafilmCore
+#if os(macOS)
+import SOLBELibrary
+#endif
 
 struct ExportSheetView: View {
     @Bindable var viewModel: EditorViewModel
+    #if os(macOS)
+    var library: LibraryController
+    @State private var scope = ExportScope.open
+    private var isBatch: Bool { scope != .open }
+    #else
+    private var isBatch: Bool { false }
+    #endif
     @Environment(\.dismiss) private var dismiss
 
     @AppStorage(ExportPreferenceKeys.format) private var selectedFormat: ExportFormat = .jpeg
@@ -29,7 +39,7 @@ struct ExportSheetView: View {
     private static let fileActionTitle: LocalizedStringKey = "Share / Save to Files"
     #endif
     private var modelImportError: LensEmulationError? {
-        guard viewModel.lensSettings.isActive else { return nil }
+        guard !isBatch, viewModel.lensSettings.isActive else { return nil }
         if let error = LensEmulationEngine.shared.depthModels.importError { return error }
         return DepthModelStore.installedInpaintModelURL == nil ? .inpaintModelRequired : nil
     }
@@ -86,7 +96,7 @@ struct ExportSheetView: View {
         case .png16: fmt = "PNG 16bit"
         }
         let cs = (selectedColorSpace == .displayP3) ? "DISPLAY P3" : "SRGB"
-        if let out {
+        if let out, !isBatch {
             return "\(fmt) · \(cs) · \(out.width)×\(out.height)"
         }
         return "\(fmt) · \(cs)"
@@ -124,7 +134,10 @@ struct ExportSheetView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: canDownscale ? 18 : 24) {
-                    telemetryCard
+                    #if os(macOS)
+                    ExportScopeSection(library: library, scope: $scope)
+                    #endif
+                    if !isBatch { telemetryCard }
                     if !isExporting, viewModel.lastExportMemorySnapshot != nil {
                         Button {
                             showLastExport = true
@@ -144,6 +157,11 @@ struct ExportSheetView: View {
                     exportDepthModelSection
                     additionalExportsSection
                     resolutionAndMemorySection
+                    #if os(macOS)
+                    DarkroomSection(title: "Edit While Exporting") {
+                        BackgroundExportSettings(capability: library.exports.capability)
+                    }
+                    #endif
 
                     if let notice = viewModel.lastExportNotice, !isExporting {
                         noticeCard(notice)
@@ -167,7 +185,7 @@ struct ExportSheetView: View {
             BenchmarkSheetView(viewModel: viewModel)
         }
         #if os(macOS)
-        .frame(width: 460, height: 640)
+        .frame(width: 460, height: 680)
         #else
         .sheet(isPresented: $showShareSheet) {
             if !shareURLs.isEmpty {
@@ -204,6 +222,7 @@ struct ExportSheetView: View {
             viewModel.scheduleExportDepthPreload()
             #if os(macOS)
             viewModel.prepareExport(memorySafetyEnabled: memorySafetyEnabled)
+            if !library.selection.picked.isEmpty { scope = .selected }
             #endif
         }
         .onDisappear {
@@ -494,7 +513,7 @@ struct ExportSheetView: View {
     @ViewBuilder
     private var exportDepthModelSection: some View {
         let choices = LensEmulationEngine.shared.depthModels.exportChoices
-        if viewModel.lensSettings.isActive, choices.count > 1 {
+        if !isBatch, viewModel.lensSettings.isActive, choices.count > 1 {
             DarkroomSection(title: "Depth Resolution") {
                 VStack(alignment: .leading, spacing: 8) {
                     DarkroomSegmentedPicker(
@@ -520,7 +539,7 @@ struct ExportSheetView: View {
 
     @ViewBuilder
     private var additionalExportsSection: some View {
-        if viewModel.lensSettings.isActive {
+        if viewModel.lensSettings.isActive || (isBatch && LensEmulationEngine.shared.depthModels.importError == nil) {
             DarkroomSection(title: "Additional Exports") {
                 VStack(alignment: .leading, spacing: 8) {
                     DarkroomToggle(
@@ -535,7 +554,7 @@ struct ExportSheetView: View {
 
     private var resolutionAndMemorySection: some View {
         DarkroomSection(title: "Resolution & Memory") {
-            if canDownscale {
+            if canDownscale || isBatch {
                 DarkroomToggle(
                     title: "Auto Downscale High-Res (10–20 MP)",
                     isOn: $autoDownscaleHighRes
@@ -582,7 +601,11 @@ struct ExportSheetView: View {
             VStack(spacing: 8) {
                 Button {
                     DarkroomHaptics.detent()
+                    #if os(macOS)
+                    queue(.photosLibrary)
+                    #else
                     viewModel.beginExport { await runSaveToPhotos() }
+                    #endif
                 } label: {
                     HStack(spacing: 7) {
                         if isExporting {
@@ -607,15 +630,16 @@ struct ExportSheetView: View {
                     .foregroundStyle(Color.black)
                 }
                 .buttonStyle(.plain)
-                .disabled(isExporting || modelImportError != nil)
+                .disabled(isExporting || modelImportError != nil || isEmpty)
 
                 Button {
                     DarkroomHaptics.tick()
                     #if os(macOS)
-                    guard let destination = ExportDestinationPanel.choose(
-                        baseName: viewModel.exportBaseName, format: selectedFormat
-                    ) else { return }
-                    viewModel.beginExport { await runFolderExport(to: destination) }
+                    if isBatch {
+                        if let folder = ExportDestinationPanel.chooseFolder() { queue(.folder(folder)) }
+                    } else if let file = ExportDestinationPanel.choose(baseName: viewModel.exportBaseName, format: selectedFormat) {
+                        queue(.file(file))
+                    }
                     #else
                     viewModel.beginExport { await runShareExport() }
                     #endif
@@ -639,7 +663,7 @@ struct ExportSheetView: View {
                     )
                 }
                 .buttonStyle(.plain)
-                .disabled(isExporting || modelImportError != nil)
+                .disabled(isExporting || modelImportError != nil || isEmpty)
             }
             .padding(.horizontal, 16)
             .padding(.top, 12)
@@ -649,6 +673,20 @@ struct ExportSheetView: View {
     }
 
     // MARK: - Actions
+
+    #if os(macOS)
+    private var isEmpty: Bool { library.photos(in: scope).isEmpty }
+
+    private func queue(_ destination: ExportRequest.Destination) {
+        library.export(scope, ExportRequest(
+            format: selectedFormat, colorSpace: selectedColorSpace, quality: quality, downscales: autoDownscaleHighRes,
+            limitsMemory: memorySafetyEnabled, includesDepthMap: includeDepthMap, destination: destination
+        ))
+        DarkroomHaptics.detent()
+        dismiss()
+    }
+    #else
+    private var isEmpty: Bool { false }
 
     private func runSaveToPhotos() async {
         do {
@@ -669,26 +707,6 @@ struct ExportSheetView: View {
         }
     }
 
-    #if os(macOS)
-    private func runFolderExport(to destination: URL) async {
-        do {
-            let urls = try await viewModel.exportToTemporaryFile(
-                format: selectedFormat,
-                colorSpace: selectedColorSpace,
-                quality: quality,
-                autoDownscaleHighRes: autoDownscaleHighRes,
-                memorySafetyEnabled: memorySafetyEnabled,
-                includeDepthMap: viewModel.lensSettings.isActive && includeDepthMap
-            )
-            try ExportDestinationPanel.move(urls, to: destination)
-            dismiss()
-        } catch {
-            if !(error is CancellationError) {
-                exportError = EditorViewModel.userMessage(for: error)
-            }
-        }
-    }
-    #else
     private func runShareExport() async {
         do {
             let urls = try await viewModel.exportToTemporaryFile(

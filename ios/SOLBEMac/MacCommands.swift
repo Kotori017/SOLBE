@@ -13,14 +13,14 @@ struct MacCommands: Commands {
             Button("About & Licenses") { workspace.showsAbout = true }
         }
         CommandGroup(replacing: .newItem) {
-            AddPhotoItems(library: library, workspace: workspace).disabled(library.editor.isExporting)
+            AddPhotoItems(library: library, workspace: workspace).disabled(library.isLocked)
             Divider()
             Button("Export…") { workspace.showsExport = true }
                 .keyboardShortcut("e", modifiers: [.command, .shift])
                 .disabled(!library.canExport)
             Divider()
             Button("Remove from List…  (Delete)") { library.pendingRemoval = library.index.selectedID }
-                .disabled(library.index.selectedID == nil || library.editor.isExporting)
+                .disabled(library.index.selectedID == nil || library.isLocked)
         }
         CommandGroup(replacing: .undoRedo) {
             Button("Undo") { if !Self.sendToText("undo:") { library.undo() } }

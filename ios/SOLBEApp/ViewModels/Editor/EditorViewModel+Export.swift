@@ -315,6 +315,7 @@ extension EditorViewModel {
     nonisolated static func renderAndEncodeGPU(
         input: MTLTexture,
         device: MTLDevice,
+        backend: MetalSimulationBackend = .shared,
         params: RuntimePhotoParams,
         bypassFilm: Bool,
         lensActive: Bool,
@@ -326,7 +327,7 @@ extension EditorViewModel {
         reportProgress: @escaping @Sendable (Double, String) -> Void = { _, _ in }
     ) async throws -> (data: Data, width: Int, height: Int) {
         try Task.checkCancellation()
-        let filmInput = try MetalSimulationBackend.shared.cropTexture(input, to: params.io.filmAspectRatio)
+        let filmInput = try backend.cropTexture(input, to: params.io.filmAspectRatio)
         let outputTexture: MTLTexture
         if bypassFilm {
             reportProgress(lensActive ? 0.80 : 0.45, String(localized: "Converting color profile…"))
@@ -337,7 +338,7 @@ extension EditorViewModel {
             fullParams.io.inputCCTFDecoding = false
             durationSession?.beginStage(.film(isHighRes: isHighRes))
             memorySampler?.markStage("Film", category: .film)
-            let simulation = try await MetalSimulationBackend.shared.simulateTexture(
+            let simulation = try await backend.simulateTexture(
                 inputTexture: filmInput,
                 params: fullParams,
                 stageHandler: Self.exportFilmStageHandler(
@@ -473,6 +474,10 @@ extension EditorViewModel {
         let sourceID = committedSourceID
         #endif
 
+        let backend = exportBackend
+        // Next to an editor in use, a photo without a lens leaves the editor's lens alone.
+        let clearsLensCaches = !isExporter || currentLensSettings.isActive
+
         let generation = exportGeneration
         let reportProgress: @Sendable (Double, String) -> Void = { [weak self] value, stage in
             Task { @MainActor [weak self] in
@@ -522,13 +527,15 @@ extension EditorViewModel {
         do {
             output = try await Self.runDetached {
                 // Free preview textures / LUT caches BEFORE measuring available memory for the full-res pass.
-                MetalSimulationBackend.shared.releaseTransientResources()
-                LensEmulationEngine.shared.releaseTransientGPUCache()
-                LensEmulationEngine.shared.unloadDepthModel(except: retainedModel)
-                LensEmulationEngine.shared.trimLensPacks(keepingLensID: currentLensSettings.isActive ? currentLensSettings.selectedLensID : nil)
-                defer {
-                    MetalSimulationBackend.shared.releaseTransientResources()
+                backend.releaseTransientResources()
+                if clearsLensCaches {
                     LensEmulationEngine.shared.releaseTransientGPUCache()
+                    LensEmulationEngine.shared.unloadDepthModel(except: retainedModel)
+                    LensEmulationEngine.shared.trimLensPacks(keepingLensID: currentLensSettings.isActive ? currentLensSettings.selectedLensID : nil)
+                }
+                defer {
+                    backend.releaseTransientResources()
+                    if clearsLensCaches { LensEmulationEngine.shared.releaseTransientGPUCache() }
                 }
 
                 let maxLongEdge = Self.exportDecodeLongEdge(width: nativeW, height: nativeH,
@@ -573,8 +580,8 @@ extension EditorViewModel {
 
                 let gpuDevice: MTLDevice? = (!digestedExportParams.io.crop
                     && digestedExportParams.io.upscaleFactor == 1.0
-                    && (bypassFilm || MetalSimulationBackend.shared.isMetalAvailable))
-                    ? MetalSimulationBackend.shared.metalDevice
+                    && (bypassFilm || backend.isMetalAvailable))
+                    ? backend.metalDevice
                     : nil
 
                 if let gpuDevice {
@@ -660,6 +667,7 @@ extension EditorViewModel {
                     let encoded = try await Self.renderAndEncodeGPU(
                         input: filmInputTex,
                         device: gpuDevice,
+                        backend: backend,
                         params: digestedExportParams,
                         bypassFilm: bypassFilm,
                         lensActive: currentLensSettings.isActive,
@@ -795,7 +803,7 @@ extension EditorViewModel {
                             } else {
                                 durationSession.beginStage(filmStage)
                                 memorySampler?.markStage("Film", category: .film)
-                                simulated = try await MetalSimulationBackend.shared.simulate(
+                                simulated = try await backend.simulate(
                                     image: framedInput,
                                     params: fullParams,
                                     stageHandler: Self.exportFilmStageHandler(

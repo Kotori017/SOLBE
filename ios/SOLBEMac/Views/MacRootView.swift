@@ -92,7 +92,7 @@ struct MacRootView: View {
             .buttonStyle(.plain)
             .menuIndicator(.hidden)
             .fixedSize()
-            .disabled(editor.isExporting)
+            .disabled(library.isLocked)
 
             if let photo = library.selected {
                 Text(photo.name)
@@ -111,6 +111,8 @@ struct MacRootView: View {
             }
             Spacer(minLength: 4)
 
+            SpeedWarning(exports: library.exports)
+            ExportStatus(exports: library.exports)
             Button { library.canvas.isOriginalPinned.toggle() } label: {
                 Text("Original")
                     .foregroundStyle(library.canvas.isOriginalPinned ? DarkroomTheme.accent : DarkroomTheme.textSecondary)
@@ -172,7 +174,7 @@ private struct Dialogs: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sheet(isPresented: $workspace.showsExport) { ExportSheetView(viewModel: library.editor) }
+            .sheet(isPresented: $workspace.showsExport) { ExportSheetView(viewModel: library.editor, library: library) }
             .sheet(isPresented: $workspace.showsPhotoInfo) {
                 PhotoInfoSheetView(viewModel: library.editor).frame(width: 460, height: 560)
             }
@@ -200,6 +202,14 @@ private struct Dialogs: ViewModifier {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(library.editor.errorMessage ?? "")
+            }
+            .alert("Some Photos Could Not Be Exported", isPresented: Binding(
+                get: { library.exports.problems != nil },
+                set: { if !$0 { library.exports.problems = nil } }
+            )) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(library.exports.problems ?? "")
             }
     }
 }

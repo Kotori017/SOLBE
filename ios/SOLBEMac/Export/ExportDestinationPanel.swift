@@ -13,6 +13,17 @@ enum ExportDestinationPanel {
         return panel.runModal() == .OK ? panel.url : nil
     }
 
+    /// For several photos.
+    @MainActor
+    static func chooseFolder() -> URL? {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.prompt = String(localized: "Export Here")
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+
     /// Moves the photo to `destination` and the depth map, when there is one, next to it.
     static func move(_ urls: [URL], to destination: URL) throws {
         guard let photo = urls.first else { return }

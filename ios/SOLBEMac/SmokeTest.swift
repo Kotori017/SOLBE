@@ -283,6 +283,8 @@ enum SmokeTest {
             try check(direct != nil && direct == prepared, "\(format.rawValue): the same picture when read ahead")
         }
 
+        try await queue(library, workspace, ids: ids)
+
         // Missing original
         try FileManager.default.moveItem(at: photos.appending(path: "IMG_0003.jpg"),
                                          to: folder!.appending(path: "moved.jpg"))
@@ -295,6 +297,11 @@ enum SmokeTest {
         library.select(ids[2])
         try await wait("missing notice") { library.problems[ids[2]] == .missing }
         try check(!library.canEdit && !library.canExport, "a missing photo cannot be edited")
+        library.export(.all, request(to: folder!.appending(path: "Missing")))
+        await library.exports.finished()
+        try check(library.exports.jobs.map { $0.state == .done } == [true, true, false], "a missing photo does not stop the others")
+        try check(library.exports.problems?.contains("IMG_0003") == true, "and is named at the end")
+        library.exports.problems = nil
         snapshot("7-missing", workspace: workspace)
 
         library.remove(ids[2])
@@ -311,6 +318,115 @@ enum SmokeTest {
         if let sheet = workspace.window?.attachedSheet { snapshot("9-shortcuts", window: sheet) }
         workspace.showsShortcuts = false
         try check(editor.errorMessage == nil, "no error is left on screen")
+    }
+
+    // MARK: - Background export
+
+    private static func request(to folder: URL) -> ExportRequest {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return ExportRequest(format: .tiff16, colorSpace: .sRGB, quality: 0.9, downscales: false, limitsMemory: true,
+                             includesDepthMap: false, destination: .folder(folder))
+    }
+
+    private static func queue(_ library: LibraryController, _ workspace: Workspace, ids: [UUID]) async throws {
+        let editor = library.editor, exports = library.exports, capability = exports.capability
+        let out = folder!.appending(path: "Queue")
+        func pixels(_ url: URL) -> Data? {
+            CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }?
+                .dataProvider?.data as Data?
+        }
+        func files() -> [String] { ((try? FileManager.default.contentsOfDirectory(atPath: out.path)) ?? []).sorted() }
+
+        // What this Mac can do
+        await capability.diagnose()
+        guard let found = capability.diagnosis else { throw Failure(description: "no diagnosis") }
+        note("diagnosis: \(found.picturesPerSecond) pictures/s, enough memory \(found.hasEnoughMemory)")
+        try check(found.picturesPerSecond > 0, "the Mac is checked")
+        try check(ExportCapability(defaults: defaults).diagnosis?.picturesPerSecond == found.picturesPerSecond, "and that is remembered")
+        let good = ExportDiagnosis(picturesPerSecond: 30, hasEnoughMemory: true)
+        let slow = ExportDiagnosis(picturesPerSecond: 5, hasEnoughMemory: true)
+
+        // Choosing photos
+        library.click(ids[2], modifiers: .command)
+        try check(library.photos(in: .selected).map(\.id) == [ids[0], ids[2]] && library.index.selectedID == ids[0],
+                  "⌘-click selects another photo")
+        library.click(ids[2], modifiers: .command)
+        library.click(ids[2], modifiers: .shift)
+        library.click(ids[0], modifiers: .shift)
+        library.click(ids[1], modifiers: .shift)
+        try check(library.photos(in: .selected).count >= 2, "⇧-click selects a range")
+        workspace.showsExport = true
+        try await Task.sleep(for: .seconds(2))
+        if let sheet = workspace.window?.attachedSheet { snapshot("20-export-range", window: sheet) }
+        workspace.showsExport = false
+        try await Task.sleep(for: .seconds(1))
+
+        // Every photo, while the open one is changed
+        try await rendered(library)
+        let direct = try await editor.exportToTemporaryFile(format: .tiff16, colorSpace: .sRGB, quality: 0.9,
+                                                            memorySafetyEnabled: true).first.flatMap(pixels)
+        try await rendered(library)
+        capability.use(good)
+        capability.mode = .always
+        library.flush()
+        let exposure = editor.params.enlarger.printExposure
+        library.export(.all, request(to: out))
+        var image = editor.renderedUIImage, pictures = 0, stayedOpen = true, step = 0.0
+        while exports.isActive {
+            step += 1
+            editor.params.enlarger.printExposure = exposure * (1.3 + 0.2 * sin(step / 20))
+            try await Task.sleep(for: .milliseconds(8))
+            if editor.renderedUIImage !== image { image = editor.renderedUIImage; pictures += 1 }
+            stayedOpen = stayedOpen && library.canEdit
+            if step == 30 { snapshot("21-exporting", workspace: workspace) }
+        }
+        await exports.finished()
+        note("\(pictures) pictures in \(Int(step)) moves during the export")
+        try check(stayedOpen && pictures > 0, "editing goes on during an export")
+        try check(exports.problems == nil && files().count == 3, "every photo is exported")
+        let first = files().first.map { pixels(out.appending(path: $0)) } ?? nil
+        try check(direct != nil && first == direct, "the exported picture has the settings from when it was ordered")
+        try check(!exports.warnsAboutSpeed, "no warning when the Mac is fast enough")
+        library.flush()
+        try check(library.photos(in: .changed).map(\.id) == [ids[0]], "only the photo changed since is due again")
+
+        // Again: a number instead of overwriting
+        library.export(.changed, request(to: out))
+        await exports.finished()
+        try check(files().count == 4 && files().contains { $0.hasPrefix("IMG_0001_SOLBE-2") }, "an existing file is not overwritten")
+        try check(library.photos(in: .changed).isEmpty, "nothing is due after that")
+
+        // The warning, and stopping
+        capability.use(slow)
+        try check(exports.warnsAboutSpeed, "forcing it on a slow Mac warns")
+        library.export(.all, request(to: out))
+        try await Task.sleep(for: .milliseconds(150))
+        try check(library.canEdit, "and still lets the user edit")
+        snapshot("22-warning", workspace: workspace)
+        exports.stopAll()
+        await exports.finished()
+        try check(exports.jobs.contains { $0.state == .stopped } && !exports.isActive && exports.problems == nil, "an export can be stopped")
+
+        // Auto on a slow Mac
+        capability.mode = .automatic
+        try check(!exports.warnsAboutSpeed, "no warning when editing stops instead")
+        library.export(.open, request(to: out))
+        try await wait("editing stops") { !library.canEdit || !exports.isActive }
+        try check(!library.canEdit, "editing stops during an export on a slow Mac")
+        snapshot("23-paused", workspace: workspace)
+        await exports.finished()
+        try check(library.canEdit, "and goes on afterwards")
+        library.undo()
+        for (name, view) in [("24-jobs", AnyView(ExportJobList(exports: exports))),
+                             ("25-settings", AnyView(BackgroundExportSettings(capability: capability).frame(width: 292).padding(14)))] {
+            let renderer = ImageRenderer(content: view.background(DarkroomTheme.panel).environment(\.colorScheme, .dark))
+            renderer.scale = 2
+            guard let image = renderer.cgImage else { continue }
+            try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?
+                .write(to: folder!.appending(path: "\(name).png"))
+        }
+        capability.use(good)
+        try await rendered(library)
     }
 
     // MARK: - Helpers

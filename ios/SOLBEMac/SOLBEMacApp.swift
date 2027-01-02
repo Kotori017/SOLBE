@@ -51,6 +51,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         keys.start(library: library, workspace: workspace)
         library.openSelection()
         #if DEBUG
+        if SmokeTest.folder == nil { library.diagnoseWhenCalm() }
+        #else
+        library.diagnoseWhenCalm()
+        #endif
+        #if DEBUG
         if PerfTest.isEnabled, SmokeTest.folder != nil {
             PerfTest.run(library: library, workspace: workspace)
         } else if SmokeTest.folder != nil {
@@ -73,14 +78,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         library.saveAll()
         UserDefaults.standard.set(library.editor.showHistogram, forKey: "mac.showsHistogram")
-        guard library.editor.isExporting else { return .terminateNow }
+        guard library.exports.isActive else { return .terminateNow }
         let alert = NSAlert()
-        alert.messageText = String(localized: "A photo is still being exported.")
+        alert.messageText = String(localized: "Photos are still being exported.")
         alert.informativeText = String(localized: "Quitting now stops the export.")
         alert.addButton(withTitle: String(localized: "Continue Export"))
         alert.addButton(withTitle: String(localized: "Quit"))
         guard alert.runModal() == .alertSecondButtonReturn else { return .terminateCancel }
-        library.editor.cancelExport()
+        library.exports.stopAll()
         return .terminateNow
     }
 }

@@ -49,3 +49,18 @@ extension EditorViewModel {
         exportAhead = nil
     }
 }
+
+extension ExportAhead {
+    /// For the same photo loaded elsewhere.
+    func moved(to sourceID: Int) -> ExportAhead {
+        ExportAhead(sourceID: sourceID, params: params, longEdge: longEdge, prefersLatestDecoder: prefersLatestDecoder, task: task)
+    }
+}
+
+extension EditorViewModel {
+    /// Hands the picture read ahead to an export, so that closing the sheet does not drop it.
+    func takePreparedExport() -> ExportAhead? {
+        defer { exportAhead = nil }
+        return exportAhead
+    }
+}

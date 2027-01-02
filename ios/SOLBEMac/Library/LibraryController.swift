@@ -21,8 +21,11 @@ final class LibraryController {
     let lens = LensSession()
     let scopes = ScopeModel()
     let gallery: StillGallery
+    let exports: ExportQueue
 
     private(set) var index: LibraryIndex
+    /// Photos picked with ⌘ and ⇧ besides the open one.
+    private(set) var selection = PhotoSelection()
     private(set) var loadedID: UUID?
     private(set) var problems: [UUID: Problem] = [:]
     private(set) var thumbnails: [UUID: CGImage] = [:]
@@ -59,18 +62,23 @@ final class LibraryController {
             editor.errorMessage = String(localized: "Edits cannot be saved: \(error.localizedDescription)")
         }
         gallery = StillGallery(store: store, defaults: defaults)
+        exports = ExportQueue(capability: ExportCapability(defaults: defaults))
         let (index, recovered) = store.load()
         self.index = index
         if let recovered {
             editor.errorMessage = String(localized: "The photo list could not be read. It was kept as “\(recovered.lastPathComponent)” and a new list was started.")
         }
+        exports.willBlockEditing = { [weak self] in self?.flush() }
+        exports.didExport = { [weak self] job in self?.didExport(job) }
     }
 
     // MARK: - State
 
+    /// Nothing can be changed while a photo is exported that needs the whole Mac.
+    var isLocked: Bool { exports.blocksEditing || editor.isExporting }
     var selected: PhotoRecord? { index.selectedID.flatMap { index[$0] } }
     /// True when the controls belong to the selected photo and may be used.
-    var canEdit: Bool { loadedID != nil && loadedID == index.selectedID && !editor.isExporting }
+    var canEdit: Bool { loadedID != nil && loadedID == index.selectedID && !isLocked }
     var canExport: Bool { canEdit && editor.renderState.hasRenderedImage }
     var canUndo: Bool { canEdit && (loadedID.flatMap { histories[$0]?.canUndo } ?? false) }
     var canRedo: Bool { canEdit && (loadedID.flatMap { histories[$0]?.canRedo } ?? false) }
@@ -82,12 +90,25 @@ final class LibraryController {
     // MARK: - Selecting
 
     func select(_ id: UUID) {
-        guard !editor.isExporting, index[id] != nil, index.selectedID != id else { return }
+        guard !isLocked, index[id] != nil, index.selectedID != id else { return }
         let positions = [index.selectedID, id].map { id in index.photos.firstIndex { $0.id == id } ?? 0 }
         travel = positions[1] < positions[0] ? -1 : 1
         index.selectedID = id
+        selection.reset(to: id)
         saveIndexSoon()
         load(id)
+    }
+
+    /// A click in the list: ⌘ adds or removes a photo, ⇧ adds a range, a plain click opens it.
+    func click(_ id: UUID, modifiers: NSEvent.ModifierFlags) {
+        if modifiers.contains(.command) {
+            selection.toggle(id, open: index.selectedID)
+        } else if modifiers.contains(.shift) {
+            selection.extend(to: id, open: index.selectedID, in: index)
+        } else {
+            selection.reset(to: id)
+            select(id)
+        }
     }
 
     func selectNeighbour(_ offset: Int) {
@@ -152,7 +173,7 @@ final class LibraryController {
                 repeat {
                     try? await Task.sleep(for: .milliseconds(250))
                     guard !Task.isCancelled, let self, self.loadedID == id else { return }
-                } while self.map { $0.editor.isRendering || $0.editor.isDecodingRAW || $0.editor.isExporting } ?? false
+                } while self.map { $0.editor.isRendering || $0.editor.isDecodingRAW || $0.isLocked } ?? false
                     || NSEvent.pressedMouseButtons != 0
                 guard let self, let record = self.index[neighbour], let url = self.resolve(record) else { continue }
                 let restored: PhotoEdit?
@@ -201,7 +222,7 @@ final class LibraryController {
             return edit
         } catch {
             store.setAsideEdit(for: id)
-            index.setEdited(id, false)
+            index.setEdit(id, digest: nil)
             saveIndexSoon()
             editor.errorMessage = String(localized: "The saved edit of this photo could not be read, so it was opened without it. The file was kept in the Edits folder.")
             return nil
@@ -241,7 +262,7 @@ final class LibraryController {
     }
 
     func locate(_ id: UUID) {
-        guard !editor.isExporting, let record = index[id] else { return }
+        guard !isLocked, let record = index[id] else { return }
         let panel = NSOpenPanel()
         panel.allowedContentTypes = Self.importTypes
         panel.message = String(localized: "Locate “\(record.name)”")
@@ -272,7 +293,7 @@ final class LibraryController {
 
     /// Adds files and everything inside folders, then opens the first one.
     func add(_ urls: [URL]) async {
-        guard !editor.isExporting else { return }
+        guard !isLocked else { return }
         let files = await Task.detached(priority: .userInitiated) { Self.photoFiles(in: urls) }.value
         guard !files.isEmpty else {
             editor.errorMessage = String(localized: "No photos were found to add.")
@@ -297,7 +318,7 @@ final class LibraryController {
     }
 
     func addTestChart() {
-        guard !editor.isExporting, let url = SpektrafilmResourceLocator.sampleChartURL else { return }
+        guard !isLocked, let url = SpektrafilmResourceLocator.sampleChartURL else { return }
         do {
             let id = try addManagedCopy(of: url, name: String(localized: "Test Chart"))
             saveIndexSoon()
@@ -379,10 +400,11 @@ final class LibraryController {
     }
 
     func remove(_ id: UUID) {
-        guard !editor.isExporting else { return }
+        guard !isLocked else { return }
         settleTask?.cancel()
         let wasSelected = index.selectedID == id
         guard let record = index.remove(id) else { return }
+        selection.reset(to: index.selectedID)
         store.removeFiles(for: record)
         histories[id] = nil
         thumbnails[id] = nil
@@ -430,11 +452,11 @@ final class LibraryController {
         do {
             if edit == unedited {
                 store.removeEdit(for: id)
-                index.setEdited(id, false)
+                index.setEdit(id, digest: nil)
                 thumbnails[id] = nil
             } else {
                 try store.saveEdit(try JSONEncoder().encode(edit), for: id)
-                index.setEdited(id, true)
+                index.setEdit(id, digest: ExportQueue.digest(of: edit))
             }
             savedEdit = edit
             saveIndexSoon()
@@ -471,6 +493,62 @@ final class LibraryController {
         guard canEdit, let copiedEdit else { return }
         flush()
         apply(editor.captureEdit().pasting(copiedEdit))
+    }
+
+    // MARK: - Exporting
+
+    func photos(in scope: ExportScope) -> [PhotoRecord] { index.photos(in: scope, selection: selection) }
+
+    /// Queues the photos with the settings they have now.
+    func export(_ scope: ExportScope, _ request: ExportRequest) {
+        flush()
+        exports.add(photos(in: scope).map { record in
+            var job = ExportJob(photoID: record.id, name: (record.name as NSString).deletingPathExtension + "_SOLBE",
+                                source: resolve(record), request: request)
+            if record.id == loadedID {
+                job.edit = editor.captureEdit()
+                job.ahead = editor.takePreparedExport()
+            } else {
+                do {
+                    job.edit = try store.edit(for: record.id).map(PhotoEdit.read)
+                } catch {
+                    job.problem = String(localized: "The saved edit could not be read.")
+                }
+            }
+            if record.isEdited, let edit = job.edit { job.digest = record.editDigest ?? ExportQueue.digest(of: edit) }
+            // The app's own copy goes away when the photo is removed from the list.
+            if case .managed = record.source, let source = job.source {
+                let copy = ImportStagingStore.makeStagingURL(extension: source.pathExtension)
+                if (try? FileManager.default.copyItem(at: source, to: copy)) != nil {
+                    ImportStagingStore.markFresh(copy)
+                    job.source = copy
+                    job.ownsSource = true
+                }
+            }
+            return job
+        })
+    }
+
+    private func didExport(_ job: ExportJob) {
+        index.setExported(job.photoID, digest: job.digest)
+        saveIndexSoon()
+        // The export sheet shows the last export's log.
+        editor.lastExportMemorySnapshot = exports.exporter.lastExportMemorySnapshot
+        editor.lastExportTelemetryLog = exports.exporter.lastExportTelemetryLog
+        editor.lastExportNotice = exports.exporter.lastExportNotice
+    }
+
+    /// Finds out once, when nothing else is going on, whether this Mac can export and edit at the same time.
+    func diagnoseWhenCalm() {
+        guard exports.capability.diagnosis == nil else { return }
+        Task { [weak self] in
+            repeat {
+                try? await Task.sleep(for: .seconds(4))
+                guard let self, self.exports.capability.diagnosis == nil else { return }
+            } while self.map { $0.editor.isRendering || $0.editor.isDecodingRAW || $0.exports.isActive } ?? true
+                || NSEvent.pressedMouseButtons != 0
+            await self?.exports.capability.diagnose()
+        }
     }
 
     // MARK: - Stills
