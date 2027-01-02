@@ -36,6 +36,12 @@ struct MacCommands: Commands {
             Button("Paste Settings") { library.pasteEdit() }
                 .keyboardShortcut("v", modifiers: [.command, .shift])
                 .disabled(!library.canEdit || library.copiedEdit == nil)
+            Button("Save Still") {
+                workspace.sidebar = .gallery
+                Task { await library.saveStill() }
+            }
+            .keyboardShortcut("g", modifiers: [.command, .option])
+            .disabled(!library.canEdit)
             Button("Reset") { library.reset() }
                 .keyboardShortcut("r", modifiers: [.command, .shift])
                 .disabled(!library.canEdit)

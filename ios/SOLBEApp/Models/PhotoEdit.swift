@@ -10,13 +10,14 @@ struct PhotoEdit: Codable, Equatable, Sendable {
     static let currentVersion = 2
 
     private(set) var version = Self.currentVersion
-    private var filmStock: String
-    private var printStock: String
-    private var params: RuntimePhotoParams
-    private(set) var raw: ProRAWDecodeParams
-    private(set) var bypassesFilm: Bool
-    private(set) var bypassTone: EditorViewModel.RAWBypassToneOverrides?
-    private(set) var lens: LensEmulationSettings
+    var filmStock: String
+    var printStock: String
+    /// Without the film and paper profiles; see `resolvedParams(live:)`.
+    var params: RuntimePhotoParams
+    var raw: ProRAWDecodeParams
+    var bypassesFilm: Bool
+    var bypassTone: EditorViewModel.RAWBypassToneOverrides?
+    var lens: LensEmulationSettings
 
     init(
         params: RuntimePhotoParams,

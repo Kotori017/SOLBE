@@ -1,7 +1,7 @@
 import SOLBELibrary
 import SwiftUI
 
-/// The photo list along the left edge.
+/// The photo list in the left panel.
 struct FilmstripView: View {
     @Bindable var library: LibraryController
     var workspace: Workspace
@@ -24,8 +24,6 @@ struct FilmstripView: View {
                 withAnimation(.easeOut(duration: 0.18)) { proxy.scrollTo(id, anchor: .center) }
             }
         }
-        .frame(width: workspace.filmstripWidth)
-        .background(DarkroomTheme.panel)
     }
 }
 

@@ -21,6 +21,9 @@ enum PaletteGroup: String, CaseIterable, Identifiable {
     }
 }
 
+/// What the left panel lists.
+enum SidebarTab: String { case photos, gallery }
+
 /// Which panels are open. Remembered between launches.
 @MainActor
 @Observable
@@ -29,7 +32,7 @@ final class Workspace {
         static let palette = "mac.showsPalette", filmstrip = "mac.showsFilmstrip"
         static let paletteHeight = "mac.paletteHeight", filmstripWidth = "mac.filmstripWidth"
         static let scopesWidth = "mac.scopesWidth", scopeSplit = "mac.scopeSplit"
-        static let group = "mac.paletteGroup", scopes = "mac.scopes"
+        static let group = "mac.paletteGroup", scopes = "mac.scopes", sidebar = "mac.sidebarTab"
     }
 
     static let paletteHeights: ClosedRange<CGFloat> = 200...480
@@ -39,6 +42,7 @@ final class Workspace {
     /// The controls below the photo; their tabs stay visible while this is off.
     var showsPalette: Bool { didSet { defaults.set(showsPalette, forKey: Key.palette) } }
     var showsFilmstrip: Bool { didSet { defaults.set(showsFilmstrip, forKey: Key.filmstrip) } }
+    var sidebar: SidebarTab { didSet { defaults.set(sidebar.rawValue, forKey: Key.sidebar) } }
     /// Off while ⇧Tab leaves only the photo and the top bar.
     private(set) var showsPanels = true
     var paletteHeight: CGFloat { didSet { defaults.set(Double(paletteHeight), forKey: Key.paletteHeight) } }
@@ -81,6 +85,7 @@ final class Workspace {
         }
         showsPalette = defaults.bool(forKey: Key.palette)
         showsFilmstrip = defaults.bool(forKey: Key.filmstrip)
+        sidebar = defaults.string(forKey: Key.sidebar).flatMap(SidebarTab.init) ?? .photos
         paletteHeight = size(Key.paletteHeight, Self.paletteHeights)
         filmstripWidth = size(Key.filmstripWidth, Self.filmstripWidths)
         scopesWidth = size(Key.scopesWidth, Self.scopesWidths)

@@ -3,6 +3,7 @@ import AppKit
 import ImageIO
 import SOLBELibrary
 import SpektrafilmCore
+import SwiftUI
 import UniformTypeIdentifiers
 
 /// `SOLBE --smoke-test <folder>`: drives the real window with generated photos, writes pictures of the
@@ -98,6 +99,8 @@ enum SmokeTest {
         try check(editor.params.enlarger.printExposure == 1.5 * EditorViewModel.makeDefaultParams().enlarger.printExposure,
                   "paste carries film settings")
         try check(abs(editor.proRAWParams.exposureEV - 0.7) < 1e-9, "paste keeps the photo's own exposure")
+
+        try await stills(library, workspace, ids: ids)
 
         // Fast switching ends on the last photo, and nothing leaks into the others.
         for id in [ids[0], ids[1], ids[2], ids[1], ids[0], ids[1]] {
@@ -357,6 +360,91 @@ enum SmokeTest {
     private static func loaded(_ id: UUID, _ library: LibraryController) async throws {
         try await wait("load") { library.loadedID == id && library.canEdit && !library.editor.isDecodingRAW }
         try check(library.index.selectedID == id, "opened \(library.selected?.name ?? "?")")
+    }
+
+    /// Saves the third photo's look and applies it to the second, which ends up unedited again.
+    private static func stills(_ library: LibraryController, _ workspace: Workspace, ids: [UUID]) async throws {
+        let editor = library.editor, gallery = library.gallery
+        try check(gallery.stills.isEmpty && gallery.items == StillItem.standard, "the gallery starts empty")
+        let before = editor.captureEdit()
+        editor.selectedFilmStock = "kodak_vision3_500t"
+        editor.params.enlarger.yFilterShift = 7
+        editor.params.enlarger.printExposure = 1.9
+        editor.params.filmRender.grain.agxParticleAreaUM2 *= 2
+        editor.params.camera.exposureCompensationEV = 0.5
+        editor.lensSettings.fNumber = 4
+        editor.lensSettings.focusPoint = CGPoint(x: 0.2, y: 0.3)
+        library.flush()
+        let look = editor.captureEdit()
+        workspace.sidebar = .gallery
+        await library.saveStill()
+        try check(editor.errorMessage == nil && gallery.stills.map(\.name) == ["A"], "a still is saved")
+        let first = gallery.stills[0]
+        try check(gallery.currentID == first.id, "the photo it came from has it")
+        try check(first.colors.count == 4 && first.colors.allSatisfy { $0.count == 3 }, "a still has four colours")
+        note("colours: \(first.colors.map { $0.map { Int($0 * 255) } })")
+        func leads(_ patch: Int, _ channel: Int) -> Bool { first.colors[patch].max() == first.colors[patch][channel] }
+        try check(leads(0, 2) && leads(1, 0) && leads(2, 0) && leads(3, 1), "they are blue, red, yellow and green")
+
+        library.select(ids[1])
+        try await loaded(ids[1], library)
+        try check(gallery.currentID == nil, "another photo does not have it")
+        let plain = editor.captureEdit()
+        library.applyStill(first.id)
+        let applied = editor.captureEdit()
+        try check(editor.params.film.info.stock == "kodak_vision3_500t" && editor.params.enlarger.yFilterShift == 7
+                  && editor.lensSettings.fNumber == 4, "a still brings film, colour and lens")
+        try check(applied.params.enlarger.printExposure == plain.params.enlarger.printExposure
+                  && applied.params.camera.exposureCompensationEV == plain.params.camera.exposureCompensationEV
+                  && applied.params.filmRender.grain == plain.params.filmRender.grain
+                  && applied.raw.exposureEV == plain.raw.exposureEV, "exposure and grain stay")
+        try check(editor.lensSettings.focusPoint == plain.lens.focusPoint, "the focus point stays")
+        try check(applied.params.filmRender.halation == look.params.filmRender.halation
+                  && applied.params.enlarger.mFilterNeutral == look.params.enlarger.mFilterNeutral,
+                  "defaults follow the new film")
+        try check(gallery.currentID == first.id, "the card is marked")
+        try await rendered(library)
+        snapshot("14-gallery", workspace: workspace)
+
+        editor.params.enlarger.yFilterShift = 9
+        library.flush()
+        try check(gallery.currentID == nil, "changing a colour clears the mark")
+        await library.saveStill()
+        try check(gallery.stills.map(\.name) == ["A", "B"] && gallery.stills[1].colors != first.colors,
+                  "a second still looks different")
+        library.undo()
+        try check(editor.captureEdit() == applied && gallery.currentID == first.id, "undo brings the mark back")
+        library.setStillItem(.exposure, true)
+        try check(gallery.currentID == nil, "the mark follows the chosen settings")
+        library.applyStill(first.id)
+        try check(editor.params.enlarger.printExposure == 1.9, "exposure is applied when chosen")
+        library.setStillItem(.exposure, false)
+
+        library.changeStill { try $0.rename(first.id, to: " CB ") }
+        let second = gallery.stills[1].id
+        await library.saveStill(replacing: second)
+        try check(gallery.edits[second] == editor.captureEdit() && gallery.stills.count == 2, "a still can be replaced")
+        try await Task.sleep(for: .milliseconds(300))
+        snapshot("15-gallery-two", workspace: workspace)
+        let items = NSWindow(contentViewController: NSHostingController(rootView: StillItemsView(library: library)))
+        try await Task.sleep(for: .milliseconds(300))
+        snapshot("16-gallery-items", window: items)
+        let reopened = StillGallery(store: try PhotoLibraryStore(root: folder!.appending(path: "Library")), defaults: defaults)
+        try check(reopened.stills == gallery.stills && reopened.edits == gallery.edits
+                  && reopened.items == StillItem.standard, "stills are remembered")
+        library.changeStill { try $0.remove(second) }
+        try check(gallery.stills.map(\.name) == ["CB"], "a still can be deleted")
+
+        // Leave both photos as they were.
+        while library.canUndo { library.undo() }
+        try check(library.index[ids[1]]?.isEdited == false, "undoing everything leaves the photo unedited")
+        library.select(ids[2])
+        try await loaded(ids[2], library)
+        editor.applyEdit(before)
+        library.flush()
+        library.select(ids[1])
+        try await loaded(ids[1], library)
+        workspace.sidebar = .photos
     }
 
     /// Shows every page of a tab and checks that nothing is cut off.

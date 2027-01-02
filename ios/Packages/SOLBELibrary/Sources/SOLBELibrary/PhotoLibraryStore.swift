@@ -8,9 +8,11 @@ public final class PhotoLibraryStore: Sendable {
     public var managedDirectory: URL { root.appendingPathComponent("Photos", isDirectory: true) }
     public var thumbnailsDirectory: URL { root.appendingPathComponent("Thumbnails", isDirectory: true) }
 
+    public var stillsDirectory: URL { root.appendingPathComponent("Stills", isDirectory: true) }
+
     public init(root: URL) throws {
         self.root = root
-        for directory in [root, editsDirectory, managedDirectory, thumbnailsDirectory] {
+        for directory in [root, editsDirectory, managedDirectory, thumbnailsDirectory, stillsDirectory] {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         }
     }
@@ -60,6 +62,27 @@ public final class PhotoLibraryStore: Sendable {
     public func removeEdit(for id: UUID) {
         try? FileManager.default.removeItem(at: editURL(for: id))
         try? FileManager.default.removeItem(at: thumbnailURL(for: id))
+    }
+
+    /// Oldest first. Files that cannot be read are skipped and kept.
+    public func stills() -> [StillRecord] {
+        let files = (try? FileManager.default.contentsOfDirectory(at: stillsDirectory, includingPropertiesForKeys: nil)) ?? []
+        return files.filter { $0.pathExtension == "json" }
+            .compactMap { try? JSONDecoder().decode(StillRecord.self, from: Data(contentsOf: $0)) }
+            .filter { $0.version <= StillRecord.currentVersion }
+            .sorted { ($0.created, $0.id.uuidString) < ($1.created, $1.id.uuidString) }
+    }
+
+    public func save(_ still: StillRecord) throws {
+        try JSONEncoder().encode(still).write(to: stillURL(still.id), options: .atomic)
+    }
+
+    public func removeStill(_ id: UUID) throws {
+        try FileManager.default.removeItem(at: stillURL(id))
+    }
+
+    private func stillURL(_ id: UUID) -> URL {
+        stillsDirectory.appendingPathComponent("\(id.uuidString).json")
     }
 
     /// Deletes the app's own files for a photo that left the list.

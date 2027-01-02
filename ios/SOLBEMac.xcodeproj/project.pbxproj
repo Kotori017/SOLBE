@@ -73,6 +73,8 @@
 		90E661DFE929CB257AF0A740 /* EditorViewModel+Palette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33309D54CCC57E0444636B5F /* EditorViewModel+Palette.swift */; };
 		3B28F68F6AF8D219299C1B15 /* LensSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 730A9C51D6270237C5DCF9E9 /* LensSession.swift */; };
 		AECBB52FABED5FF9D1D2EBC2 /* LibraryController.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECE7A3E344C9804D6C8ECB8E /* LibraryController.swift */; };
+		1BACCB1FD250CB4C82132CE0 /* PhotoEdit+Stills.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD593DA6836F8B0B995228BD /* PhotoEdit+Stills.swift */; };
+		DB6CCE317B6B0AD676D99F94 /* StillGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AD80ACA44EE61192A3E9E2A /* StillGallery.swift */; };
 		BD90B8546A7C40443AD6BF57 /* Workspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C46B2B0083D45129DC0CB20 /* Workspace.swift */; };
 		C33799712FE44547A5793457 /* ExportAhead.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C470BB4D4FE870F578118E4 /* ExportAhead.swift */; };
 		C968B11AD41EB628659C6FCF /* LivePreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83315AF3044D67E46DC41B33 /* LivePreview.swift */; };
@@ -87,6 +89,7 @@
 		0D27BD53AE3592CDFFEF463A /* MacRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D352A5B5EF58FCA36A28EA41 /* MacRootView.swift */; };
 		B4F49EC5F8739C2D933E2E9A /* PaletteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA99FAC3070E2C8C303C1816 /* PaletteView.swift */; };
 		A3AD5D40ED5CB3B0FC2DB86A /* ShortcutsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C47A82E9EAF2142D23BEBB86 /* ShortcutsSheet.swift */; };
+		32E490B3101F214294323B6F /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1E28C73630B8E78C15A0AFB /* SidebarView.swift */; };
 		A88F022F65431FCE62D2E362 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8C2BA0039AF157A9763D1FA3 /* Assets.xcassets */; };
 		B0D0F1A85E490AC437550FBE /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A4497F538B9B5E3B65627A14 /* InfoPlist.xcstrings */; };
 		794E17E75DC939EC87398D8D /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = FCDBEB6C311E8AFE818CB212 /* Localizable.xcstrings */; };
@@ -167,6 +170,8 @@
 		33309D54CCC57E0444636B5F /* EditorViewModel+Palette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EditorViewModel+Palette.swift"; sourceTree = "<group>"; };
 		730A9C51D6270237C5DCF9E9 /* LensSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LensSession.swift; sourceTree = "<group>"; };
 		ECE7A3E344C9804D6C8ECB8E /* LibraryController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryController.swift; sourceTree = "<group>"; };
+		AD593DA6836F8B0B995228BD /* PhotoEdit+Stills.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PhotoEdit+Stills.swift"; sourceTree = "<group>"; };
+		9AD80ACA44EE61192A3E9E2A /* StillGallery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StillGallery.swift; sourceTree = "<group>"; };
 		9C46B2B0083D45129DC0CB20 /* Workspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workspace.swift; sourceTree = "<group>"; };
 		9C470BB4D4FE870F578118E4 /* ExportAhead.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportAhead.swift; sourceTree = "<group>"; };
 		83315AF3044D67E46DC41B33 /* LivePreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LivePreview.swift; sourceTree = "<group>"; };
@@ -181,6 +186,7 @@
 		D352A5B5EF58FCA36A28EA41 /* MacRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRootView.swift; sourceTree = "<group>"; };
 		BA99FAC3070E2C8C303C1816 /* PaletteView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaletteView.swift; sourceTree = "<group>"; };
 		C47A82E9EAF2142D23BEBB86 /* ShortcutsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutsSheet.swift; sourceTree = "<group>"; };
+		E1E28C73630B8E78C15A0AFB /* SidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarView.swift; sourceTree = "<group>"; };
 		8C2BA0039AF157A9763D1FA3 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A4497F538B9B5E3B65627A14 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		FCDBEB6C311E8AFE818CB212 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
@@ -344,6 +350,8 @@
 				33309D54CCC57E0444636B5F /* EditorViewModel+Palette.swift */,
 				730A9C51D6270237C5DCF9E9 /* LensSession.swift */,
 				ECE7A3E344C9804D6C8ECB8E /* LibraryController.swift */,
+				AD593DA6836F8B0B995228BD /* PhotoEdit+Stills.swift */,
+				9AD80ACA44EE61192A3E9E2A /* StillGallery.swift */,
 				9C46B2B0083D45129DC0CB20 /* Workspace.swift */,
 			);
 			path = Library;
@@ -387,6 +395,7 @@
 				D352A5B5EF58FCA36A28EA41 /* MacRootView.swift */,
 				BA99FAC3070E2C8C303C1816 /* PaletteView.swift */,
 				C47A82E9EAF2142D23BEBB86 /* ShortcutsSheet.swift */,
+				E1E28C73630B8E78C15A0AFB /* SidebarView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -621,6 +630,8 @@
 				90E661DFE929CB257AF0A740 /* EditorViewModel+Palette.swift in Sources */,
 				3B28F68F6AF8D219299C1B15 /* LensSession.swift in Sources */,
 				AECBB52FABED5FF9D1D2EBC2 /* LibraryController.swift in Sources */,
+				1BACCB1FD250CB4C82132CE0 /* PhotoEdit+Stills.swift in Sources */,
+				DB6CCE317B6B0AD676D99F94 /* StillGallery.swift in Sources */,
 				BD90B8546A7C40443AD6BF57 /* Workspace.swift in Sources */,
 				C33799712FE44547A5793457 /* ExportAhead.swift in Sources */,
 				C968B11AD41EB628659C6FCF /* LivePreview.swift in Sources */,
@@ -635,6 +646,7 @@
 				0D27BD53AE3592CDFFEF463A /* MacRootView.swift in Sources */,
 				B4F49EC5F8739C2D933E2E9A /* PaletteView.swift in Sources */,
 				A3AD5D40ED5CB3B0FC2DB86A /* ShortcutsSheet.swift in Sources */,
+				32E490B3101F214294323B6F /* SidebarView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

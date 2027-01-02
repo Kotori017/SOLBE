@@ -31,7 +31,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         editor.showHistogram = UserDefaults.standard.object(forKey: "mac.showsHistogram") as? Bool ?? true
         #if DEBUG
         if let folder = SmokeTest.folder {
-            library = LibraryController(editor: editor, root: folder.appending(path: "Library"))
+            library = LibraryController(editor: editor, root: folder.appending(path: "Library"),
+                                        defaults: SmokeTest.defaults)
             workspace = Workspace(defaults: SmokeTest.defaults)
             super.init()
             return

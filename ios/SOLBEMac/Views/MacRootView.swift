@@ -47,7 +47,7 @@ struct MacRootView: View {
         return VStack(spacing: 0) {
             HStack(spacing: 0) {
                 if showsPanels, workspace.showsFilmstrip {
-                    FilmstripView(library: library, workspace: workspace)
+                    SidebarView(library: library, workspace: workspace)
                     ResizeHandle(axis: .horizontal, value: $workspace.filmstripWidth,
                                  range: Workspace.filmstripWidths, direction: 1)
                 }

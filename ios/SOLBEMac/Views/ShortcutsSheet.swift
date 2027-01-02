@@ -9,6 +9,7 @@ struct ShortcutsSheet: View {
         ("Export", "⌘⇧E"),
         ("Undo / Redo", "⌘Z / ⌘⇧Z"),
         ("Copy / Paste Settings", "⌘⇧C / ⌘⇧V"),
+        ("Save Still", "⌥⌘G"),
         ("Reset", "⌘⇧R"),
         ("Show Original", "\\  ¥"),
         ("Fit / 100%", "Z"),

@@ -20,6 +20,7 @@ final class LibraryController {
     let canvas = CanvasModel()
     let lens = LensSession()
     let scopes = ScopeModel()
+    let gallery: StillGallery
 
     private(set) var index: LibraryIndex
     private(set) var loadedID: UUID?
@@ -47,7 +48,7 @@ final class LibraryController {
         URL.applicationSupportDirectory.appending(path: "SOLBE Mac Library", directoryHint: .isDirectory)
     }
 
-    init(editor: EditorViewModel, root: URL = LibraryController.defaultRoot) {
+    init(editor: EditorViewModel, root: URL = LibraryController.defaultRoot, defaults: UserDefaults = .standard) {
         self.editor = editor
         do {
             store = try PhotoLibraryStore(root: root)
@@ -57,6 +58,7 @@ final class LibraryController {
             store = (try? PhotoLibraryStore(root: temporary)) ?? { fatalError("No writable folder: \(error)") }()
             editor.errorMessage = String(localized: "Edits cannot be saved: \(error.localizedDescription)")
         }
+        gallery = StillGallery(store: store, defaults: defaults)
         let (index, recovered) = store.load()
         self.index = index
         if let recovered {
@@ -182,6 +184,7 @@ final class LibraryController {
         savedEdit = edit
         unedited = restored == nil ? edit : nil
         if histories[id]?.current != edit { histories[id] = EditHistory(edit) }
+        gallery.match(edit)
     }
 
     private var fittedPreviewLongEdge: Int {
@@ -423,6 +426,7 @@ final class LibraryController {
         let edit = editor.captureEdit()
         histories[id]?.record(edit)
         guard edit != savedEdit else { return }
+        gallery.match(edit)
         do {
             if edit == unedited {
                 store.removeEdit(for: id)
@@ -467,6 +471,45 @@ final class LibraryController {
         guard canEdit, let copiedEdit else { return }
         flush()
         apply(editor.captureEdit().pasting(copiedEdit))
+    }
+
+    // MARK: - Stills
+
+    /// Saves the settings of the photo on screen as a new still, or into `id`.
+    func saveStill(replacing id: UUID? = nil) async {
+        guard canEdit else { return }
+        flush()
+        do {
+            try await gallery.save(editor.captureEdit(), replacing: id)
+        } catch {
+            editor.errorMessage = String(localized: "The still cannot be saved: \(error.localizedDescription)")
+        }
+    }
+
+    func applyStill(_ id: UUID) {
+        guard canEdit, let still = gallery.edits[id] else { return }
+        flush()
+        do {
+            let edit = editor.captureEdit()
+            let changed = try edit.applying(still, items: gallery.items)
+            gallery.currentID = id
+            if changed != edit { apply(changed) }
+        } catch {
+            editor.errorMessage = EditorViewModel.userMessage(for: error)
+        }
+    }
+
+    func setStillItem(_ item: StillItem, _ isOn: Bool) {
+        if isOn { gallery.items.insert(item) } else { gallery.items.remove(item) }
+        if loadedID != nil { gallery.match(editor.captureEdit()) }
+    }
+
+    func changeStill(_ change: (StillGallery) throws -> Void) {
+        do {
+            try change(gallery)
+        } catch {
+            editor.errorMessage = String(localized: "The still cannot be saved: \(error.localizedDescription)")
+        }
     }
 
     func reset() {
