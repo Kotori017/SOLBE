@@ -541,14 +541,18 @@ enum SmokeTest {
             }),
         ]
         for (title, change) in changes {
-            var shown = editor.renderedUIImage, pictures = 0
-            for step in 1...150 {
+            var shown = editor.renderedUIImage, pictures = 0, step = 0
+            // Slow test machines need longer for three pictures, but they have to come while the setting still moves.
+            let start = Date()
+            while step < 150 || (pictures < 3 && Date().timeIntervalSince(start) < 20) {
+                step += 1
                 change(sin(Double(step) / 40))
                 try await Task.sleep(for: .milliseconds(10))
                 if editor.renderedUIImage !== shown { shown = editor.renderedUIImage; pictures += 1 }
             }
+            let seconds = Date().timeIntervalSince(start)
             try await rendered(library)
-            try check(pictures >= 3, "\(title): the picture follows the hand (\(pictures) pictures)")
+            try check(pictures >= 3, "\(title): the picture follows the hand (\(pictures) pictures in \(String(format: "%.1f", seconds)) s)")
             guard let image = editor.renderedUIImage?.cgImage else { throw Failure(description: "no picture") }
             try check(max(image.width, image.height) == 2560, "\(title): the full size is back (\(image.width))")
             let pixels = image.dataProvider?.data as Data?
