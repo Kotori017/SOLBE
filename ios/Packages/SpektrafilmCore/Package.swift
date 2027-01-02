@@ -25,7 +25,8 @@ let package = Package(
                 .copy("Resources/hanatos2025_spectra.bin"),
                 .copy("Resources/profiles"),
                 .copy("Resources/spectral_tables.json"),
-            ]
+            ],
+            linkerSettings: [.linkedLibrary("z", .when(platforms: [.macOS]))]
         ),
         .testTarget(
             name: "SpektrafilmCoreTests",

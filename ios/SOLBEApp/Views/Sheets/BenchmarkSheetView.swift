@@ -5,7 +5,9 @@ import Metal
 import OpticalBokehKit
 import SpektrafilmCore
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 struct BenchmarkEntry: Identifiable, Sendable {
     let id = UUID()
@@ -113,7 +115,7 @@ struct BenchmarkSheetView: View {
             Spacer()
             if !results.isEmpty && !isRunning {
                 Button {
-                    UIPasteboard.general.string = markdownReport()
+                    Clipboard.copy(markdownReport())
                     DarkroomHaptics.tick()
                     copiedReport = true
                     Task {
@@ -323,10 +325,9 @@ struct BenchmarkSheetView: View {
         let runComputePlan = includeComputePlan
 
         runTask = Task {
-            let idleWasDisabled = UIApplication.shared.isIdleTimerDisabled
-            UIApplication.shared.isIdleTimerDisabled = true
+            let sleepGuard = IdleSleepGuard(reason: "Running the benchmark")
             defer {
-                UIApplication.shared.isIdleTimerDisabled = idleWasDisabled
+                sleepGuard.end()
                 isRunning = false
             }
 
@@ -795,7 +796,7 @@ private struct ExportBenchmarkLogCard: View {
                 if !text.isEmpty {
                     Button {
                         DarkroomHaptics.tick()
-                        UIPasteboard.general.string = text
+                        Clipboard.copy(text)
                         copiedTelemetry = true
                         Task {
                             try? await Task.sleep(nanoseconds: 1_500_000_000)

@@ -1,9 +1,17 @@
 """Exports:
 1. Production 5-slot 512px Pure-FP16 `depthpro2-s_w1.mlpackage.tar` (ANE-native live preview, ~52 MB).
    Sizes (HxW): 512x384 (3:4), 384x512 (4:3), 512x352 (2:3), 352x512 (3:2), 448x448 (1:1).
+Use --aar with make_lens_archive.py alongside this script and lzfse installed to skip tar.
 """
+import argparse
 import sys, subprocess, tarfile, time
 from pathlib import Path
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--aar", action="store_true", help="Write a SOLBE archive instead of tar")
+args = parser.parse_args()
+if args.aar:
+    from make_lens_archive import write_archive
 
 repo = Path("/content/ml-depth-pro-2")
 if not repo.exists():
@@ -56,6 +64,11 @@ s_merged.parent.mkdir(parents=True, exist_ok=True)
 merge_functions(s_paths, s_names, s_merged,
                 "Depth Pro 2 S 512px (Pure-FP16 ANE preview), functions: " + ", ".join(s_names))
 s_tar = Path("/content/depthpro2-s_w1.mlpackage.tar")
-with tarfile.open(s_tar, "w") as tf:
-    tf.add(s_merged, arcname=s_merged.name)
-print(f"[colab] S DONE -> {s_tar} ({s_tar.stat().st_size/1e6:.1f} MB)", flush=True)
+if args.aar:
+    archive = Path("/content") / (s_merged.stem + ".aar")
+    write_archive(archive, [s_merged])
+else:
+    archive = s_tar
+    with tarfile.open(archive, "w") as tf:
+        tf.add(s_merged, arcname=s_merged.name)
+print(f"[done] {archive} ({archive.stat().st_size / 1e6:.1f} MB)", flush=True)

@@ -31,28 +31,18 @@ struct PrintTabView: View {
         return viewModel.params.print.data.densityCurves
     }
 
-    /// Cubic slider response for the ±100 CC filter shifts: fine near 0 (half travel = 12.5 CC),
-    /// the full range still reachable at the ends.
-    static let filterShiftMapping = DarkroomSlider.PositionMapping(
-        positionForValue: { v in
-            let t = min(max(v / 100.0, -1.0), 1.0)
-            let u = t < 0 ? -pow(-t, 1.0 / 3.0) : pow(t, 1.0 / 3.0)
-            return (u + 1.0) / 2.0
-        },
-        valueForPosition: { p in
-            let u = min(max(p, 0.0), 1.0) * 2.0 - 1.0
-            return 100.0 * u * u * u
-        }
-    )
+    private var contrastSlider: some View {
+        DarkroomSlider(
+            title: "Paper Contrast",
+            value: $viewModel.params.printRender.densityCurvesMorph.gammaFactor,
+            range: 0.4...2.0,
+            defaultValue: 1.0
+        )
+    }
 
     private var paperContrast: some View {
         VStack(alignment: .leading, spacing: 14) {
-            DarkroomSlider(
-                title: "Paper Contrast",
-                value: $viewModel.params.printRender.densityCurvesMorph.gammaFactor,
-                range: 0.4...2.0,
-                defaultValue: 1.0
-            )
+            contrastSlider
             DarkroomSlider(
                 title: "Fast Layer Gamma",
                 value: $viewModel.params.printRender.densityCurvesMorph.gammaFactorFast,
@@ -68,8 +58,6 @@ struct PrintTabView: View {
                 linkedPadActive: adjustingGamma
             )
         }
-        .disabled(viewModel.params.io.scanFilm)
-        .opacity(viewModel.params.io.scanFilm ? 0.5 : 1.0)
     }
 
     @AppStorage("didUsePrintPad") private var didUsePrintPad = false
@@ -78,65 +66,28 @@ struct PrintTabView: View {
 
     @ViewBuilder private var padHint: some View {
         if !didUsePrintPad {
-            Label("Press and hold, then drag", systemImage: "hand.draw")
+            Label(FilterShiftControls.padHint, systemImage: "hand.draw")
                 .font(DarkroomFont.note)
                 .foregroundStyle(DarkroomTheme.textSecondary)
         }
     }
 
-    private var colorPad: some View {
-        DichroicColorPadView(
-            yShift: $viewModel.params.enlarger.yFilterShift,
-            mShift: $viewModel.params.enlarger.mFilterShift,
-            onEditing: { editing in
-                adjustingColor = editing
-                if !editing { didUsePrintPad = true }
-            }
-        )
-    }
-
-    @ViewBuilder
-    private var colorShifts: some View {
-        DarkroomSlider(
-            title: "Yellow Shift (Y)",
-            value: $viewModel.params.enlarger.yFilterShift,
-            range: -100...100,
-            defaultValue: 0.0,
-            format: "%.1f",
-            positionMapping: Self.filterShiftMapping,
-            linkedPadActive: adjustingColor
-        )
-        DarkroomSlider(
-            title: "Magenta Shift (M)",
-            value: $viewModel.params.enlarger.mFilterShift,
-            range: -100...100,
-            defaultValue: 0.0,
-            format: "%.1f",
-            positionMapping: Self.filterShiftMapping,
-            linkedPadActive: adjustingColor
-        )
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        ControlColumns {
+            #if os(iOS)
             if !viewModel.params.io.scanFilm {
                 PrintPaperStripView(selectedStock: $viewModel.selectedPrintStock)
 
-                padHint
-                HStack(spacing: 10) {
-                    PrintGammaPadView(
-                        fast: $viewModel.params.printRender.densityCurvesMorph.gammaFactorFast,
-                        slow: $viewModel.params.printRender.densityCurvesMorph.gammaFactorSlow,
-                        logExposure: viewModel.params.print.data.logExposure,
-                        densityCurves: livePrintCurves,
-                        onEditing: { editing in
-                            adjustingGamma = editing
-                            if !editing { didUsePrintPad = true }
-                        }
-                    )
-                    colorPad
+                VStack(alignment: .leading, spacing: 14) {
+                    padHint
+                    HStack(spacing: 10) {
+                        gammaPad
+                        FilterShiftControls(viewModel: viewModel, adjustingColor: $adjustingColor, part: .pad)
+                    }
                 }
             }
+
+            #endif
 
             if viewModel.params.io.scanFilm {
                 DarkroomSection(
@@ -146,54 +97,22 @@ struct PrintTabView: View {
                     Text("Enlarger and print paper simulation are bypassed. Change mode in the Film tab.")
                         .font(DarkroomFont.note)
                         .foregroundStyle(DarkroomTheme.textSecondary)
-                    padHint
-                    colorPad
-                        .frame(maxWidth: 180)
-                    colorShifts
-                    paperContrast
                 }
             }
 
+            #if os(macOS)
+            if !viewModel.params.io.scanFilm { paletteSections }
+            #else
             if !viewModel.params.io.scanFilm {
                 DarkroomSection(
                     title: "Dichroic Filtration",
                     isModified: viewModel.isPrintFiltrationModified,
                     onReset: { viewModel.resetPrintFiltrationSection() }
                 ) {
-                    colorShifts
+                    FilterShiftControls(viewModel: viewModel, adjustingColor: $adjustingColor, part: .sliders)
                     ExpertDisclosure {
-                        DarkroomPickerRow(title: "Enlarger Illuminant", selection: $viewModel.enlargerIlluminant) {
-                            ForEach(illuminants, id: \.self) { ill in
-                                Text(ill).tag(ill)
-                            }
-                        }
-                        DarkroomToggle(
-                            title: "Database Neutral Filters",
-                            isOn: $viewModel.params.settings.neutralPrintFiltersFromDatabase
-                        )
-                        if !viewModel.params.settings.neutralPrintFiltersFromDatabase {
-                            DarkroomSlider(
-                                title: "Cyan Neutral (C)",
-                                value: $viewModel.params.enlarger.cFilterNeutral,
-                                range: 0...150,
-                                step: 1,
-                                format: "%.0f"
-                            )
-                            DarkroomSlider(
-                                title: "Magenta Neutral (M)",
-                                value: $viewModel.params.enlarger.mFilterNeutral,
-                                range: 0...150,
-                                step: 1,
-                                format: "%.0f"
-                            )
-                            DarkroomSlider(
-                                title: "Yellow Neutral (Y)",
-                                value: $viewModel.params.enlarger.yFilterNeutral,
-                                range: 0...150,
-                                step: 1,
-                                format: "%.0f"
-                            )
-                        }
+                        illuminant
+                        neutralFilters
                     }
                 }
 
@@ -203,22 +122,10 @@ struct PrintTabView: View {
                     isModified: viewModel.isPrintExposureModified,
                     onReset: { viewModel.resetPrintExposureSection() }
                 ) {
-                    DarkroomSlider(
-                        title: "Print Exposure",
-                        value: $viewModel.params.enlarger.printExposure,
-                        range: 0.1...4.0,
-                        defaultValue: 1.0
-                    )
+                    exposureSlider
                     paperContrast
                     ExpertDisclosure {
-                        DarkroomToggle(
-                            title: "Exposure Compensation",
-                            isOn: $viewModel.params.enlarger.printExposureCompensation
-                        )
-                        DarkroomToggle(
-                            title: "Normalize Exposure",
-                            isOn: $viewModel.params.enlarger.normalizePrintExposure
-                        )
+                        exposureSwitches
                     }
                 }
 
@@ -231,155 +138,305 @@ struct PrintTabView: View {
                     DarkroomToggle(title: "Enable Glare", isOn: $viewModel.params.printRender.glare.active)
                     if viewModel.params.printRender.glare.active {
                         ExpertDisclosure {
-                            DarkroomSlider(
-                                title: "Glare Percent",
-                                value: $viewModel.params.printRender.glare.percent,
-                                range: 0.0...0.3,
-                                defaultValue: 0.03
-                            )
-                            DarkroomSlider(
-                                title: "Glare Roughness",
-                                value: $viewModel.params.printRender.glare.roughness,
-                                range: 0.0...2.0,
-                                defaultValue: 0.7
-                            )
-                            DarkroomSlider(
-                                title: "Glare Blur",
-                                value: $viewModel.params.printRender.glare.blur,
-                                range: 0.0...3.0,
-                                defaultValue: 0.5
-                            )
+                            glareSliders
                             Text("Print Curve Morph")
                                 .font(DarkroomFont.section)
                                 .foregroundStyle(DarkroomTheme.textSecondary)
-                            DarkroomToggle(
-                                title: "Enable Curve Morph",
-                                isOn: $viewModel.params.printRender.densityCurvesMorph.active
-                            )
-                            if viewModel.params.printRender.densityCurvesMorph.active {
-                                DarkroomSlider(
-                                    title: "Red Gamma",
-                                    value: $viewModel.params.printRender.densityCurvesMorph.gammaFactorRed,
-                                    range: 0.4...2.0,
-                                    defaultValue: 1.0
-                                )
-                                DarkroomSlider(
-                                    title: "Green Gamma",
-                                    value: $viewModel.params.printRender.densityCurvesMorph.gammaFactorGreen,
-                                    range: 0.4...2.0,
-                                    defaultValue: 1.0
-                                )
-                                DarkroomSlider(
-                                    title: "Blue Gamma",
-                                    value: $viewModel.params.printRender.densityCurvesMorph.gammaFactorBlue,
-                                    range: 0.4...2.0,
-                                    defaultValue: 1.0
-                                )
-                                DarkroomSlider(
-                                    title: "Developer Exhaustion",
-                                    value: $viewModel.params.printRender.densityCurvesMorph.developerExhaustion,
-                                    range: 0.0...1.0,
-                                    defaultValue: 0.0
-                                )
-                            }
+                            curveMorph
 
                             Divider().overlay(DarkroomTheme.border)
 
                             Text("Enlarger Diffusion Filter")
                                 .font(DarkroomFont.section)
                                 .foregroundStyle(DarkroomTheme.textSecondary)
-                            DarkroomToggle(
-                                title: "Enable Diffusion Filter",
-                                isOn: $viewModel.params.enlarger.diffusionFilter.active
-                            )
-                            if viewModel.params.enlarger.diffusionFilter.active {
-                                DarkroomPickerRow(title: "Filter Family", selection: $viewModel.params.enlarger.diffusionFilter.filterFamily) {
-                                    ForEach(filterFamilies, id: \.id) { fam in
-                                        Text(fam.label).tag(fam.id)
-                                    }
-                                }
-                                DarkroomSlider(
-                                    title: "Filter Strength",
-                                    value: $viewModel.params.enlarger.diffusionFilter.strength,
-                                    range: 0.0...2.0,
-                                    defaultValue: 0.5
-                                )
-                                DarkroomSlider(
-                                    title: "Spatial Scale",
-                                    value: $viewModel.params.enlarger.diffusionFilter.spatialScale,
-                                    range: 0.2...3.0,
-                                    defaultValue: 1.0
-                                )
-                                DarkroomSlider(
-                                    title: "Halo Warmth",
-                                    value: $viewModel.params.enlarger.diffusionFilter.haloWarmth,
-                                    range: -1.5...1.5,
-                                    defaultValue: 0.0
-                                )
-                            }
+                            diffusionFilter
 
                             Divider().overlay(DarkroomTheme.border)
 
-                            DarkroomSlider(
-                                title: "Enlarger Lens Blur (µm)",
-                                value: $viewModel.params.enlarger.lensBlurUM,
-                                range: 0.0...30.0,
-                                defaultValue: EnlargerParams.referenceLensBlurUM
-                            )
-                            DarkroomSlider(
-                                title: "Paper Blur (µm)",
-                                value: $viewModel.params.enlarger.paperBlurUM,
-                                range: 0.0...30.0,
-                                defaultValue: EnlargerParams.referencePaperBlurUM
-                            )
-                            HStack {
-                                Text("LUT Resolution")
-                                    .font(.system(size: 13))
-                                    .foregroundStyle(DarkroomTheme.textPrimary)
-                                Spacer()
-                                DarkroomSegmentedPicker(
-                                    options: lutResolutions,
-                                    selection: $viewModel.params.settings.lutResolution
-                                )
-                                .frame(maxWidth: 165)
-                            }
+                            blurSliders
+                            lutResolution
                         }
                     }
                 }
 
-                DarkroomSection(
-                    title: "Preflash",
-                    systemImage: "flashlight.on.fill",
-                    isModified: viewModel.isPrintPreflashModified,
-                    onReset: { viewModel.resetPrintPreflashSection() },
-                    isCollapsed: $isPreflashCollapsed
-                ) {
-                    DarkroomSlider(
-                        title: "Preflash Exposure",
-                        value: $viewModel.params.enlarger.preflashExposure,
-                        range: 0.0...0.5,
-                        defaultValue: 0.0
-                    )
-                    if viewModel.params.enlarger.preflashExposure > 0 {
-                        DarkroomSlider(
-                            title: "Preflash Y Shift",
-                            value: $viewModel.params.enlarger.preflashYFilterShift,
-                            range: -100...100,
-                            step: 1,
-                            defaultValue: 0.0,
-                            format: "%.0f"
-                        )
-                        DarkroomSlider(
-                            title: "Preflash M Shift",
-                            value: $viewModel.params.enlarger.preflashMFilterShift,
-                            range: -100...100,
-                            step: 1,
-                            defaultValue: 0.0,
-                            format: "%.0f"
-                        )
-                    }
-                }
+                preflashSection
+            }
+            #endif
+        }
+    }
+
+    @ViewBuilder private var gammaPad: some View {
+        let morph = viewModel.params.printRender.densityCurvesMorph
+        GammaPadView(
+            title: "GAMMA",
+            vertical: $viewModel.params.printRender.densityCurvesMorph.gammaFactorFast,
+            horizontal: $viewModel.params.printRender.densityCurvesMorph.gammaFactorSlow,
+            verticalLabel: "F",
+            horizontalLabel: "S",
+            readout: String(format: "F %.2f  S %.2f", morph.gammaFactorFast, morph.gammaFactorSlow),
+            scale: .paper,
+            logExposure: viewModel.params.print.data.logExposure,
+            densityCurves: livePrintCurves,
+            numbers: [
+                WheelNumber(label: "F", value: $viewModel.params.printRender.densityCurvesMorph.gammaFactorFast, range: 0.4...2),
+                WheelNumber(label: "S", value: $viewModel.params.printRender.densityCurvesMorph.gammaFactorSlow, range: 0.4...2),
+            ],
+            onEditing: { editing in
+                adjustingGamma = editing
+                if !editing { didUsePrintPad = true }
+            }
+        )
+    }
+
+    @ViewBuilder private var illuminant: some View {
+        DarkroomPickerRow(title: "Enlarger Illuminant", selection: $viewModel.enlargerIlluminant) {
+            ForEach(illuminants, id: \.self) { ill in
+                Text(ill).tag(ill)
             }
         }
     }
+
+    @ViewBuilder private var neutralFilters: some View {
+        DarkroomToggle(
+            title: "Database Neutral Filters",
+            isOn: $viewModel.params.settings.neutralPrintFiltersFromDatabase
+        )
+        if !viewModel.params.settings.neutralPrintFiltersFromDatabase {
+            DarkroomSlider(
+                title: "Cyan Neutral (C)",
+                value: $viewModel.params.enlarger.cFilterNeutral,
+                range: 0...150,
+                step: 1,
+                format: "%.0f"
+            )
+            DarkroomSlider(
+                title: "Magenta Neutral (M)",
+                value: $viewModel.params.enlarger.mFilterNeutral,
+                range: 0...150,
+                step: 1,
+                format: "%.0f"
+            )
+            DarkroomSlider(
+                title: "Yellow Neutral (Y)",
+                value: $viewModel.params.enlarger.yFilterNeutral,
+                range: 0...150,
+                step: 1,
+                format: "%.0f"
+            )
+        }
+    }
+
+    @ViewBuilder private var exposureSlider: some View {
+        DarkroomSlider(
+            title: "Print Exposure",
+            value: $viewModel.params.enlarger.printExposure,
+            range: 0.1...4.0,
+            defaultValue: 1.0
+        )
+    }
+
+    @ViewBuilder private var exposureSwitches: some View {
+        DarkroomToggle(
+            title: "Exposure Compensation",
+            isOn: $viewModel.params.enlarger.printExposureCompensation
+        )
+        DarkroomToggle(
+            title: "Normalize Exposure",
+            isOn: $viewModel.params.enlarger.normalizePrintExposure
+        )
+    }
+
+    @ViewBuilder private var glareSliders: some View {
+        DarkroomSlider(
+            title: "Glare Percent",
+            value: $viewModel.params.printRender.glare.percent,
+            range: 0.0...0.3,
+            defaultValue: 0.03
+        )
+        DarkroomSlider(
+            title: "Glare Roughness",
+            value: $viewModel.params.printRender.glare.roughness,
+            range: 0.0...2.0,
+            defaultValue: 0.7
+        )
+        DarkroomSlider(
+            title: "Glare Blur",
+            value: $viewModel.params.printRender.glare.blur,
+            range: 0.0...3.0,
+            defaultValue: 0.5
+        )
+    }
+
+    @ViewBuilder private var curveMorph: some View {
+        DarkroomToggle(
+            title: "Enable Curve Morph",
+            isOn: $viewModel.params.printRender.densityCurvesMorph.active
+        )
+        if viewModel.params.printRender.densityCurvesMorph.active {
+            DarkroomSlider(
+                title: "Red Gamma",
+                value: $viewModel.params.printRender.densityCurvesMorph.gammaFactorRed,
+                range: 0.4...2.0,
+                defaultValue: 1.0
+            )
+            DarkroomSlider(
+                title: "Green Gamma",
+                value: $viewModel.params.printRender.densityCurvesMorph.gammaFactorGreen,
+                range: 0.4...2.0,
+                defaultValue: 1.0
+            )
+            DarkroomSlider(
+                title: "Blue Gamma",
+                value: $viewModel.params.printRender.densityCurvesMorph.gammaFactorBlue,
+                range: 0.4...2.0,
+                defaultValue: 1.0
+            )
+            DarkroomSlider(
+                title: "Developer Exhaustion",
+                value: $viewModel.params.printRender.densityCurvesMorph.developerExhaustion,
+                range: 0.0...1.0,
+                defaultValue: 0.0
+            )
+        }
+    }
+
+    @ViewBuilder private var diffusionFilter: some View {
+        DarkroomToggle(
+            title: "Enable Diffusion Filter",
+            isOn: $viewModel.params.enlarger.diffusionFilter.active
+        )
+        if viewModel.params.enlarger.diffusionFilter.active {
+            DarkroomPickerRow(title: "Filter Family", selection: $viewModel.params.enlarger.diffusionFilter.filterFamily) {
+                ForEach(filterFamilies, id: \.id) { fam in
+                    Text(fam.label).tag(fam.id)
+                }
+            }
+            DarkroomSlider(
+                title: "Filter Strength",
+                value: $viewModel.params.enlarger.diffusionFilter.strength,
+                range: 0.0...2.0,
+                defaultValue: 0.5
+            )
+            DarkroomSlider(
+                title: "Spatial Scale",
+                value: $viewModel.params.enlarger.diffusionFilter.spatialScale,
+                range: 0.2...3.0,
+                defaultValue: 1.0
+            )
+            DarkroomSlider(
+                title: "Halo Warmth",
+                value: $viewModel.params.enlarger.diffusionFilter.haloWarmth,
+                range: -1.5...1.5,
+                defaultValue: 0.0
+            )
+        }
+    }
+
+    @ViewBuilder private var blurSliders: some View {
+        DarkroomSlider(
+            title: "Enlarger Lens Blur (µm)",
+            value: $viewModel.params.enlarger.lensBlurUM,
+            range: 0.0...30.0,
+            defaultValue: EnlargerParams.referenceLensBlurUM
+        )
+        DarkroomSlider(
+            title: "Paper Blur (µm)",
+            value: $viewModel.params.enlarger.paperBlurUM,
+            range: 0.0...30.0,
+            defaultValue: EnlargerParams.referencePaperBlurUM
+        )
+    }
+
+    @ViewBuilder private var lutResolution: some View {
+        HStack {
+            Text("LUT Resolution")
+                .font(.system(size: 13))
+                .foregroundStyle(DarkroomTheme.textPrimary)
+            Spacer()
+            DarkroomSegmentedPicker(
+                options: lutResolutions,
+                selection: $viewModel.params.settings.lutResolution
+            )
+            .frame(maxWidth: 165)
+        }
+        .paletteRow(38)
+    }
+
+    @ViewBuilder private var preflashSection: some View {
+        DarkroomSection(
+            title: "Preflash",
+            systemImage: "flashlight.on.fill",
+            isModified: viewModel.isPrintPreflashModified,
+            onReset: { viewModel.resetPrintPreflashSection() },
+            isCollapsed: $isPreflashCollapsed
+        ) {
+            DarkroomSlider(
+                title: "Preflash Exposure",
+                value: $viewModel.params.enlarger.preflashExposure,
+                range: 0.0...0.5,
+                defaultValue: 0.0
+            )
+            if viewModel.params.enlarger.preflashExposure > 0 {
+                DarkroomSlider(
+                    title: "Preflash Y Shift",
+                    value: $viewModel.params.enlarger.preflashYFilterShift,
+                    range: -100...100,
+                    step: 1,
+                    defaultValue: 0.0,
+                    format: "%.0f"
+                )
+                DarkroomSlider(
+                    title: "Preflash M Shift",
+                    value: $viewModel.params.enlarger.preflashMFilterShift,
+                    range: -100...100,
+                    step: 1,
+                    defaultValue: 0.0,
+                    format: "%.0f"
+                )
+            }
+        }
+    }
+
+    #if os(macOS)
+    /// Same controls as on the iPhone, grouped for columns of four; the wheels stand for the sliders they repeat.
+    @ViewBuilder private var paletteSections: some View {
+        DarkroomSection(
+            title: "Print Paper", isModified: viewModel.isModified(.paper), onReset: { viewModel.reset(.paper) }
+        ) {
+            StockChoice(kind: .paper, selectedStock: $viewModel.selectedPrintStock)
+            exposureSwitches
+            illuminant
+            lutResolution
+        }
+        DarkroomSection(
+            title: "Color & Gamma", isModified: viewModel.isModified(.printColor), onReset: { viewModel.reset(.printColor) }
+        ) {
+            WheelRow(count: 2) {
+                FilterShiftControls(viewModel: viewModel, adjustingColor: $adjustingColor, part: .pad)
+                gammaPad
+            }
+            ExpertDisclosure { neutralFilters }
+        }
+        DarkroomSection(
+            title: "Print Exposure", isModified: viewModel.isModified(.printExposure),
+            onReset: { viewModel.reset(.printExposure) }
+        ) {
+            exposureSlider
+            contrastSlider
+            blurSliders
+        }
+        DarkroomSection(title: "Print Glare", isModified: viewModel.isModified(.glare), onReset: { viewModel.reset(.glare) }) {
+            DarkroomToggle(title: "Enable Glare", isOn: $viewModel.params.printRender.glare.active)
+            if viewModel.params.printRender.glare.active { glareSliders }
+        }
+        preflashSection
+        DarkroomSection(
+            title: "Print Curve Morph", isModified: viewModel.isModified(.curveMorph), onReset: { viewModel.reset(.curveMorph) }
+        ) { curveMorph }
+        DarkroomSection(
+            title: "Enlarger Diffusion Filter", isModified: viewModel.isModified(.enlargerDiffusion),
+            onReset: { viewModel.reset(.enlargerDiffusion) }
+        ) { diffusionFilter }
+    }
+    #endif
 }

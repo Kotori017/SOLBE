@@ -1,12 +1,16 @@
 import OpticalBokehKit
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 struct LensStudioView: View {
     @Bindable var editorViewModel: EditorViewModel
+    #if os(iOS)
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    #endif
 
     @State internal var studioVM: LensStudioViewModel
     @State internal var showOpticalCharacter = false
@@ -15,24 +19,35 @@ struct LensStudioView: View {
     /// "Imported Data" starts folded each time Lens Studio opens.
     @State internal var isInstalledDataCollapsed = true
 
-    internal func quickFStops(for minF: Double) -> [Double] {
-        var stops: [Double] = [minF]
-        for s in [1.4, 2.0, 2.8, 4.0, 5.6] where s > minF + 0.05 {
-            stops.append(s)
-        }
-        return stops
-    }
-
-    internal func formatFNumber(_ f: Double) -> String {
-        f < 1.0 ? String(format: "f/%.2f", f) : String(format: "f/%.1f", f)
-    }
-
     init(editorViewModel: EditorViewModel, snapshot: EditorViewModel.LensStudioInputSnapshot) {
         self.editorViewModel = editorViewModel
         self._studioVM = State(initialValue: LensStudioViewModel(snapshot: snapshot))
     }
 
+    #if os(macOS)
+    /// The Mac shows only the controls, inside its inspector; the main canvas shows the photo.
+    init(editorViewModel: EditorViewModel, studioVM: LensStudioViewModel) {
+        self.editorViewModel = editorViewModel
+        self._studioVM = State(initialValue: studioVM)
+    }
+
     var body: some View {
+        withDialogs(controlsContent)
+    }
+    #else
+    var body: some View {
+        withDialogs(studio)
+        .preferredColorScheme(.dark)
+        .onAppear {
+            studioVM.start()
+        }
+        .onDisappear {
+            studioVM.cancelTasks()
+            editorViewModel.scheduleExportDepthPreload()
+        }
+    }
+
+    private var studio: some View {
         VStack(spacing: 0) {
             topBar
             Rectangle()
@@ -47,14 +62,11 @@ struct LensStudioView: View {
             }
         }
         .background(DarkroomTheme.background.ignoresSafeArea())
-        .preferredColorScheme(.dark)
-        .onAppear {
-            studioVM.start()
-        }
-        .onDisappear {
-            studioVM.cancelTasks()
-            editorViewModel.scheduleExportDepthPreload()
-        }
+    }
+    #endif
+
+    private func withDialogs(_ content: some View) -> some View {
+        content
         .fileImporter(
             isPresented: $showModelImporter,
             allowedContentTypes: DepthModelStore.importContentTypes,
@@ -77,6 +89,7 @@ struct LensStudioView: View {
         }
     }
 
+    #if os(iOS)
     // MARK: - Top Bar
 
     private var topBar: some View {
@@ -141,7 +154,7 @@ struct LensStudioView: View {
         guard let entry = studioVM.draft.selectedEntry else {
             return String(localized: "Lens off")
         }
-        return "\(entry.shortName) · \(formatFNumber(studioVM.draft.fNumber))"
+        return "\(entry.shortName) · \(entry.apertureLabel(studioVM.draft.fNumber))"
     }
 
     // MARK: - Responsive Workspace
@@ -175,5 +188,5 @@ struct LensStudioView: View {
             }
         }
     }
-
+    #endif
 }

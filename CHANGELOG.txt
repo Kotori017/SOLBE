@@ -1,3 +1,51 @@
+Mac app — unreleased
+
+Changes by Kotori017, 2026-12-31
+Added a Mac app (ios/SOLBEMac) that shares the iPhone app's processing and controls,
+with a photo list, per-photo saved edits, undo and keyboard shortcuts.
+Photo processing and the iPhone app's behavior are unchanged.
+New arrangement: photo list on the left, scopes on the right, controls side by side in a palette below the photo.
+Palette without scrolling: up to four sliders in a column, pages for the rest, wheels for print and scanner color and gamma, and one card for the chosen film or paper that opens the list.
+Sliders and wheels: the knob comes to the pointer and moves finely when dragged slowly, up to 10 % as far as the hand when dragged fast.
+Faster on the Mac: the preview follows a moving slider instead of waiting for it to rest, print and scanner changes reuse the developed film, large previews use a smaller draft while a setting moves, and neighbouring photos are decoded ahead. The finished picture is the same as before.
+Faster exports on the Mac: each grain of the film is worked out once, the RAW is read while the export sheet is open, and PNG files are compressed on all cores. TIFF files are written without compression, which makes them about a tenth larger. The pictures are the same.
+RAW exposure follows the slider by brightening the decoded picture; the RAW is read again when the slider rests.
+Added a gallery of stills: save the look of a photo and apply it to others. Film, color, lens, grain, halation and sharpness are applied at first, exposure and white balance are not; what is applied can be chosen.
+Export in the background while editing goes on: previews go first, each photo is exported with the settings it had when the export was ordered, and the top bar shows the progress. A short benchmark at the first launch decides whether this is on; it can be forced on or off, with a warning in the top bar when editing may slow down.
+Exports on the Mac go to the folder of the last export, shown in the export sheet with a button to choose another one. ⌥-clicking Export repeats the last export's settings for the selected photos. Saving to the Photos app was removed there.
+Choose what to export: the open photo, selected ones (⌘-click, ⇧-click), those changed since their last export, all edited ones or the whole list. Files are numbered instead of overwritten.
+Added scopes, two at a time: histogram, waveform, parade, vectorscope and CIE chromaticity.
+Merged SOLBE 1.0.5. Saved edits of digital scans keep their white and black point corrections;
+a custom white or black level from before is replaced by the automatic one.
+
+SOLBE 1.0.5 — 2027-01-01
+
+Updated negative direct-scan inversion from a fixed 0.62 gamma to per-stock, per-scanner red, green, and blue gamma values derived from the slope of standard-developed gray read through each scanner's spectral bands using each stock's characteristic curves and dye data. Gray color shifts across brightness levels are reduced, and negative direct scans look different from 1.0.4 even with the same settings; reversal direct scans and paper prints keep the same default look.
+Added Scanner tab controls to adjust those gamma defaults with an R / B Gamma pad moving red vertically and blue horizontally, plus red, green, and blue sliders under Expert. For reversal stocks, the pad is shown but disabled. For direct scans, moved the Y / M color pad and sliders from the Print tab to the Scanner tab.
+Replaced the white-point and black-point correction toggles with white-level and black-level sliders where 0 applies no correction. For direct scans, the initial position is computed per photo to match the 1.0.4 default correction, and double-tapping resets to that initial position.
+Fixed a bug where turning Digital Scan on and then off left a scanner selected while printing; turning it off now resets to no scanner.
+Previously imported .aar files continue to work.
+
+SOLBE 1.0.4 — 2027-01-01
+
+Updated lens cards to show manufacturer on the top line, lens name and wide-open f-number in the middle, and sensor format with 35mm-equivalent focal length on the bottom (omitting the equivalent focal length for Full Frame).
+Updated aperture buttons to display the real lens f-number with the 35mm-equivalent value underneath the selected stop, for both custom lenses and the bundled Hasselblad HC lenses.
+Updated lens switching to select the aperture stop closest in 35mm-equivalent f-number measured in stops, fixing cases where an aperture missing from the new lens remained active with no button selected.
+Added optional brand, accent_color, and format fields to custom lens prescriptions; changing only these fields rebuilds .lenspack from cached rows without rebaking PSFs. Photo rendering is unchanged from 1.0.3 for the same settings.
+
+SOLBE 1.0.3 — 2026-12-31
+
+Added custom target lens support from JSON optical prescriptions. Bake .lenspack bundles with bake_hc_lenspacks.py, pack them into lenspacks*.aar on Windows or macOS with ios/Scripts/make_lens_archive.py, and import them alongside the bundled Hasselblad HC lenses.
+Added --aar output to the Depth Pro 2 Colab export scripts and on-device Core ML compilation on import, so Depth Pro 2 archives can be built and imported without a Mac.
+Fixed colab_export_h2048_2560_w8.py to run rewrite_h_fp16attn.py on each function before merging so weights stay shared across the 10 functions instead of duplicating into an ~8 GB package (Issue #4 by Deeprockz22). Each resolution now exports in a separate process to release memory, leftover .tmp_* directories are removed on the next run, and the merged package is checked for size and function names.
+Updated digital scanning for reversal stocks (Velvia, Provia, Ektachrome, Kodachrome) with a fixed per-scanner color correction fitted from Ektachrome 100 dye data and disabled per-photo auto balance. Negatives and paper prints are unchanged.
+Previously imported .aar files continue to work.
+
+SOLBE 1.0.2 — 2026-12-31
+
+Added Simplified Chinese localization for the UI and photo permission prompts, alongside English and Japanese (PR #2 by cr-zhichen).
+Photo processing is unchanged from 1.0.1. You can install over 1.0.1, and previously imported .aar files continue to work.
+
 SOLBE 1.0.1 — 2026-12-31
 
 Updated the app icon to vermilion (#FF6738) and mint bokeh circles on a navy background, and aligned iOS AccentColor to the same #FF6738 UI accent color.

@@ -206,10 +206,9 @@ extension MetalEngine {
             "\(params.settings.applyHanatos2025AdaptationWindow)",
             "\(params.settings.applyHanatos2025AdaptationSurface)",
             "\(params.io.inputGamutCompress)",
-            "\(params.scanner.blackCorrection)",
-            "\(params.scanner.whiteCorrection)",
-            "\(params.scanner.blackLevel)",
-            "\(params.scanner.whiteLevel)",
+            "\(params.scanner.autoLevels)",
+            String(describing: params.scanner.blackLevelShift),
+            String(describing: params.scanner.whiteLevelShift),
         ].joined(separator: "|")
 
         lock.lock()
@@ -318,10 +317,9 @@ extension MetalEngine {
                 params.print.info.stock,
                 "\(dataMin)",
                 "\(dataMax)",
-                "\(params.scanner.blackCorrection)",
-                "\(params.scanner.whiteCorrection)",
-                "\(params.scanner.blackLevel)",
-                "\(params.scanner.whiteLevel)",
+                "\(params.scanner.autoLevels)",
+                String(describing: params.scanner.blackLevelShift),
+                String(describing: params.scanner.whiteLevelShift),
                 "\(params.enlarger.yFilterShift)",
                 "\(params.enlarger.mFilterShift)",
                 "\(params.enlarger.yFilterNeutral)",
@@ -451,58 +449,6 @@ extension MetalEngine {
         cachedScannerMax = dataMax
         lock.unlock()
         return (tex, dataMin, dataMax)
-    }
-
-    internal func computeBWXYZParams(
-        params: RuntimePhotoParams,
-        cmyToLogXYZFn: (DoubleImage) -> DoubleImage,
-        logRawPrintBlack: DoubleImage?,
-        logRawPrintWhite: DoubleImage?
-    ) -> (apply: Bool, m: Double, q: Double) {
-        guard params.scanner.blackCorrection || params.scanner.whiteCorrection else {
-            return (false, 1.0, 0.0)
-        }
-        if params.io.scanFilm && params.film.isNegative {
-            return (false, 1.0, 0.0)
-        }
-
-        var yBlack = 0.0
-        var yWhite = 1.0
-        if params.io.scanFilm && params.film.isPositive {
-            let maxD = NanMath.nanMaxAxis0(params.film.data.densityCurves)
-            let cmyBlack = DoubleImage(width: 1, height: 1, channels: 3, data: [maxD.x, maxD.y, maxD.z])
-            let cmyWhite = DoubleImage(width: 1, height: 1, channels: 3, data: [0.0, 0.0, 0.0])
-            yBlack = pow(10.0, cmyToLogXYZFn(cmyBlack).data[1])
-            yWhite = pow(10.0, cmyToLogXYZFn(cmyWhite).data[1])
-        } else if !params.io.scanFilm && params.print.isNegative,
-                  let lrB = logRawPrintBlack, let lrW = logRawPrintWhite {
-            let cmyB = Develop.developSimple(
-                logRaw: lrB,
-                logExposure: params.print.data.logExposure,
-                densityCurves: params.print.data.densityCurves,
-                gammaFactor: 1.0
-            )
-            let cmyW = Develop.developSimple(
-                logRaw: lrW,
-                logExposure: params.print.data.logExposure,
-                densityCurves: params.print.data.densityCurves,
-                gammaFactor: 1.0
-            )
-            yBlack = pow(10.0, cmyToLogXYZFn(cmyB).data[1])
-            yWhite = pow(10.0, cmyToLogXYZFn(cmyW).data[1])
-        }
-
-        var wLevel = CCTF.decodeSRGB(params.scanner.whiteLevel)
-        var bLevel = CCTF.decodeSRGB(params.scanner.blackLevel)
-        if params.scanner.blackCorrection && !params.scanner.whiteCorrection {
-            wLevel = yWhite
-        }
-        if params.scanner.whiteCorrection && !params.scanner.blackCorrection {
-            bLevel = yBlack
-        }
-        let m = (wLevel - bLevel) / (yWhite - yBlack + 1e-10)
-        let q = bLevel - m * yBlack
-        return (true, m, q)
     }
 
     internal func getOrBuildCMaxTexture(algorithm: String, outputColorSpace: String) throws -> MTLTexture {

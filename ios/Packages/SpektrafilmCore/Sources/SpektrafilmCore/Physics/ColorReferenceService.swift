@@ -7,10 +7,7 @@ public final class ColorReferenceService {
     private let printProfile: Profile
     private let printRender: PrintRenderingParams
     private let scanFilm: Bool
-    private let blackCorrection: Bool
-    private let whiteCorrection: Bool
-    private let blackLevel: Double
-    private let whiteLevel: Double
+    private let scanner: ScannerParams
 
     private var yBlack: Double?
     private var yWhite: Double?
@@ -24,10 +21,7 @@ public final class ColorReferenceService {
         filmRender: FilmRenderingParams,
         printProfile: Profile,
         printRender: PrintRenderingParams,
-        blackCorrection: Bool,
-        whiteCorrection: Bool,
-        blackLevel: Double,
-        whiteLevel: Double,
+        scanner: ScannerParams,
         ioParams: IOParams
     ) {
         self.film = film
@@ -35,14 +29,10 @@ public final class ColorReferenceService {
         self.printProfile = printProfile
         self.printRender = printRender
         self.scanFilm = ioParams.scanFilm
-        self.blackCorrection = blackCorrection
-        self.whiteCorrection = whiteCorrection
-        self.blackLevel = CCTF.decodeSRGB(blackLevel)
-        self.whiteLevel = CCTF.decodeSRGB(whiteLevel)
+        self.scanner = scanner
     }
 
     private func updateCMYBlackWhiteReferences(inPrint: Bool) {
-        guard blackCorrection || whiteCorrection else { return }
         if scanFilm && film.info.type == "negative" { return }
         guard let cmyToLogXYZ else { return }
 
@@ -75,29 +65,20 @@ public final class ColorReferenceService {
         }
     }
 
+    // A cached enlarger LUT restores logRaw references without running exposure correction.
+    func printEndpoints() -> ScannerLevelEndpoints {
+        if yWhite == nil || yBlack == nil { updateCMYBlackWhiteReferences(inPrint: true) }
+        return ScannerLevelEndpoints(yWhite: yWhite ?? 1, yBlack: yBlack ?? 0)
+    }
+
     private func correctionParameters() -> (m: Double, q: Double, midgrayCorrected: Double) {
-        let yW = yWhite ?? 1.0
-        let yB = yBlack ?? 0.0
-        var wLevel = whiteLevel
-        var bLevel = blackLevel
-        if blackCorrection && !whiteCorrection {
-            wLevel = yW
-        }
-        if whiteCorrection && !blackCorrection {
-            bLevel = yB
-        }
-        var m = 1.0
-        var q = 0.0
-        if blackCorrection || whiteCorrection {
-            m = (wLevel - bLevel) / (yW - yB + 1e-10)
-            q = bLevel - m * yB
-        }
+        let (m, q) = scanner.levelTransform(yWhite: yWhite ?? 1, yBlack: yBlack ?? 0)
         let midgrayCorrected = (0.184 - q) / m
         return (m, q, midgrayCorrected)
     }
 
     public func blackWhiteFilmingExposureCorrection() -> Double {
-        guard blackCorrection || whiteCorrection else { return 1.0 }
+        guard scanner.hasLevelCorrection else { return 1.0 }
         guard film.info.type != "negative" else { return 1.0 }
         if scanFilm && film.info.type == "positive" {
             let densityMidgray = -log10(0.184)
@@ -117,7 +98,7 @@ public final class ColorReferenceService {
     }
 
     public func blackWhitePrintingExposureCorrection() -> Double {
-        guard blackCorrection || whiteCorrection else { return 1.0 }
+        guard scanner.hasLevelCorrection else { return 1.0 }
         if printProfile.info.type == "negative" {
             let densityMidgray = -log10(0.184)
             updateCMYBlackWhiteReferences(inPrint: true)
@@ -134,7 +115,7 @@ public final class ColorReferenceService {
     }
 
     public func blackWhiteXYZCorrection(_ xyz: DoubleImage) -> DoubleImage {
-        guard blackCorrection || whiteCorrection else { return xyz }
+        guard scanner.hasLevelCorrection else { return xyz }
         if scanFilm && film.info.type == "negative" { return xyz }
         let (m, q, _) = correctionParameters()
         var out = xyz.data

@@ -141,6 +141,11 @@ internal struct DyeCloudGrainParamsGPU {
     var seedSalt: UInt32
 }
 
+internal struct DyeCloudGridGPU {
+    var origin: SIMD2<Int32>
+    var size: SIMD2<UInt32>
+}
+
 internal struct DyeCloudGaussPostDirParamsGPU {
     var capLo: SIMD3<Float>
     var capWidth: SIMD3<Float>

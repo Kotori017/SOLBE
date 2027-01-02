@@ -1,6 +1,8 @@
 import Foundation
 import SpektrafilmCore
+#if canImport(UIKit)
 import UIKit
+#endif
 
 enum LensEmulationError: Error, LocalizedError {
     case metalUnavailable

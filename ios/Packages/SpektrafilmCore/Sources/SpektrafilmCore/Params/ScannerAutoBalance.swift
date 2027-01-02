@@ -145,9 +145,7 @@ public enum ScannerAutoBalance {
         return out
     }
 
-    /// Computes the post-tone-curve affine luminance map `y' = scaleM * y + offsetQ` for scanner
-    /// Black Point / White Point level correction (`blackCorrection`, `whiteCorrection`, `blackLevel`,
-    /// `whiteLevel`) strictly after LATD auto-balance and the output S-curve, mirroring the Print path.
+    /// Map luminance after LATD auto-balance and the output S-curve.
     public static func applyBlackWhiteLevels(
         balanceGain: SIMD3<Double>,
         balanceOffset: SIMD3<Double>,
@@ -161,10 +159,7 @@ public enum ScannerAutoBalance {
         toneGamma: Double = 0.0,
         toneDMax: Double = 2.20,
         toneStrength: Double = 0.0
-    ) -> (scaleM: Double, offsetQ: Double) {
-        guard scanner.blackCorrection || scanner.whiteCorrection else {
-            return (1.0, 0.0)
-        }
+    ) -> (scaleM: Double, offsetQ: Double, endpoints: ScannerLevelEndpoints) {
         let lumaW = SIMD3<Double>(0.2126, 0.7152, 0.0722)
         let dBlackBand = isPositive ? filmMaxBandDensity : filmBaseBandDensity
         let tBlack = SIMD3<Double>(
@@ -231,17 +226,8 @@ public enum ScannerAutoBalance {
             yWhite = max(min(yMax, 1.0), yBlack + 0.1)
         }
 
-        var wLevel = CCTF.decodeSRGB(scanner.whiteLevel)
-        var bLevel = CCTF.decodeSRGB(scanner.blackLevel)
-        if scanner.blackCorrection && !scanner.whiteCorrection {
-            wLevel = yWhite
-        }
-        if scanner.whiteCorrection && !scanner.blackCorrection {
-            bLevel = yBlack
-        }
-        let m = (wLevel - bLevel) / (yWhite - yBlack + 1e-10)
-        let q = bLevel - m * yBlack
-        return (m, q)
+        let (m, q) = scanner.levelTransform(yWhite: yWhite, yBlack: yBlack)
+        return (m, q, ScannerLevelEndpoints(yWhite: yWhite, yBlack: yBlack))
     }
 
     /// Apply after LATD. Positive film uses T = 10^(-D), so a positive key subtracts density.
@@ -264,8 +250,7 @@ public enum ScannerAutoBalance {
         )
     }
 
-    /// Computes unbalanced linear positive RGB anchored at 18.4% midgray (`0.184`) from linear transmittance `T`
-    /// and the scanner's physical midgray reference density `baseDensity = -log10(T_midgray)` (shared with Metal kernel).
+    /// Slides use absolute band transmission. Only negatives use a midgray reference.
     public static func transmittanceToUnbalancedLinear(
         _ T: SIMD3<Double>,
         baseDensity: SIMD3<Double>,
@@ -273,20 +258,20 @@ public enum ScannerAutoBalance {
         invGamma: SIMD3<Double>,
         isPositive: Bool
     ) -> SIMD3<Double> {
-        let tSafe = SIMD3<Double>(max(T.x, 1e-5), max(T.y, 1e-5), max(T.z, 1e-5))
         if isPositive {
-            let tRef = SIMD3<Double>(
-                max(pow(10.0, -baseDensity.x), 1e-5),
-                max(pow(10.0, -baseDensity.y), 1e-5),
-                max(pow(10.0, -baseDensity.z), 1e-5)
-            )
-            let posLin = SIMD3<Double>(
-                tSafe.x * (0.184 / tRef.x),
-                tSafe.y * (0.184 / tRef.y),
-                tSafe.z * (0.184 / tRef.z)
-            )
-            return SIMD3<Double>(min(max(posLin.x, 0.0), 16.0), min(max(posLin.y, 0.0), 16.0), min(max(posLin.z, 0.0), 16.0))
+            let r = max(T.x, 0), g = max(T.y, 0), b = max(T.z, 0)
+            let m = spec.slideRows
+            var rgb = m[0] * r + m[1] * g + m[2] * b
+            // The roots are separate constants because Xcode 26 cannot type-check them inside the sums.
+            let rg: Double = sqrt(r*g), gb: Double = sqrt(g*b), rb: Double = sqrt(r*b)
+            rgb += m[3] * rg + m[4] * gb + m[5] * rb
+            let rgg: Double = cbrt(r*g*g), gbb: Double = cbrt(g*b*b), rbb: Double = cbrt(r*b*b)
+            rgb += m[6] * rgg + m[7] * gbb + m[8] * rbb
+            let grr: Double = cbrt(g*r*r), bgg: Double = cbrt(b*g*g), brr: Double = cbrt(b*r*r)
+            rgb += m[9] * grr + m[10] * bgg + m[11] * brr
+            return rgb + m[12] * cbrt(r*g*b)
         }
+        let tSafe = SIMD3<Double>(max(T.x, 1e-5), max(T.y, 1e-5), max(T.z, 1e-5))
         let d = SIMD3<Double>(-log10(tSafe.x), -log10(tSafe.y), -log10(tSafe.z)) - baseDensity
         let logE = unmixedDensity(d, spec: spec) * invGamma
         return SIMD3<Double>(

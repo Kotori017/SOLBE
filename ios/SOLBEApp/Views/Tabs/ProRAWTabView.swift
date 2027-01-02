@@ -20,7 +20,7 @@ struct ProRAWTabView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        ControlColumns {
             DarkroomSection(title: "RAW Decoding", showTopDivider: false) {
                 HStack(spacing: 8) {
                     Circle()
@@ -43,12 +43,17 @@ struct ProRAWTabView: View {
                             )
                     }
                 }
+                .paletteRow(28)
                 if !isRAWActive && viewModel.originalUIImage != nil {
                     Text("Exposure is available. White balance, saturation and vibrance require RAW.")
                         .font(DarkroomFont.note)
                         .foregroundStyle(DarkroomTheme.textSecondary)
                 }
             }
+
+            #if os(macOS)
+            sensorSection
+            #endif
 
             DarkroomSection(
                 title: "Tone & White Balance",
@@ -127,7 +132,7 @@ struct ProRAWTabView: View {
                     }
 
                     Group {
-                        VStack(alignment: .leading, spacing: 4) {
+                        ControlRows(spacing: 4) {
                             DarkroomSlider(
                                 title: "Local Tone Map",
                                 value: $viewModel.activeProRAWParams.localToneMapAmount,
@@ -141,6 +146,7 @@ struct ProRAWTabView: View {
                                 Text("This RAW file has no supported local tone map.")
                                     .font(DarkroomFont.note)
                                     .foregroundStyle(DarkroomTheme.textMuted)
+                                    .paletteRow(PaletteMetrics.line)
                             }
                         }
                         DarkroomSlider(
@@ -173,28 +179,35 @@ struct ProRAWTabView: View {
                 }
             }
 
-            DarkroomSection(
-                title: "Sensor & Gamut",
-                systemImage: "waveform.path.ecg",
-                isModified: viewModel.isProRAWSensorModified,
-                onReset: { viewModel.resetProRAWSensorSection() },
-                isCollapsed: $isSensorCollapsed
-            ) {
-                DarkroomToggle(
-                    title: "Gamut Mapping",
-                    isOn: $viewModel.activeProRAWParams.isGamutMappingEnabled
-                )
-
-                DarkroomSlider(
-                    title: "Noise Reduction",
-                    value: $viewModel.proRAWParams.noiseReduction,
-                    range: 0.0...1.0,
-                    defaultValue: 0.0
-                )
-            }
-            .disabled(!isRAWActive)
-            .opacity(isRAWActive ? 1.0 : 0.45)
+            #if os(iOS)
+            sensorSection
+            #endif
         }
+    }
+
+    private var sensorSection: some View {
+        DarkroomSection(
+            title: "Sensor & Gamut",
+            systemImage: "waveform.path.ecg",
+            isModified: viewModel.isProRAWSensorModified,
+            onReset: { viewModel.resetProRAWSensorSection() },
+            isCollapsed: $isSensorCollapsed,
+            stacks: true
+        ) {
+            DarkroomToggle(
+                title: "Gamut Mapping",
+                isOn: $viewModel.activeProRAWParams.isGamutMappingEnabled
+            )
+
+            DarkroomSlider(
+                title: "Noise Reduction",
+                value: $viewModel.proRAWParams.noiseReduction,
+                range: 0.0...1.0,
+                defaultValue: 0.0
+            )
+        }
+        .disabled(!isRAWActive)
+        .opacity(isRAWActive ? 1.0 : 0.45)
     }
 
     private var statusColor: Color {

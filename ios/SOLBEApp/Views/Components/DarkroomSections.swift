@@ -1,4 +1,7 @@
 import Foundation
+#if os(macOS)
+import SOLBELibrary
+#endif
 import SwiftUI
 
 /// Architectural hairline-separated section (zero card boxes, zero decorative header icons).
@@ -14,12 +17,97 @@ struct DarkroomSection<Content: View>: View {
     var showTopDivider: Bool = true
     /// When set, the title row becomes a disclosure toggle that folds the content away.
     var isCollapsed: Binding<Bool>? = nil
+    /// In the palette: goes below the section before it when there is room.
+    var stacks = false
     @ViewBuilder let content: () -> Content
 
     @Environment(\.controlScroll) private var controlScroll
+    @Environment(\.paletteColumns) private var paletteColumns
+    @Environment(\.paletteSize) private var paletteSize
     @State private var headerID = UUID()
+    @State private var showsExpert = false
+    #if os(macOS)
+    @Environment(PalettePager.self) private var pager: PalettePager?
+    #endif
 
     var body: some View {
+        #if os(macOS)
+        if paletteColumns { palette } else { list }
+        #else
+        list
+        #endif
+    }
+
+    #if os(macOS)
+    /// One column for every four sliders. Nothing folds, as what does not fit goes to another page.
+    private var palette: some View {
+        Group(subviews: content()) { all in
+            let hasExpert = all.contains { $0.containerValues.isExpertRow }
+            let rows = all.filter { showsExpert || pager?.opensExpert == true || !$0.containerValues.isExpertRow }
+            let heights = rows.map(\.containerValues.rowHeight)
+            let parts = PalettePaging.split(heights, capacity: paletteSize.height - PaletteMetrics.header)
+            ForEach(parts, id: \.lowerBound) { part in
+                let isFirst = part.lowerBound == 0
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 10) {
+                        if isFirst { paletteHeader(hasExpert: hasExpert) }
+                    }
+                    .frame(height: PaletteMetrics.header, alignment: .top)
+                    ForEach(rows[part]) { row in
+                        row
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .frame(minHeight: row.containerValues.rowHeight, alignment: .top)
+                    }
+                }
+                .containerValue(\.block, PalettePaging.Block(
+                    height: PaletteMetrics.header + heights[part].reduce(0, +),
+                    span: rows[part].map(\.containerValues.rowSpan).max() ?? 1,
+                    startsSection: isFirst, stacks: isFirst && stacks
+                ))
+            }
+        }
+    }
+
+    @ViewBuilder private func paletteHeader(hasExpert: Bool) -> some View {
+        Text(title)
+            .font(DarkroomFont.section)
+            .textCase(.uppercase)
+            .tracking(1.1)
+            .lineLimit(1)
+            .foregroundStyle(DarkroomTheme.textSecondary)
+        Spacer(minLength: 0)
+        if isModified, let onReset {
+            Button {
+                DarkroomHaptics.detent()
+                withAnimation(.easeOut(duration: 0.15)) { onReset() }
+            } label: {
+                Image(systemName: "arrow.counterclockwise").contentShape(Rectangle())
+            }
+            .foregroundStyle(DarkroomTheme.accent)
+            .help("Reset")
+            .accessibilityLabel("Reset")
+            .buttonStyle(.plain)
+        }
+        if hasExpert {
+            Button {
+                DarkroomHaptics.tick()
+                showsExpert.toggle()
+            } label: {
+                HStack(spacing: 4) {
+                    Text("Expert").textCase(.uppercase)
+                    Image(systemName: showsExpert ? "minus" : "plus").font(.system(size: 8, weight: .semibold))
+                }
+                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                .contentShape(Rectangle())
+            }
+            .foregroundStyle(showsExpert ? DarkroomTheme.accent : DarkroomTheme.textSecondary)
+            .buttonStyle(.plain)
+        }
+    }
+    #endif
+
+    private var list: some View {
         VStack(alignment: .leading, spacing: 11) {
             if showTopDivider {
                 Rectangle()
@@ -96,13 +184,29 @@ struct DarkroomSection<Content: View>: View {
 
 /// Minimal collapsible drawer for deep physical parameters.
 struct ExpertDisclosure<Content: View>: View {
+    /// In the palette: how many of the first rows are always visible.
+    var paletteShows = 0
     @State private var isExpanded = false
     @ViewBuilder let content: () -> Content
 
     @Environment(\.controlScroll) private var controlScroll
+    @Environment(\.paletteColumns) private var paletteColumns
     @State private var headerID = UUID()
 
     var body: some View {
+        if paletteColumns {
+            // The section's title row holds the button.
+            Group(subviews: content()) { rows in
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                    row.containerValue(\.isExpertRow, index >= paletteShows)
+                }
+            }
+        } else {
+            list
+        }
+    }
+
+    private var list: some View {
         VStack(alignment: .leading, spacing: 10) {
             Button {
                 DarkroomHaptics.tick()

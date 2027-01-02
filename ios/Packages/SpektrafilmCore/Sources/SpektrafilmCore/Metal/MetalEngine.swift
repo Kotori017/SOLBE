@@ -11,6 +11,8 @@ public final class MetalEngine: @unchecked Sendable {
     public let library: MTLLibrary
 
     internal let lock = NSLock()
+    /// See `CommandBatch.betweenPasses`. Set before the first use only.
+    internal var betweenPasses: (() throws -> Void)?
     internal var pipelines: [String: MTLComputePipelineState] = [:]
 
     // Cached LUTs for interactive preview responsiveness
@@ -30,6 +32,17 @@ public final class MetalEngine: @unchecked Sendable {
     internal var cachedScannerTexture: MTLTexture?
     internal var cachedScannerMin = SIMD3<Double>.zero
     internal var cachedScannerMax = SIMD3<Double>.one
+
+    internal var developedFilms: [DevelopedFilm] = []
+
+    /// Places every dye cloud once instead of once per pixel it touches. Much faster, for up to
+    /// `cloudBufferBytes` more memory while the grain is added, so only the Mac uses it.
+    #if os(macOS)
+    internal var placesCloudsOnce = true
+    #else
+    internal var placesCloudsOnce = false
+    #endif
+    internal static let cloudBufferBytes = 256 << 20
 
     internal var cachedCMaxKey: String?
     internal var cachedCMaxTexture: MTLTexture?
@@ -100,6 +113,7 @@ public final class MetalEngine: @unchecked Sendable {
         cachedLogRawPrintWhite = nil
         cachedScannerKey = nil
         cachedScannerTexture = nil
+        developedFilms = []
         cachedCMaxKey = nil
         cachedCMaxTexture = nil
     }
@@ -129,6 +143,7 @@ public final class MetalEngine: @unchecked Sendable {
         image: ImageBuffer,
         params: RuntimePhotoParams,
         grainSeedSalt: UInt32 = 0,
+        filmInputID: String? = nil,
         checkCancellation: (() throws -> Void)? = nil,
         stageHandler: ((FilmSimulationStage) -> Void)? = nil
     ) throws -> SimulationResult {
@@ -147,6 +162,7 @@ public final class MetalEngine: @unchecked Sendable {
             outputToTexture: false,
             params: params,
             grainSeedSalt: grainSeedSalt,
+            filmInputID: filmInputID,
             checkCancellation: checkCancellation,
             stageHandler: stageHandler
         )
@@ -155,7 +171,8 @@ public final class MetalEngine: @unchecked Sendable {
             timings: res.timings,
             totalElapsedTime: res.elapsed,
             backendName: "Metal GPU",
-            autoExposureEV: res.autoExposureEV
+            autoExposureEV: res.autoExposureEV,
+            levelEndpoints: res.levelEndpoints
         )
     }
 
@@ -167,11 +184,11 @@ public final class MetalEngine: @unchecked Sendable {
         grainSeedSalt: UInt32 = 0,
         checkCancellation: (() throws -> Void)? = nil,
         stageHandler: ((FilmSimulationStage) -> Void)? = nil
-    ) throws -> (texture: MTLTexture, timings: [String: Double], totalElapsedTime: Double) {
+    ) throws -> (texture: MTLTexture, timings: [String: Double], totalElapsedTime: Double, levelEndpoints: ScannerLevelEndpoints?) {
         let w = inputTexture.width
         let h = inputTexture.height
         guard w > 0, h > 0 else {
-            return (inputTexture, [:], 0.0)
+            return (inputTexture, [:], 0.0, nil)
         }
         let res = try executeSimulation(
             input: .texture(inputTexture),
@@ -181,7 +198,7 @@ public final class MetalEngine: @unchecked Sendable {
             checkCancellation: checkCancellation,
             stageHandler: stageHandler
         )
-        return (res.texture!, res.timings, res.elapsed)
+        return (res.texture!, res.timings, res.elapsed, res.levelEndpoints)
     }
 
     private enum SimulationInputSource {
@@ -208,9 +225,10 @@ public final class MetalEngine: @unchecked Sendable {
         outputToTexture: Bool,
         params: RuntimePhotoParams,
         grainSeedSalt: UInt32,
+        filmInputID: String? = nil,
         checkCancellation: (() throws -> Void)?,
         stageHandler: ((FilmSimulationStage) -> Void)?
-    ) throws -> (buffer: ImageBuffer?, texture: MTLTexture?, timings: [String: Double], elapsed: Double, autoExposureEV: Double?) {
+    ) throws -> (buffer: ImageBuffer?, texture: MTLTexture?, timings: [String: Double], elapsed: Double, autoExposureEV: Double?, levelEndpoints: ScannerLevelEndpoints?) {
         let totalStart = CFAbsoluteTimeGetCurrent()
         var timings: [String: Double] = [:]
 
@@ -253,10 +271,7 @@ public final class MetalEngine: @unchecked Sendable {
             filmRender: params.filmRender,
             printProfile: params.print,
             printRender: params.printRender,
-            blackCorrection: params.scanner.blackCorrection,
-            whiteCorrection: params.scanner.whiteCorrection,
-            blackLevel: params.scanner.blackLevel,
-            whiteLevel: params.scanner.whiteLevel,
+            scanner: params.scanner,
             ioParams: params.io
         )
 
@@ -344,7 +359,7 @@ public final class MetalEngine: @unchecked Sendable {
         let algo = params.io.outputGamutCompress.algorithm
         let gpuSupportedGamut = (algo == "off" || algo == "aces_rgc" || algo == "oklch" || algo == "oklrab" || algo == "jzazbz" || algo == "cam16ucs")
         let isDigitalScan = params.io.scanFilm
-        let digitalScanMidgraySpectralDensity: [Double]? = isDigitalScan
+        let digitalScanMidgraySpectralDensity: [Double]? = isDigitalScan && !params.film.isPositive
             ? simpleRGBToDensitySpectral(
                 DoubleImage(width: 1, height: 1, channels: 3, data: [0.184, 0.184, 0.184]),
                 params: params,
@@ -353,6 +368,16 @@ public final class MetalEngine: @unchecked Sendable {
             )
             : nil
         let bakeRGBInScannerLUT = !isDigitalScan && !hasGlare && !gpuSupportedGamut
+
+        // Digital endpoints are integrated in the scanner bands in runScanning.
+        var levelEndpoints: ScannerLevelEndpoints?
+        var bwParams = (apply: false, m: 1.0, q: 0.0)
+        if !isDigitalScan {
+            let ends = colorRefService.printEndpoints()
+            levelEndpoints = ends
+            let (m, q) = params.scanner.levelTransform(yWhite: ends.yWhite, yBlack: ends.yBlack)
+            bwParams = (params.scanner.hasLevelCorrection, m, q)
+        }
 
         let scannerLUTInfo = try getOrBuildScannerLUTTexture(
             params: params,
@@ -375,15 +400,6 @@ public final class MetalEngine: @unchecked Sendable {
             )
         }
 
-        // Digital endpoints are integrated in the scanner bands in runScanning.
-        let bwParams = isDigitalScan
-            ? (apply: false, m: 1.0, q: 0.0)
-            : computeBWXYZParams(
-                params: params,
-                cmyToLogXYZFn: cmyToLogXYZFn,
-                logRawPrintBlack: colorRefService.logRawPrintBlack,
-                logRawPrintWhite: colorRefService.logRawPrintWhite
-            )
         timings["lut_setup"] = CFAbsoluteTimeGetCurrent() - tLUT
 
         try checkCancellation?()
@@ -394,6 +410,7 @@ public final class MetalEngine: @unchecked Sendable {
         var resultTexture: MTLTexture?
         try autoreleasepool {
             let batch = CommandBatch(commandQueue: commandQueue)
+            batch.betweenPasses = betweenPasses
             if let stageHandler {
                 batch.onStage = { batch, stage in
                     if !params.settings.previewMode {
@@ -413,63 +430,78 @@ public final class MetalEngine: @unchecked Sendable {
             var texA: MTLTexture? = try makeTexture2D(width: w, height: h, format: workingFormat)
             var texB: MTLTexture? = try makeTexture2D(width: w, height: h, format: workingFormat)
 
-            switch input {
-            case .buffer(let img):
-                try uploadRGBBuffer(img.data, to: texA!, width: w, height: h, batch: batch)
-                if isLargeImage {
-                    // Free the full-size upload staging copy before the spatial passes allocate scratch textures.
-                    try batch.flush()
+            let filmKey = filmInputID.map {
+                DevelopedFilm.Key(inputID: $0, width: w, height: h, params: params.filmingPart,
+                                  autoExposureScale: autoExposureScale, filmingCorrection: bwFilmingCorrection,
+                                  grainSeedSalt: grainSeedSalt)
+            }
+            var newFilm: DevelopedFilm?
+            if let filmKey, let film = developedFilm(for: filmKey) {
+                try copyTexture(src: film, dst: texA!, batch: batch)
+            } else {
+                switch input {
+                case .buffer(let img):
+                    try uploadRGBBuffer(img.data, to: texA!, width: w, height: h, batch: batch)
+                    if isLargeImage {
+                        // Free the full-size upload staging copy before the spatial passes allocate scratch textures.
+                        try batch.flush()
+                    }
+                case .texture(let srcTex):
+                    try copyTexture(src: srcTex, dst: texA!, batch: batch)
                 }
-            case .texture(let srcTex):
-                try copyTexture(src: srcTex, dst: texA!, batch: batch)
-            }
 
-            // MARK: Filming Expose
-            try checkCancellation?()
-            stageHandler?(.exposingFilm)
-            let tFilmExpose = CFAbsoluteTimeGetCurrent()
-            try runFilmingExpose(
-                texA: &texA!,
-                texB: &texB!,
-                params: params,
-                effectiveSensitivity: effectiveSensitivity,
-                tcLUTTex: tcLUTTex,
-                autoExposureScale: autoExposureScale,
-                bwFilmingCorrection: bwFilmingCorrection,
-                pixelSizeUM: pixelSizeUM,
-                width: w,
-                height: h,
-                format: workingFormat,
-                batch: batch,
-                pool: pool
-            )
-            if isLargeImage {
-                try batch.flush()
-                pool.releaseAll()
-            }
-            timings["filming.expose"] = CFAbsoluteTimeGetCurrent() - tFilmExpose
+                // MARK: Filming Expose
+                try checkCancellation?()
+                stageHandler?(.exposingFilm)
+                let tFilmExpose = CFAbsoluteTimeGetCurrent()
+                try runFilmingExpose(
+                    texA: &texA!,
+                    texB: &texB!,
+                    params: params,
+                    effectiveSensitivity: effectiveSensitivity,
+                    tcLUTTex: tcLUTTex,
+                    autoExposureScale: autoExposureScale,
+                    bwFilmingCorrection: bwFilmingCorrection,
+                    pixelSizeUM: pixelSizeUM,
+                    width: w,
+                    height: h,
+                    format: workingFormat,
+                    batch: batch,
+                    pool: pool
+                )
+                if isLargeImage {
+                    try batch.flush()
+                    pool.releaseAll()
+                }
+                timings["filming.expose"] = CFAbsoluteTimeGetCurrent() - tFilmExpose
 
-            // MARK: Filming Develop
-            try checkCancellation?()
-            try batch.begin(.developingFilm)
-            let tFilmDev = CFAbsoluteTimeGetCurrent()
-            try runFilmingDevelop(
-                texA: &texA!,
-                texB: &texB!,
-                params: params,
-                pixelSizeUM: pixelSizeUM,
-                grainSeedSalt: grainSeedSalt,
-                width: w,
-                height: h,
-                format: workingFormat,
-                batch: batch,
-                pool: pool
-            )
-            if isLargeImage {
-                try batch.flush()
-                pool.releaseAll()
+                // MARK: Filming Develop
+                try checkCancellation?()
+                try batch.begin(.developingFilm)
+                let tFilmDev = CFAbsoluteTimeGetCurrent()
+                try runFilmingDevelop(
+                    texA: &texA!,
+                    texB: &texB!,
+                    params: params,
+                    pixelSizeUM: pixelSizeUM,
+                    grainSeedSalt: grainSeedSalt,
+                    width: w,
+                    height: h,
+                    format: workingFormat,
+                    batch: batch,
+                    pool: pool
+                )
+                if isLargeImage {
+                    try batch.flush()
+                    pool.releaseAll()
+                }
+                timings["filming.develop"] = CFAbsoluteTimeGetCurrent() - tFilmDev
+                if let filmKey {
+                    let kept = try makeTexture2D(width: w, height: h, format: workingFormat)
+                    try copyTexture(src: texA!, dst: kept, batch: batch)
+                    newFilm = DevelopedFilm(key: filmKey, texture: kept)
+                }
             }
-            timings["filming.develop"] = CFAbsoluteTimeGetCurrent() - tFilmDev
 
             // MARK: Printing (unless scanFilm)
             if !params.io.scanFilm, let eLUT = enlargerLUTInfo {
@@ -521,6 +553,7 @@ public final class MetalEngine: @unchecked Sendable {
                 bakeRGBInScannerLUT: bakeRGBInScannerLUT,
                 hasGlare: hasGlare,
                 bwParams: bwParams,
+                levelEndpoints: &levelEndpoints,
                 illuminantXYZ: illuminantXYZ,
                 illuminantXY: illuminantXY,
                 cMaxTex: cMaxTex,
@@ -566,10 +599,12 @@ public final class MetalEngine: @unchecked Sendable {
                 }
                 resultBuffer = ImageBuffer(width: w, height: h, channels: 3, data: outputFloats)
             }
+            // Only now is the kept texture known to be complete.
+            if let newFilm { keepDevelopedFilm(newFilm) }
         }
 
         let totalElapsed = CFAbsoluteTimeGetCurrent() - totalStart
-        return (resultBuffer, resultTexture, timings, totalElapsed, autoExposureEV)
+        return (resultBuffer, resultTexture, timings, totalElapsed, autoExposureEV, levelEndpoints)
     }
 
 }

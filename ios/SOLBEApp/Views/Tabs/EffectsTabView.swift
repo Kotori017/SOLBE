@@ -12,7 +12,7 @@ struct EffectsTabView: View {
     ]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        ControlColumns {
             diffusionFilterSection
             grainSection
             halationSection
@@ -28,7 +28,7 @@ struct EffectsTabView: View {
         ) {
             DarkroomToggle(title: "Enable Grain", isOn: $viewModel.params.filmRender.grain.active)
             if viewModel.params.filmRender.grain.active {
-                ExpertDisclosure {
+                ExpertDisclosure(paletteShows: 2) {
                     DarkroomSlider(
                         title: "Particle Area (µm²)",
                         value: $viewModel.params.filmRender.grain.agxParticleAreaUM2,
@@ -51,7 +51,7 @@ struct EffectsTabView: View {
         ) {
             DarkroomToggle(title: "Enable Halation", isOn: $viewModel.params.filmRender.halation.active)
             if viewModel.params.filmRender.halation.active {
-                ExpertDisclosure {
+                ExpertDisclosure(paletteShows: 4) {
                     DarkroomSlider(
                         title: "Halation Amount",
                         value: $viewModel.params.filmRender.halation.halationAmount,
@@ -97,6 +97,7 @@ struct EffectsTabView: View {
                         Text("Halation highlight boost is disabled for RAW photos.")
                             .font(DarkroomFont.note)
                             .foregroundStyle(DarkroomTheme.textMuted)
+                            .paletteRow(PaletteMetrics.line)
                     }
                     DarkroomSlider(
                         title: "Highlight Protect (EV)",
@@ -170,7 +171,7 @@ struct EffectsTabView: View {
         ) {
             DarkroomToggle(title: "Enable DIR Couplers", isOn: $viewModel.params.filmRender.dirCouplers.active)
             if viewModel.params.filmRender.dirCouplers.active {
-                ExpertDisclosure {
+                ExpertDisclosure(paletteShows: 4) {
                     DarkroomSlider(
                         title: "Coupler Amount",
                         value: $viewModel.params.filmRender.dirCouplers.amount,
@@ -241,7 +242,7 @@ struct EffectsTabView: View {
                 viewModel.params.camera.diffusionFilter = updated
             }
             if filter.active {
-                ExpertDisclosure {
+                ExpertDisclosure(paletteShows: 1) {
                     DarkroomSlider(
                         title: "Filter Strength",
                         value: $viewModel.params.camera.diffusionFilter.strength,

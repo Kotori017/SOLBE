@@ -1,10 +1,16 @@
 import CoreGraphics
 import Foundation
+import SpektrafilmCore
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#else
+import AppKit
+#endif
 
 // MARK: - Print layer gamma
 
+#if canImport(UIKit)
 private struct PadHoldGesture: UIGestureRecognizerRepresentable {
     let began: () -> Void
     let moved: (CGSize) -> Void
@@ -40,6 +46,15 @@ private struct PadHoldGesture: UIGestureRecognizerRepresentable {
         default:
             break
         }
+    }
+}
+
+private extension View {
+    /// `moved` receives the distance from where the drag began.
+    func padGesture(began: @escaping () -> Void, moved: @escaping (CGSize) -> Void,
+                    ended: @escaping () -> Void, reset: @escaping () -> Void) -> some View {
+        gesture(PadHoldGesture(began: began, moved: moved, ended: ended))
+            .simultaneousGesture(TapGesture(count: 2).onEnded(reset))
     }
 }
 
@@ -83,33 +98,83 @@ private struct PadMarker: View {
     }
 }
 
-struct PrintGammaPadView: View {
-    @Binding var fast: Double
-    @Binding var slow: Double
+#endif
+
+/// A value below a wheel of the Mac app.
+struct WheelNumber {
+    let label: String
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    var format = "%.2f"
+}
+
+/// Two gamma factors on one pad. Both are neutral at 1, the pad centre.
+struct GammaPadView: View {
+    /// Converts a factor to and from a pad position in 0...1.
+    struct Scale {
+        let position: (Double) -> CGFloat
+        let factor: (CGFloat) -> Double
+
+        static let paper = Scale(
+            position: { 0.5 + ($0 - 1) / ($0 < 1 ? 1.2 : 2) },
+            factor: { 1 + ($0 - 0.5) * ($0 < 0.5 ? 1.2 : 2) }
+        )
+        /// Logarithmic, reaching 1/1.5 and 1.5 at the edges.
+        static let negative = Scale(
+            position: { 0.5 + log($0) / (2 * log(1.5)) },
+            factor: { pow(1.5, 2 * Double($0) - 1) }
+        )
+    }
+
+    let title: LocalizedStringKey
+    @Binding var vertical: Double
+    @Binding var horizontal: Double
+    let verticalLabel: String
+    let horizontalLabel: String
+    let readout: String
+    let scale: Scale
     let logExposure: [Double]
     let densityCurves: [[Double]]
+    /// The values below the Mac's wheel, which can be typed in.
+    var numbers: [WheelNumber] = []
     let onEditing: (Bool) -> Void
-    @State private var startValues: (fast: Double, slow: Double)?
+    @State private var startValues: (vertical: Double, horizontal: Double)?
     private var dragging: Bool { startValues != nil }
 
-    private func position(_ gamma: Double) -> CGFloat {
-        0.5 + (gamma - 1) / (gamma < 1 ? 1.2 : 2)
+    private func position(_ factor: Double) -> CGFloat {
+        min(max(scale.position(factor), 0), 1)
     }
 
-    private func gamma(_ position: CGFloat) -> Double {
-        let offset = min(max(position, 0), 1) - 0.5
-        return 1 + offset * (offset < 0 ? 1.2 : 2)
+    private func factor(_ position: CGFloat) -> Double {
+        scale.factor(min(max(position, 0), 1))
     }
 
+    #if os(macOS)
+    var body: some View {
+        ControlWheel(
+            title: title, verticalLabel: verticalLabel, horizontalLabel: horizontalLabel,
+            pair: CGPoint(x: 2 * position(horizontal) - 1, y: 2 * position(vertical) - 1),
+            isModified: vertical != 1 || horizontal != 1, numbers: numbers,
+            onMove: { pair in
+                horizontal = factor((pair.x + 1) / 2)
+                vertical = factor((pair.y + 1) / 2)
+            },
+            onEditing: onEditing,
+            onReset: { (vertical, horizontal) = (1, 1) }
+        ) {
+            DensityTraces(exposure: logExposure, density: densityCurves, samples: 161).opacity(0.7)
+        }
+    }
+    #else
     var body: some View {
         VStack(spacing: 6) {
             HStack(spacing: 4) {
-                Text("GAMMA")
+                Text(title)
                     .tracking(0.8)
                     .fontWeight(.semibold)
                 Spacer(minLength: 0)
-                Text(verbatim: String(format: "F %.2f  S %.2f", fast, slow))
-                    .foregroundStyle(fast == 1 && slow == 1 ? DarkroomTheme.textSecondary : DarkroomTheme.accent)
+                Text(verbatim: readout)
+                    .foregroundStyle(vertical == 1 && horizontal == 1 ? DarkroomTheme.textSecondary : DarkroomTheme.accent)
             }
             .font(.system(size: 9.5, design: .monospaced))
             .foregroundStyle(DarkroomTheme.textSecondary)
@@ -132,29 +197,29 @@ struct PrintGammaPadView: View {
                     }
                     DensityTraces(exposure: logExposure, density: densityCurves, samples: 161)
                         .padding(10)
-                    PadMarker(vertical: "F", horizontal: "S",
-                              point: CGPoint(x: 10 + w * position(slow), y: 10 + h * (1 - position(fast))),
+                    PadMarker(vertical: verticalLabel, horizontal: horizontalLabel,
+                              point: CGPoint(x: 10 + w * position(horizontal), y: 10 + h * (1 - position(vertical))),
                               dragging: dragging)
                 }
                 .contentShape(Rectangle())
-                .gesture(PadHoldGesture(
-                    began: { startValues = (fast, slow); onEditing(true) },
+                .padGesture(
+                    began: { startValues = (vertical, horizontal); onEditing(true) },
                     moved: { translation in
                         guard let start = startValues else { return }
-                        slow = gamma(position(start.slow) + translation.width / w)
-                        fast = gamma(position(start.fast) - translation.height / h)
+                        horizontal = factor(position(start.horizontal) + translation.width / w)
+                        vertical = factor(position(start.vertical) - translation.height / h)
                     },
                     ended: {
                         guard startValues != nil else { return }
                         startValues = nil
                         onEditing(false)
+                    },
+                    reset: {
+                        DarkroomHaptics.detent()
+                        vertical = 1
+                        horizontal = 1
                     }
-                ))
-                .simultaneousGesture(TapGesture(count: 2).onEnded {
-                    DarkroomHaptics.detent()
-                    fast = 1
-                    slow = 1
-                })
+                )
             }
             .aspectRatio(1.12, contentMode: .fit)
             .background(Color(red: 0.055, green: 0.055, blue: 0.060))
@@ -162,7 +227,7 @@ struct PrintGammaPadView: View {
             .overlay(RoundedRectangle(cornerRadius: 7)
                 .strokeBorder(dragging ? DarkroomTheme.borderStrong : DarkroomTheme.border, lineWidth: 0.5))
         }
-    }
+    }    #endif
 }
 
 // MARK: - Interactive Enlarger Dichroic Y / M 2D Color Head Pad (Plan C Hybrid)
@@ -170,6 +235,7 @@ struct PrintGammaPadView: View {
 struct DichroicColorPadView: View {
     @Binding var yShift: Double
     @Binding var mShift: Double
+    let title: LocalizedStringKey
     var range: ClosedRange<Double> = -100...100
 
     let onEditing: (Bool) -> Void
@@ -204,10 +270,27 @@ struct DichroicColorPadView: View {
         abs(yShift) > 0.5 || abs(mShift) > 0.5
     }
 
+    #if os(macOS)
+    var body: some View {
+        ControlWheel(
+            title: title, verticalLabel: "M", horizontalLabel: "Y", showsHues: true,
+            pair: CGPoint(x: padPosition(for: yShift), y: padPosition(for: mShift)),
+            isModified: yShift != 0 || mShift != 0,
+            numbers: [WheelNumber(label: "Y", value: $yShift, range: range, format: "%+.1f"),
+                      WheelNumber(label: "M", value: $mShift, range: range, format: "%+.1f")],
+            onMove: { pair in
+                yShift = cc(forPadPosition: pair.x)
+                mShift = cc(forPadPosition: pair.y)
+            },
+            onEditing: onEditing,
+            onReset: { (yShift, mShift) = (0, 0) }
+        ) { EmptyView() }
+    }
+    #else
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 4) {
-                Text("ENLARGER Y / M")
+                Text(title)
                     .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                     .tracking(0.8)
                     .foregroundStyle(DarkroomTheme.textSecondary)
@@ -282,7 +365,7 @@ struct DichroicColorPadView: View {
                               point: CGPoint(x: dotX, y: dotY), dragging: isDragging)
                 }
                 .contentShape(Rectangle())
-                .gesture(PadHoldGesture(
+                .padGesture(
                     began: { startValues = (yShift, mShift); onEditing(true) },
                     moved: { translation in
                         guard let start = startValues else { return }
@@ -299,10 +382,8 @@ struct DichroicColorPadView: View {
                         guard startValues != nil else { return }
                         startValues = nil
                         onEditing(false)
-                    }
-                ))
-                .simultaneousGesture(
-                    TapGesture(count: 2).onEnded {
+                    },
+                    reset: {
                         DarkroomHaptics.detent()
                         withAnimation(.easeOut(duration: 0.15)) {
                             yShift = 0.0
@@ -319,6 +400,76 @@ struct DichroicColorPadView: View {
                 RoundedRectangle(cornerRadius: 7, style: .continuous)
                     .strokeBorder(isDragging ? DarkroomTheme.borderStrong : DarkroomTheme.border, lineWidth: 0.5)
             )
+        }
+    }    #endif
+}
+
+struct FilterShiftControls: View {
+    enum Part { case pad, sliders }
+
+    #if os(macOS)
+    static let padHint: LocalizedStringKey = "Drag to adjust"
+    #else
+    static let padHint: LocalizedStringKey = "Press and hold, then drag"
+    #endif
+
+    @Bindable var viewModel: EditorViewModel
+    @Binding var adjustingColor: Bool
+    let part: Part
+    @AppStorage("didUsePrintPad") private var didUsePrintPad = false
+
+    /// Cubic slider response for the ±100 CC filter shifts: fine near 0 (half travel = 12.5 CC),
+    /// the full range still reachable at the ends.
+    static let filterShiftMapping = DarkroomSlider.PositionMapping(
+        positionForValue: { v in
+            let t = min(max(v / 100.0, -1.0), 1.0)
+            let u = t < 0 ? -pow(-t, 1.0 / 3.0) : pow(t, 1.0 / 3.0)
+            return (u + 1.0) / 2.0
+        },
+        valueForPosition: { p in
+            let u = min(max(p, 0.0), 1.0) * 2.0 - 1.0
+            return 100.0 * u * u * u
+        }
+    )
+
+    private var colorPad: some View {
+        DichroicColorPadView(
+            yShift: $viewModel.params.enlarger.yFilterShift,
+            mShift: $viewModel.params.enlarger.mFilterShift,
+            title: viewModel.params.io.scanFilm ? "Y / M" : "ENLARGER Y / M",
+            onEditing: { editing in
+                adjustingColor = editing
+                if !editing { didUsePrintPad = true }
+            }
+        )
+    }
+
+    @ViewBuilder
+    private var colorShifts: some View {
+        DarkroomSlider(
+            title: "Yellow Shift (Y)",
+            value: $viewModel.params.enlarger.yFilterShift,
+            range: -100...100,
+            defaultValue: 0.0,
+            format: "%.1f",
+            positionMapping: Self.filterShiftMapping,
+            linkedPadActive: adjustingColor
+        )
+        DarkroomSlider(
+            title: "Magenta Shift (M)",
+            value: $viewModel.params.enlarger.mFilterShift,
+            range: -100...100,
+            defaultValue: 0.0,
+            format: "%.1f",
+            positionMapping: Self.filterShiftMapping,
+            linkedPadActive: adjustingColor
+        )
+    }
+
+    var body: some View {
+        switch part {
+        case .pad: colorPad
+        case .sliders: colorShifts
         }
     }
 }

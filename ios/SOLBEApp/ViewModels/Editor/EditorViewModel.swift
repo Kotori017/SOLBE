@@ -4,15 +4,25 @@ import Observation
 import OpticalBokehKit
 import SpektrafilmCore
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 @MainActor
 @Observable
 final class EditorViewModel {
     nonisolated static let minPreviewLongEdge = 1200
-    nonisolated static let maxPreviewLongEdge = 2560
     /// Preview long-edge buckets; the preview is re-decoded only when the bucket changes.
+    #if os(macOS)
+    nonisolated static let previewLongEdgeBuckets: [Int] = {
+        let base = [1200, 1600, 2048, 2560]
+        // An 8 GB Mac keeps the iPhone ceiling.
+        return ProcessInfo.processInfo.physicalMemory > 9_000_000_000 ? base + [3840, 5120] : base
+    }()
+    #else
     nonisolated static let previewLongEdgeBuckets = [1200, 1600, 2048, 2560]
+    #endif
+    nonisolated static let maxPreviewLongEdge = previewLongEdgeBuckets.last ?? 2560
     /// Reduced long edges tried, in order, when a full-resolution export does not fit in memory.
     nonisolated static let reducedExportLongEdges = [6048, 4032, 3024]
     /// Rough peak bytes per pixel of a full-resolution export (decode + Metal pipeline + encode).
@@ -40,10 +50,13 @@ final class EditorViewModel {
                ExportColorSpace(rawValue: params.io.outputColorSpace) != nil {
                 UserDefaults.standard.set(params.io.outputColorSpace, forKey: ExportPreferenceKeys.colorSpace)
             }
+            // On the Mac a new photo starts from the defaults, not from the last photo's scanner.
+            #if os(iOS)
             if !suppressReactiveUpdates, !params.scanner.isBypassed,
                oldValue.scanner.isBypassed || oldValue.scanner.scannerModel != params.scanner.scannerModel {
                 UserDefaults.standard.set(params.scanner.scannerModel.rawValue, forKey: FilmPreferenceKeys.scannerModel)
             }
+            #endif
         }
     }
 
@@ -79,9 +92,9 @@ final class EditorViewModel {
     internal var supportsAppleBypass = false
 
     internal var usesAppleBypass: Bool { bypassFilmSimulation && supportsAppleBypass }
-    private var bypassToneOverrides: RAWBypassToneOverrides?
+    internal var bypassToneOverrides: RAWBypassToneOverrides?
 
-    struct RAWBypassToneOverrides: Equatable, Sendable {
+    struct RAWBypassToneOverrides: Codable, Equatable, Sendable {
         var exposureEV: Double
         var localToneMapAmount: Double
         var boostAmount: Double
@@ -171,6 +184,7 @@ final class EditorViewModel {
     var asShotTint: Double = 0.0
 
     let renderState = EditorRenderState()
+    var levelEndpoints: ScannerLevelEndpoints?
     var originalUIImage: UIImage?
     var renderedUIImage: UIImage? {
         get { renderState.renderedUIImage }
@@ -250,6 +264,9 @@ final class EditorViewModel {
     /// Final memory trace snapshot retained after export finishes for the Benchmark Log card.
     var lastExportMemorySnapshot: ExportMemoryTraceSnapshot?
 
+    /// File name without extension offered when exporting to a folder (Mac).
+    var exportBaseName = "SOLBE"
+
     var nativeWidth: Int = 0
     var nativeHeight: Int = 0
     internal var currentMetadata: ImageMetadata?
@@ -266,7 +283,7 @@ final class EditorViewModel {
     /// decoder (never crossing between camera-native profiles and generic `.dng` decoders).
     var isAutoRAW9ExportActive: Bool {
         guard sourceKind == .bayerRAW, proRAWParams.decoderVersion == nil else { return false }
-        if #available(iOS 27.0, *) {
+        if #available(iOS 27.0, macOS 27.0, *) {
             return ProRAWDecoder.matchingRAW9Version(
                 for: rawDecoderVersion,
                 in: supportedRAWDecoderVersions
@@ -302,9 +319,22 @@ final class EditorViewModel {
         return rawDecoderVersionDisplayName
     }
 
+    /// Only loads and exports photos, next to the editor in use, and never renders a preview (Mac).
+    let isExporter: Bool
+
     @ObservationIgnored internal var activeSource: ActiveImageSource?
     @ObservationIgnored internal var currentStagedImportURL: URL?
-    @ObservationIgnored internal var previewInputBuffer: ImageBuffer?
+    @ObservationIgnored internal var previewInputBuffer: ImageBuffer? {
+        didSet {
+            #if os(macOS)
+            live.inputChanged()
+            #endif
+        }
+    }
+    #if os(macOS)
+    internal let live = LivePreview()
+    @ObservationIgnored internal var exportAhead: ExportAhead?
+    #endif
     @ObservationIgnored internal var sourceInputColorSpace: String = "ITU-R BT.2020"
     @ObservationIgnored internal var sourceInputCCTFDecoding: Bool = false
     @ObservationIgnored internal var suppressReactiveUpdates: Bool = false
@@ -336,7 +366,7 @@ final class EditorViewModel {
     @ObservationIgnored private var memoryWarningRevision: Int?
     @ObservationIgnored internal var cachedBaselineStockKey: String?
     @ObservationIgnored internal var cachedBaselineParams: RuntimePhotoParams?
-    @ObservationIgnored internal var memoryWarningObserver: NSObjectProtocol?
+    @ObservationIgnored internal var memoryWarningObserver: Any?
 
     struct DepthCacheKey: Equatable, Sendable {
         let modelRevision = LensEmulationEngine.shared.depthModelRevision
@@ -468,25 +498,25 @@ final class EditorViewModel {
         }
     }
 
-    init() {
+    /// The film engine exports run on.
+    var exportBackend: MetalSimulationBackend { isExporter ? .background : .shared }
+
+    init(isExporter: Bool = false) {
+        self.isExporter = isExporter
         self.params = Self.makeDefaultParams()
         self.proRAWParams = ProRAWDecodeParams()
+        guard !isExporter else { return }
         Task.detached(priority: .utility) {
             ImportStagingStore.purgeStaleStagedImports(olderThan: 24 * 60 * 60)
             ImportStagingStore.purgeExports()
         }
-        memoryWarningObserver = NotificationCenter.default.addObserver(
-            forName: UIApplication.didReceiveMemoryWarningNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.handleMemoryWarning()
-            }
+        memoryWarningObserver = MemoryPressure.observe { [weak self] in
+            self?.handleMemoryWarning()
         }
     }
 
     func cancelExportDepthPreload(releaseAll: Bool = false) {
+        guard !isExporter else { return }
         isPreparingExportDepth = false
         exportDepthPreload?.cancel()
         exportDepthPreload = nil
@@ -501,7 +531,7 @@ final class EditorViewModel {
 
     /// Loads the H+ export slot once the photo's first preview is up, whether or not a lens is selected.
     func scheduleExportDepthPreload() {
-        guard exportDepthPreload == nil, canPreloadExportDepth, scenePhase == .active,
+        guard !isExporter, exportDepthPreload == nil, canPreloadExportDepth, scenePhase == .active,
               !isExporting, pendingLoadGeneration == nil, activeSource != nil else { return }
         exportDepthPreload = Task(priority: .utility) { [weak self] in
             try? await Task.sleep(for: .milliseconds(350))
@@ -563,7 +593,7 @@ final class EditorViewModel {
     internal func schedulePreviewDepthPrewarm() {
         depthPrewarmTask?.cancel()
         depthPrewarmTask = nil
-        guard !isExporting, scenePhase != .background,
+        guard !isExporter, !isExporting, scenePhase != .background,
               cachedDepthTexture == nil,
               LensEmulationEngine.shared.depthModels.importError == nil,
               let source = activeSource else { return }
@@ -608,12 +638,16 @@ final class EditorViewModel {
             ?? ExportColorSpace.sRGB.rawValue
         p.io.outputCCTFEncoding = true
         let chosenModel: ScannerModel
+        #if os(macOS)
+        chosenModel = .hs1800
+        #else
         if let savedScanner = UserDefaults.standard.string(forKey: FilmPreferenceKeys.scannerModel),
            let scannerModel = ScannerModel(rawValue: savedScanner) {
             chosenModel = scannerModel
         } else {
             chosenModel = .hs1800
         }
+        #endif
         p.scanner = ScannerParams(scannerModel: chosenModel)
         p.setDigitalScan(p.film.isPositive)
         Self.sanitize(&p)
@@ -714,7 +748,9 @@ final class EditorViewModel {
         params.camera = camera
         suppressReactiveUpdates = false
         if decodeChanged {
+            #if !os(macOS)
             renderTask?.cancel()
+            #endif
             scheduleRAWDecodeAndSimulate()
         } else {
             scheduleSimulation()

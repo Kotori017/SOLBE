@@ -472,6 +472,7 @@ extension MetalEngine {
         bakeRGBInScannerLUT: Bool,
         hasGlare: Bool,
         bwParams: (apply: Bool, m: Double, q: Double),
+        levelEndpoints: inout ScannerLevelEndpoints?,
         illuminantXYZ: SIMD3<Double>,
         illuminantXY: SIMD2<Double>,
         cMaxTex: MTLTexture?,
@@ -574,16 +575,16 @@ extension MetalEngine {
                 swap(&texA, &texB)
             }
 
-            // Stage 3: deterministic 256 px proxy auto-balance anchored to the stock's physical 18.4% midgray density.
+            // Stage 3 (negatives only): deterministic 256 px proxy auto-balance anchored to the stock's physical 18.4% midgray density.
             let midgraySpectral = digitalScanMidgraySpectralDensity ?? params.film.data.baseDensity
-            let bdVec = spec.spectralMidgrayReferenceDensity(
+            let bdVec = params.film.isPositive ? SIMD3<Double>.zero : spec.spectralMidgrayReferenceDensity(
                 midgraySpectralDensity: midgraySpectral,
                 wavelengths: SpectralTables.shared.wavelengths
             )
-            let invGamma = SIMD3<Double>(repeating: 1.0 / max(spec.nominalNegativeGamma, 0.1))
+            let invGamma = params.scanner.inverseGamma(film: params.film)
             var balanceGain = SIMD3<Double>(repeating: 1.0)
             var balanceOffset = SIMD3<Double>(repeating: 0.0)
-            if spec.autoBalanceStrength > 0.0 {
+            if !params.film.isPositive && spec.autoBalanceStrength > 0.0 {
                 let maxSide = ScannerAutoBalance.proxyMaxSide
                 let scale = min(1.0, Double(maxSide) / Double(max(max(width, height), 1)))
                 let pW = max(1, Int((Double(width) * scale).rounded()))
@@ -629,27 +630,22 @@ extension MetalEngine {
                 toneContrast: params.scanner.toneContrast,
                 isPositive: params.film.isPositive
             )
-            var bwScaleM = 1.0
-            var bwOffsetQ = 0.0
-            if params.scanner.blackCorrection || params.scanner.whiteCorrection {
-                let endpoints = spec.endpointDensities(film: params.film)
-                let bwAdjusted = ScannerAutoBalance.applyBlackWhiteLevels(
-                    balanceGain: balanceGain,
-                    balanceOffset: balanceOffset,
-                    scanner: params.scanner,
-                    baseDensity: bdVec,
-                    filmBaseBandDensity: endpoints.base,
-                    filmMaxBandDensity: endpoints.maximum,
-                    spec: spec,
-                    invGamma: invGamma,
-                    isPositive: params.film.isPositive,
-                    toneGamma: tone.gamma,
-                    toneDMax: tone.dMax,
-                    toneStrength: tone.strength
-                )
-                bwScaleM = bwAdjusted.scaleM
-                bwOffsetQ = bwAdjusted.offsetQ
-            }
+            let endpoints = spec.endpointDensities(film: params.film)
+            let bwAdjusted = ScannerAutoBalance.applyBlackWhiteLevels(
+                balanceGain: balanceGain,
+                balanceOffset: balanceOffset,
+                scanner: params.scanner,
+                baseDensity: bdVec,
+                filmBaseBandDensity: endpoints.base,
+                filmMaxBandDensity: endpoints.maximum,
+                spec: spec,
+                invGamma: invGamma,
+                isPositive: params.film.isPositive,
+                toneGamma: tone.gamma,
+                toneDMax: tone.dMax,
+                toneStrength: tone.strength
+            )
+            levelEndpoints = bwAdjusted.endpoints
 
             let nrSigmaPx = params.scanner.chromaNRSigmaUM / max(pixelSizeUM, 1e-6)
             let hasNR = params.scanner.chromaNREnabled && params.scanner.chromaNRAmount > 0.0 && nrSigmaPx > 0.1
@@ -667,15 +663,19 @@ extension MetalEngine {
                 toneGamma: Float(tone.gamma),
                 toneDMax: Float(tone.dMax),
                 toneStrength: Float(tone.strength),
-                bwScaleM: Float(bwScaleM),
-                bwOffsetQ: Float(bwOffsetQ),
+                bwScaleM: Float(bwAdjusted.scaleM),
+                bwOffsetQ: Float(bwAdjusted.offsetQ),
                 isPositive: params.film.isPositive ? 1 : 0
             )
             let invPso = try pipeline(named: "digital_scan_invert_balance_kernel")
             let invSrc = texA
             let invDst = texB
+            let slideRows = spec.slideRows.map { SIMD3<Float>($0) }
             try batch.encodeCompute { enc in
                 enc.setComputePipelineState(invPso)
+                slideRows.withUnsafeBytes { bytes in
+                    enc.setBytes(bytes.baseAddress!, length: bytes.count, index: 1)
+                }
                 enc.setTexture(invSrc, index: 0)
                 enc.setTexture(invDst, index: 1)
                 enc.setBytes(&invParams, length: MemoryLayout<DigitalScanInvertParamsGPU>.stride, index: 0)

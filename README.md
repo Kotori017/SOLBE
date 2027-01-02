@@ -19,7 +19,9 @@ Load a photo first, open the lens screen, and import each archive from Files. Ex
 - `depthpro2-s_w1.aar` (not distributed, non-commercial research only): Depth Pro 2 S for 512 px preview
 - `depthpro2-h_t2_w8.aar` (not distributed, non-commercial research only): Depth Pro 2 H+ for 2048 or 2560 px export
 
-Conversion and packaging steps for Depth Pro 2 are in [ARCHIVES.md](ARCHIVES.md).
+Depth Pro 2 `.aar` archives can be built directly on Colab without a Mac. See [ARCHIVES.md](ARCHIVES.md) for the steps.
+
+You can also build a `.aar` archive for any target lens from its optical prescription and add it alongside the three bundled Hasselblad HC lenses. See [Custom lenses in ARCHIVES.md](ARCHIVES.md#custom-lenses).
 
 ## Input
 
@@ -64,16 +66,35 @@ For prints, enlarger light passes through the negative (orange mask included), a
 
 For direct scans, choose a Noritsu HS-1800, Fujifilm SP-3000, Hasselblad Flextight X5, or drum scanner profile. These are estimated from published specs and sample scans.
 
+For negative direct scans, inversion uses per-stock, per-scanner red, green, and blue gamma values to reduce color shifts in grays across brightness levels. The values are derived from the slope of standard-developed gray read through each scanner's spectral bands using each stock's characteristic curves and dye data, and can be adjusted in the Scanner tab.
+
+For reversal stocks, a fixed per-scanner color correction acts like a scanner ICC profile and maps transmitted light closer to how the slide looks by eye. The coefficients are fitted from Ektachrome 100 dye data and shared across all reversal stocks.
+
 ## Install
 
 SOLBE requires an iPhone running iOS 26 or newer. Bokeh is meant for models with GPU Neural Accelerators and at least 12 GB of memory, such as iPhone 17 Pro and iPhone Air. Tested on iPhone 17 Pro only. If exports crash, turn on **Memory Safety Limit** on the export screen.
 
-The IPA and distributable archives are on the [Releases](https://github.com/shibten/SOLBE/releases) page. The IPA is ad hoc signed, so sign it with your own Apple ID or certificate before installing.
+The IPA and distributable archives are on the [Releases](https://github.com/shibten/SOLBE/releases) page. Sideload the IPA with [AltStore](https://altstore.io/), [SideStore](https://sidestore.io/), [iloader](https://iloader.app/), or a similar tool, which re-signs it with your own Apple ID (free accounts work).
 
 Sideloading notes:
 
 - With SideStore 0.7.0 and a free Apple ID, the Increased Memory Limit entitlement can get dropped, capping memory at around 3.3 GB and causing export crashes. Installing the same IPA with iloader fixed this in testing ([SideStore #1616](https://github.com/SideStore/SideStore/issues/1616)).
 - In LiveContainer, enable "Fix File Picker" in SOLBE's app-specific settings before importing files. The memory limit follows how LiveContainer itself is signed, not SOLBE's entitlement.
+
+## Mac app
+
+Runs on Apple silicon Macs with macOS 26 or later. It shares the processing and controls of the iPhone app and adds a layout built around a large photo, a photo list beside it, automatically saved edits per photo, and keyboard shortcuts.
+
+- Add photos, folders, or pictures from the Photos app. Original files are never written to.
+- Edits are stored in `~/Library/Application Support/SOLBE Mac Library`.
+- Press ⌘/ for the list of shortcuts.
+- The photo list is on the left, the scopes on the right and the controls in a palette below. Tab hides the palette, ⇧Tab everything but the photo.
+- The palette does not scroll: up to four sliders stand in a column, and what does not fit goes to further pages (Page Up / Page Down, or the tab again). Print and scanner color and gamma are set on wheels; their numbers can also be typed.
+- Pressing a slider or wheel brings the knob to the pointer. Slow movements are fine, fast ones move the knob up to 10 % as far as the hand; press the track for large changes.
+- Up to two scopes sit beside the photo: histogram, waveform, parade, vectorscope or CIE chromaticity (H shows or hides them).
+- `bash ios/Scripts/build_mac.sh` creates `ios/build/SOLBE-Mac.zip` (Xcode 27 or later). For development, open `ios/SOLBEMac.xcodeproj`.
+- The app is not notarized. After the first attempt to open it, allow it with "Open Anyway" in System Settings → Privacy & Security.
+- Bokeh needs the same additional files as on the iPhone and has not been verified on a Mac yet.
 
 ## Build
 
@@ -94,10 +115,8 @@ Release IPAs are built from the release tag and attached automatically by the [r
 ## Known issues
 
 - Bokeh accuracy depends on Depth Pro 2's accuracy. Multi-camera input or LiDAR is worth exploring.
-- Depth maps are 2048 or 2560 px on the long side and struggle with thin edges like hair and branches.
 - Depth estimation cannot fully separate intermediate edge depths into foreground and background, which can leave the original edge behind. A neural-network separation prototype was tried but not adopted.
 - Measuring the original lens's blur (PSF) and solving for a residual kernel to convert it into the target lens's blur was prototyped, but is not currently adopted. The shape of the input lens's blur remains.
-- Highlight bokeh redrawing only covers areas behind the focus plane, not the foreground.
 - Spectra are estimated from RGB, so saturated colors are more prone to error. A prototype that computes each film layer's exposure directly from sensor values is in progress (unfinished).
 - DIR coupler strength is an estimate shared across all negative stocks.
 

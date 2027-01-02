@@ -1,0 +1,127 @@
+name: macOS app
+
+on:
+  push:
+    branches: ['claude/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: solbe-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        # macos-26 is the oldest supported system; its Xcode 26 SDK lacks the RAW 9 API.
+        runner: [macos-26, xcode-27]
+    name: mac (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Check Xcode and Metal
+        run: |
+          xcodebuild -version
+          sw_vers
+          xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
+      - name: Stand in for the macOS 27 RAW API
+        if: matrix.runner == 'macos-26'
+        run: |
+          cat > ios/Packages/SpektrafilmCore/Sources/SpektrafilmCore/IO/SDK26Stub.swift <<'SWIFT'
+          import CoreImage
+          extension CIRAWDecoderVersion {
+              static let version9 = CIRAWDecoderVersion(rawValue: "9")
+              static let version9DNG = CIRAWDecoderVersion(rawValue: "9.dng")
+          }
+          extension CIRAWFilter {
+              func downloadResources(timeout: TimeInterval, completion: @escaping @Sendable (Error?) -> Void) -> Progress {
+                  completion(nil)
+                  return Progress()
+              }
+          }
+          SWIFT
+      - name: Test the photo library package
+        run: swift test --package-path ios/Packages/SOLBELibrary
+      - name: Build the Mac app
+        id: build
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/SOLBEMac.xcodeproj -scheme SOLBEMac -configuration Debug \
+            -destination 'generic/platform=macOS' -derivedDataPath build/mac \
+            -skipPackagePluginValidation -IDEBuildingContinueBuildingAfterErrors=YES ARCHS=arm64 build 2>&1 | tee mac-build.log | grep -E "error|warning: unre|BUILD" | sort -u | head -150
+      - name: Drive the app with generated photos
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          mkdir -p smoke
+          app=build/mac/Build/Products/Debug/SOLBE.app/Contents/MacOS/SOLBE
+          "$app" --smoke-test "$PWD/smoke" -AppleLanguages '(ja)' > smoke/stdout.txt 2>&1 & pid=$!
+          for _ in $(seq 600); do kill -0 $pid 2>/dev/null || break; sleep 1; done
+          kill -9 $pid 2>/dev/null && echo "timed out" || true
+          grep "smoke\]" smoke/stdout.txt || tail -50 smoke/stdout.txt
+          grep -q "ALL PASSED" smoke/log.txt
+      - name: Keep the window pictures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: smoke-test-${{ matrix.runner }}
+          path: |
+            smoke/*.png
+            smoke/*.txt
+          if-no-files-found: ignore
+      - name: Report errors
+        if: failure()
+        run: |
+          [ -f mac-build.log ] || exit 0
+          grep -E "error:" mac-build.log | sort -u | sed "s|$PWD/||" | head -45 | while IFS= read -r line; do echo "::error::$line"; done
+
+  package:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Build the release app
+        run: |
+          xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
+          bash ios/Scripts/build_mac.sh > package.log 2>&1 || { grep -E "error" package.log | sort -u | head -50; exit 1; }
+          tail -2 package.log
+      - name: Test the film engine
+        run: |
+          status=0
+          swift test -j 4 --package-path ios/Packages/SpektrafilmCore > film-tests.log 2>&1 || status=$?
+          tail -40 film-tests.log
+          grep -E "error:|Executed .* tests" film-tests.log | sort -u || true
+          exit $status
+        shell: bash -eo pipefail {0}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: SOLBE-Mac
+          path: ios/build/SOLBE-Mac.zip
+
+  iphone:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Build the iPhone app
+        run: |
+          set -o pipefail
+          xcrun -sdk iphoneos metal --version || xcodebuild -downloadComponent MetalToolchain
+          xcodebuild -project ios/SOLBE.xcodeproj -scheme SOLBE -configuration Debug \
+            -destination 'generic/platform=iOS' -derivedDataPath build/ios \
+            -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO build 2>&1 | tee ios-build.log | grep -E "error|BUILD" | sort -u | head -80
+      - name: Report errors
+        if: failure()
+        run: |
+          grep -E "error:" ios-build.log | sort -u | sed "s|$PWD/||" | head -45 | while IFS= read -r line; do echo "::error::$line"; done

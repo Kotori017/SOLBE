@@ -1,6 +1,8 @@
 import OpticalBokehKit
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 extension LensStudioView {
     // MARK: - Controls Panel
@@ -8,32 +10,7 @@ extension LensStudioView {
     internal var controlsPanel: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    if studioVM.needsDepthModel {
-                        if studioVM.draft.isActive {
-                            Button("Lens off") { studioVM.selectLens(nil) }
-                                .font(DarkroomFont.action)
-                                .buttonStyle(.bordered)
-                        }
-                        depthModelImportSection
-                    } else {
-                        if let failure = studioVM.depthFailure {
-                            depthErrorPanel(failure)
-                                .id("depthFailure")
-                        }
-                        lensStripSection
-
-                        if studioVM.draft.isActive {
-                            apertureSection
-                            opticalCharacterSection
-                        } else {
-                            disabledNotice
-                        }
-                        exportDepthSection
-                        exportAIProcessingSection
-                    }
-                    installedDataSection
-                }
+                controlsContent
                 .padding(.horizontal, 16)
                 .padding(.top, 14)
                 .padding(.bottom, 22)
@@ -45,6 +22,35 @@ extension LensStudioView {
             }
         }
         .background(DarkroomTheme.panel)
+    }
+
+    internal var controlsContent: some View {
+        ControlColumns {
+            if studioVM.needsDepthModel {
+                if studioVM.draft.isActive {
+                    Button("Lens off") { studioVM.selectLens(nil) }
+                        .font(DarkroomFont.action)
+                        .buttonStyle(.bordered)
+                }
+                depthModelImportSection
+            } else {
+                if let failure = studioVM.depthFailure {
+                    depthErrorPanel(failure)
+                        .id("depthFailure")
+                }
+                lensStripSection
+
+                if studioVM.draft.isActive {
+                    apertureSection
+                    opticalCharacterSection
+                } else {
+                    disabledNotice
+                }
+                exportDepthSection
+                exportAIProcessingSection
+            }
+            installedDataSection
+        }
     }
 
     private func depthErrorPanel(_ detail: String) -> some View {
@@ -93,10 +99,12 @@ extension LensStudioView {
 
     private var depthModelImportSection: some View {
         DarkroomSection(title: "Depth Model") {
-            VStack(alignment: .leading, spacing: 10) {
+            ControlRows(spacing: 10) {
                 depthModelStatus
+                    .paletteRow(44)
                 Text("Import both Depth Pro 2 S and H+ to enable lens blur.")
                     .font(DarkroomFont.note)
+                    .paletteRow(PaletteMetrics.line)
                 DisclosureGroup("Supported files") {
                     Text(verbatim: "depthpro2-s_w1.aar\ndepthpro2-h_t2_w8.aar")
                         .font(DarkroomFont.note.monospaced())
@@ -104,6 +112,7 @@ extension LensStudioView {
                 }
                 .font(DarkroomFont.note)
                 .foregroundStyle(DarkroomTheme.textSecondary)
+                .paletteRow(60)
 
                 Button {
                     DarkroomHaptics.tick()
@@ -163,6 +172,7 @@ extension LensStudioView {
                         .foregroundStyle(DarkroomTheme.textMuted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                .paletteRow(80)
             }
         }
     }
@@ -179,6 +189,7 @@ extension LensStudioView {
                         .foregroundStyle(DarkroomTheme.textMuted)
                     modelImportRow(title: "LaMa", buttonTitle: String(localized: "Import LaMa"))
                 }
+                .paletteRow(90)
             }
         }
     }
@@ -224,7 +235,7 @@ extension LensStudioView {
     /// Depth models and lens data imported from Files, with their sizes; each can be deleted.
     private var installedDataSection: some View {
         DarkroomSection(title: "Imported Data", isCollapsed: $isInstalledDataCollapsed) {
-            VStack(alignment: .leading, spacing: 8) {
+            InstalledDataList {
                 if !studioVM.needsDepthModel { depthModelStatus }
                 if studioVM.installedItems.isEmpty {
                     Text("No imported files.")
@@ -296,12 +307,34 @@ extension LensStudioView {
             }
             Button("Cancel", role: .cancel) { pendingDeletion = nil }
         } message: { item in
+            #if os(macOS)
+            Text("\(item.detail) (\(Self.sizeFormatter.string(fromByteCount: item.bytes))) will be removed from this Mac. You can import it again later.")
+            #else
             Text("\(item.detail) (\(Self.sizeFormatter.string(fromByteCount: item.bytes))) will be removed from this iPhone. You can import it again from Files.")
+            #endif
         }
     }
 
     // MARK: - Lens Selector Strip
 
+    #if os(macOS)
+    private var lensStripSection: some View {
+        DarkroomSection(title: "Lens") {
+            PaletteChoice(selection: studioVM.draft.selectedLensID) { open in
+                if let entry = studioVM.availableLenses.first(where: { $0.id == studioVM.draft.selectedLensID }),
+                   studioVM.draft.isActive {
+                    lensCard(entry, isSelected: true, action: open)
+                } else {
+                    lensOffCard(action: open)
+                }
+            } cards: {
+                CardStrip(minimum: 130) { lensCards }
+            }
+            lensDataRow
+                .paletteRow(28)
+        }
+    }
+    #else
     private var lensStripSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -317,69 +350,79 @@ extension LensStudioView {
             }
 
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    lensCard(
-                        brand: String(localized: "BYPASS"),
-                        title: String(localized: "Off"),
-                        tag: String(localized: "Native lens"),
-                        stripe: DarkroomTheme.textMuted,
-                        isSelected: !studioVM.draft.isActive
-                    ) {
-                        DarkroomHaptics.tick()
-                        studioVM.selectLens(nil)
-                    }
-
-                    ForEach(studioVM.availableLenses) { entry in
-                        lensCard(
-                            brand: entry.brand,
-                            title: entry.cardTitle,
-                            tag: entry.tag,
-                            stripe: DarkroomTheme.accent,
-                            isSelected: studioVM.draft.selectedLensID == entry.id
-                        ) {
-                            DarkroomHaptics.tick()
-                            studioVM.selectLens(entry.id)
-                        }
-                    }
-                }
+                HStack(spacing: 8) { lensCards }
             }
 
             lensDataRow
         }
     }
 
-    /// Lens data is not bundled in the app: shown only while `lenspacks_hc3.aar` is missing or importing.
-    @ViewBuilder
+    #endif
+
+    @ViewBuilder private var lensCards: some View {
+        lensOffCard {
+            DarkroomHaptics.tick()
+            studioVM.selectLens(nil)
+        }
+        ForEach(studioVM.availableLenses) { entry in
+            lensCard(entry, isSelected: studioVM.draft.selectedLensID == entry.id) {
+                DarkroomHaptics.tick()
+                studioVM.selectLens(entry.id)
+            }
+        }
+    }
+
+    private func lensOffCard(action: @escaping () -> Void) -> some View {
+        lensCard(
+            brand: String(localized: "BYPASS"),
+            title: String(localized: "Off"),
+            tag: String(localized: "Native lens"),
+            stripe: DarkroomTheme.textMuted,
+            isSelected: !studioVM.draft.isActive,
+            action: action
+        )
+    }
+
+    private func lensCard(_ entry: LensCatalogEntry, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        lensCard(
+            brand: entry.brand,
+            title: entry.cardTitle,
+            tag: entry.tag,
+            stripe: entry.stripeRGB.map { rgb in
+                Color(red: Double(rgb >> 16) / 255,
+                      green: Double((rgb >> 8) & 255) / 255,
+                      blue: Double(rgb & 255) / 255)
+            } ?? DarkroomTheme.accent,
+            isSelected: isSelected,
+            action: action
+        )
+    }
+
     private var lensDataRow: some View {
-        let catalogIDs = Set(LensCatalogEntry.bundledCatalog.map(\.id))
-        let installedCatalogCount = Set(studioVM.highResLensIDs).intersection(catalogIDs).count
-        let missingSome = installedCatalogCount < catalogIDs.count
-        if studioVM.needsLensData || missingSome || studioVM.isImportingDepthModel {
-            HStack(spacing: 8) {
-                if studioVM.needsLensData {
-                    Text("No lens data. Import lenspacks_hc3.aar from Files.")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(DarkroomTheme.textMuted)
-                        .lineLimit(2)
+        HStack(spacing: 8) {
+            if studioVM.needsLensData {
+                Text("No lens data. Import a lenspacks archive from Files.")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(DarkroomTheme.textMuted)
+                    .lineLimit(2)
+            }
+            Spacer()
+            if studioVM.isImportingDepthModel {
+                ProgressView().controlSize(.mini).tint(DarkroomTheme.accent)
+                Text(studioVM.depthModelImportStatus ?? String(localized: "Importing…"))
+                    .font(.system(size: 9.5))
+                    .foregroundStyle(DarkroomTheme.textMuted)
+                    .lineLimit(1)
+            } else {
+                Button {
+                    DarkroomHaptics.tick()
+                    showModelImporter = true
+                } label: {
+                    Label("Import Lens Data", systemImage: "square.and.arrow.down")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(DarkroomTheme.accent)
                 }
-                Spacer()
-                if studioVM.isImportingDepthModel {
-                    ProgressView().controlSize(.mini).tint(DarkroomTheme.accent)
-                    Text(studioVM.depthModelImportStatus ?? String(localized: "Importing…"))
-                        .font(.system(size: 9.5))
-                        .foregroundStyle(DarkroomTheme.textMuted)
-                        .lineLimit(1)
-                } else if studioVM.needsLensData || missingSome {
-                    Button {
-                        DarkroomHaptics.tick()
-                        showModelImporter = true
-                    } label: {
-                        Label("Import Lens Data", systemImage: "square.and.arrow.down")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(DarkroomTheme.accent)
-                    }
-                    .buttonStyle(.plain)
-                }
+                .buttonStyle(.plain)
             }
         }
     }
@@ -416,7 +459,11 @@ extension LensStudioView {
                 .padding(.bottom, 8)
                 .padding(.top, 2)
             }
+            #if os(macOS)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            #else
             .frame(minWidth: 108, alignment: .leading)
+            #endif
             .background(isSelected ? DarkroomTheme.elevated : DarkroomTheme.card, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 5, style: .continuous)
@@ -429,10 +476,10 @@ extension LensStudioView {
     // MARK: - Aperture & Focus
 
     private var apertureSection: some View {
-        let minF = studioVM.draft.selectedEntry?.maxFNumber ?? 1.738
-        let stops = quickFStops(for: minF)
+        let entry = studioVM.draft.selectedEntry
+        let stops = entry?.apertureStops ?? LensCatalogEntry.standardStops(from: 1.738)
 
-        return DarkroomSection(title: "Aperture") {
+        return DarkroomSection(title: "Aperture", stacks: true) {
             VStack(alignment: .leading, spacing: 6) {
                 // Mechanical F-stop click-stop buttons matching baked .lenspack aperture slices
                 HStack(spacing: 5) {
@@ -442,7 +489,7 @@ extension LensStudioView {
                             DarkroomHaptics.tick()
                             studioVM.draft.fNumber = effectiveStop
                         } label: {
-                            Text(formatFNumber(effectiveStop))
+                            Text(entry?.apertureLabel(effectiveStop) ?? LensCatalogEntry.formatFNumber(effectiveStop))
                                 .font(.system(size: 11, weight: active ? .semibold : .medium, design: .monospaced))
                                 .monospacedDigit()
                                 .frame(maxWidth: .infinity)
@@ -460,10 +507,19 @@ extension LensStudioView {
                         .buttonStyle(.plain)
                     }
                 }
-                Text("Full-frame equivalent")
+                if entry?.showsEquivalentAperture != false {
+                    Group {
+                        if entry?.hasRealAperture == true {
+                            Text("Full-frame equivalent \(LensCatalogEntry.formatFNumber(studioVM.draft.fNumber))")
+                        } else {
+                            Text("Full-frame equivalent")
+                        }
+                    }
                     .font(DarkroomFont.note)
                     .foregroundStyle(DarkroomTheme.textMuted)
+                }
             }
+            .paletteRow(PaletteMetrics.labelled)
         }
     }
 
@@ -479,7 +535,7 @@ extension LensStudioView {
                 set: { showOpticalCharacter = !$0 }
             )
         ) {
-            VStack(alignment: .leading, spacing: 12) {
+            ControlRows(spacing: 12) {
                 DarkroomSlider(
                     title: "In-Focus Aberration",
                     value: Binding(
@@ -559,12 +615,20 @@ extension LensStudioView {
         }
     }
 
+    private static var chooseLensHint: LocalizedStringKey {
+        #if os(macOS)
+        "Select a lens on the left to emulate physical optical bokeh in Linear Display P3 before film simulation."
+        #else
+        "Select a lens above to emulate physical optical bokeh in Linear Display P3 before film simulation."
+        #endif
+    }
+
     private var disabledNotice: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Lens emulation is off.")
                 .font(.system(size: 12.5, weight: .medium))
                 .foregroundStyle(DarkroomTheme.textPrimary)
-            Text("Select a lens above to emulate physical optical bokeh in Linear Display P3 before film simulation.")
+            Text(Self.chooseLensHint)
                 .font(.system(size: 11.5))
                 .foregroundStyle(DarkroomTheme.textSecondary)
         }
@@ -575,5 +639,22 @@ extension LensStudioView {
             RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .strokeBorder(DarkroomTheme.border, lineWidth: 0.5)
         )
+    }
+}
+
+/// The imported files. They can be many, so the palette scrolls this one list.
+private struct InstalledDataList<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    @Environment(\.paletteSize) private var size
+
+    var body: some View {
+        #if os(macOS)
+        let height = max(size.height - PaletteMetrics.header, 80)
+        ScrollView(.vertical) { VStack(alignment: .leading, spacing: 8) { content() } }
+            .frame(height: height)
+            .paletteRow(height)
+        #else
+        VStack(alignment: .leading, spacing: 8) { content() }
+        #endif
     }
 }

@@ -1,9 +1,21 @@
 import OpticalBokehKit
 import SwiftUI
 import SpektrafilmCore
+#if os(macOS)
+import SOLBELibrary
+#endif
 
 struct ExportSheetView: View {
     @Bindable var viewModel: EditorViewModel
+    #if os(macOS)
+    var library: LibraryController
+    @State private var scope = ExportScope.open
+    private var isBatch: Bool { scope != .open }
+    /// Starts as the last export's folder.
+    @State private var folder: URL?
+    #else
+    private var isBatch: Bool { false }
+    #endif
     @Environment(\.dismiss) private var dismiss
 
     @AppStorage(ExportPreferenceKeys.format) private var selectedFormat: ExportFormat = .jpeg
@@ -12,16 +24,19 @@ struct ExportSheetView: View {
     @AppStorage(ExportPreferenceKeys.autoDownscaleHighRes) private var autoDownscaleHighRes: Bool = false
     @AppStorage(ExportPreferenceKeys.memorySafetyGuard) private var memorySafetyEnabled: Bool = false
     @AppStorage(ExportPreferenceKeys.includeDepthMap) private var includeDepthMap: Bool = false
+    #if os(iOS)
     @State private var shareURLs: [URL] = []
     @State private var showShareSheet = false
+    #endif
     @State private var showLastExport = false
     @State private var exportError: String?
     @State private var estimatedBytes: Int64?
     @State private var isEstimatingSize = false
 
     private var isExporting: Bool { viewModel.isExporting }
+
     private var modelImportError: LensEmulationError? {
-        guard viewModel.lensSettings.isActive else { return nil }
+        guard !isBatch, viewModel.lensSettings.isActive else { return nil }
         if let error = LensEmulationEngine.shared.depthModels.importError { return error }
         return DepthModelStore.installedInpaintModelURL == nil ? .inpaintModelRequired : nil
     }
@@ -78,7 +93,7 @@ struct ExportSheetView: View {
         case .png16: fmt = "PNG 16bit"
         }
         let cs = (selectedColorSpace == .displayP3) ? "DISPLAY P3" : "SRGB"
-        if let out {
+        if let out, !isBatch {
             return "\(fmt) · \(cs) · \(out.width)×\(out.height)"
         }
         return "\(fmt) · \(cs)"
@@ -116,7 +131,10 @@ struct ExportSheetView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: canDownscale ? 18 : 24) {
-                    telemetryCard
+                    #if os(macOS)
+                    ExportScopeSection(library: library, scope: $scope)
+                    #endif
+                    if !isBatch { telemetryCard }
                     if !isExporting, viewModel.lastExportMemorySnapshot != nil {
                         Button {
                             showLastExport = true
@@ -136,6 +154,11 @@ struct ExportSheetView: View {
                     exportDepthModelSection
                     additionalExportsSection
                     resolutionAndMemorySection
+                    #if os(macOS)
+                    DarkroomSection(title: "Edit While Exporting") {
+                        BackgroundExportSettings(capability: library.exports.capability)
+                    }
+                    #endif
 
                     if let notice = viewModel.lastExportNotice, !isExporting {
                         noticeCard(notice)
@@ -158,6 +181,9 @@ struct ExportSheetView: View {
         .sheet(isPresented: $showLastExport) {
             BenchmarkSheetView(viewModel: viewModel)
         }
+        #if os(macOS)
+        .frame(width: 460, height: 680)
+        #else
         .sheet(isPresented: $showShareSheet) {
             if !shareURLs.isEmpty {
                 ShareSheet(activityItems: shareURLs) {
@@ -169,6 +195,7 @@ struct ExportSheetView: View {
                 }
             }
         }
+        #endif
         .alert("Export Failed", isPresented: Binding(
             get: { exportError != nil },
             set: { if !$0 { exportError = nil } }
@@ -190,9 +217,17 @@ struct ExportSheetView: View {
                 viewModel.lensSettings.persistDepthPreferences()
             }
             viewModel.scheduleExportDepthPreload()
+            #if os(macOS)
+            viewModel.prepareExport(memorySafetyEnabled: memorySafetyEnabled)
+            if !library.selection.picked.isEmpty { scope = .selected }
+            folder = library.exports.lastRequest?.folder
+            #endif
         }
         .onDisappear {
             viewModel.clearExportEstimateCache()
+            #if os(macOS)
+            viewModel.cancelPreparedExport()
+            #endif
         }
         .task(id: estimateTaskID) {
             isEstimatingSize = true
@@ -328,9 +363,7 @@ struct ExportSheetView: View {
                                 .foregroundStyle(DarkroomTheme.textMuted)
                                 .frame(width: 48, alignment: .leading)
 
-                            let fStr = viewModel.lensSettings.fNumber < 1.0
-                                ? String(format: "f/%.2f", viewModel.lensSettings.fNumber)
-                                : String(format: "f/%.1f", viewModel.lensSettings.fNumber)
+                            let fStr = entry.apertureLabel(viewModel.lensSettings.fNumber)
                             Text("\(entry.shortName) \(fStr)")
                                 .font(.system(size: 12, weight: .semibold, design: .monospaced))
                                 .foregroundStyle(DarkroomTheme.textPrimary)
@@ -478,7 +511,7 @@ struct ExportSheetView: View {
     @ViewBuilder
     private var exportDepthModelSection: some View {
         let choices = LensEmulationEngine.shared.depthModels.exportChoices
-        if viewModel.lensSettings.isActive, choices.count > 1 {
+        if !isBatch, viewModel.lensSettings.isActive, choices.count > 1 {
             DarkroomSection(title: "Depth Resolution") {
                 VStack(alignment: .leading, spacing: 8) {
                     DarkroomSegmentedPicker(
@@ -504,7 +537,7 @@ struct ExportSheetView: View {
 
     @ViewBuilder
     private var additionalExportsSection: some View {
-        if viewModel.lensSettings.isActive {
+        if viewModel.lensSettings.isActive || (isBatch && LensEmulationEngine.shared.depthModels.importError == nil) {
             DarkroomSection(title: "Additional Exports") {
                 VStack(alignment: .leading, spacing: 8) {
                     DarkroomToggle(
@@ -519,7 +552,7 @@ struct ExportSheetView: View {
 
     private var resolutionAndMemorySection: some View {
         DarkroomSection(title: "Resolution & Memory") {
-            if canDownscale {
+            if canDownscale || isBatch {
                 DarkroomToggle(
                     title: "Auto Downscale High-Res (10–20 MP)",
                     isOn: $autoDownscaleHighRes
@@ -564,6 +597,26 @@ struct ExportSheetView: View {
                 .frame(height: 0.5)
 
             VStack(spacing: 8) {
+                #if os(macOS)
+                ExportFolderRow(folder: $folder)
+                Button {
+                    // The first time, or when the folder is gone.
+                    if folder.map(ExportRequest.isFolder) != true {
+                        folder = ExportDestinationPanel.chooseFolder(from: nil) ?? folder
+                    }
+                    if let folder, ExportRequest.isFolder(folder) { queue(to: folder) }
+                } label: {
+                    Label("Export Now", systemImage: "square.and.arrow.up")
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12.5)
+                        .background(DarkroomTheme.accent, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        .foregroundStyle(Color.black)
+                }
+                .buttonStyle(.plain)
+                .disabled(modelImportError != nil || isEmpty)
+                .opacity(modelImportError != nil || isEmpty ? 0.45 : 1)
+                #else
                 Button {
                     DarkroomHaptics.detent()
                     viewModel.beginExport { await runSaveToPhotos() }
@@ -591,7 +644,7 @@ struct ExportSheetView: View {
                     .foregroundStyle(Color.black)
                 }
                 .buttonStyle(.plain)
-                .disabled(isExporting || modelImportError != nil)
+                .disabled(isExporting || modelImportError != nil || isEmpty)
 
                 Button {
                     DarkroomHaptics.tick()
@@ -616,7 +669,8 @@ struct ExportSheetView: View {
                     )
                 }
                 .buttonStyle(.plain)
-                .disabled(isExporting || modelImportError != nil)
+                .disabled(isExporting || modelImportError != nil || isEmpty)
+                #endif
             }
             .padding(.horizontal, 16)
             .padding(.top, 12)
@@ -626,6 +680,20 @@ struct ExportSheetView: View {
     }
 
     // MARK: - Actions
+
+    #if os(macOS)
+    private var isEmpty: Bool { library.photos(in: scope).isEmpty }
+
+    private func queue(to folder: URL) {
+        library.export(scope, ExportRequest(
+            format: selectedFormat, colorSpace: selectedColorSpace, quality: quality, downscales: autoDownscaleHighRes,
+            limitsMemory: memorySafetyEnabled, includesDepthMap: includeDepthMap, folder: folder
+        ))
+        DarkroomHaptics.detent()
+        dismiss()
+    }
+    #else
+    private var isEmpty: Bool { false }
 
     private func runSaveToPhotos() async {
         do {
@@ -664,6 +732,7 @@ struct ExportSheetView: View {
             }
         }
     }
+    #endif
 }
 
 // MARK: - Darkroom Instrument Circular Export Progress Overlay

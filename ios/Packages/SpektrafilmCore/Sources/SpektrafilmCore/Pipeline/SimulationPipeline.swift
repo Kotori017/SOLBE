@@ -62,10 +62,7 @@ public final class SimulationPipeline: SimulationBackend, @unchecked Sendable {
             filmRender: params.filmRender,
             printProfile: params.print,
             printRender: params.printRender,
-            blackCorrection: params.scanner.blackCorrection,
-            whiteCorrection: params.scanner.whiteCorrection,
-            blackLevel: params.scanner.blackLevel,
-            whiteLevel: params.scanner.whiteLevel,
+            scanner: params.scanner,
             ioParams: params.io
         )
         self.filmingStage = FilmingStage(
@@ -125,10 +122,7 @@ public final class SimulationPipeline: SimulationBackend, @unchecked Sendable {
             filmRender: newParams.filmRender,
             printProfile: newParams.print,
             printRender: newParams.printRender,
-            blackCorrection: newParams.scanner.blackCorrection,
-            whiteCorrection: newParams.scanner.whiteCorrection,
-            blackLevel: newParams.scanner.blackLevel,
-            whiteLevel: newParams.scanner.whiteLevel,
+            scanner: newParams.scanner,
             ioParams: newParams.io
         )
         self.filmingStage = FilmingStage(
@@ -238,7 +232,8 @@ public final class SimulationPipeline: SimulationBackend, @unchecked Sendable {
                 "print": params.print.info.stock,
                 "scan_film": params.io.scanFilm ? "true" : "false",
             ],
-            autoExposureEV: filmingStage.autoExposureEV
+            autoExposureEV: filmingStage.autoExposureEV,
+            levelEndpoints: scanningStage.levelEndpoints
         )
     }
 

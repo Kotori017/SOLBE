@@ -9,17 +9,20 @@ public struct TextureSimulationResult: @unchecked Sendable {
     public let timings: [String: Double]
     public let totalElapsedTime: Double
     public let backendName: String
+    public let levelEndpoints: ScannerLevelEndpoints?
 
     public init(
         texture: MTLTexture,
         timings: [String: Double] = [:],
         totalElapsedTime: Double = 0.0,
-        backendName: String
+        backendName: String,
+        levelEndpoints: ScannerLevelEndpoints? = nil
     ) {
         self.texture = texture
         self.timings = timings
         self.totalElapsedTime = totalElapsedTime
         self.backendName = backendName
+        self.levelEndpoints = levelEndpoints
     }
 }
 
@@ -46,18 +49,37 @@ public enum FilmSimulationStage: Sendable, Equatable {
 
 public final class MetalSimulationBackend: SimulationBackend, @unchecked Sendable {
     public static let shared = MetalSimulationBackend()
+    /// For exports next to an editor in use (Mac): has its own engine and caches, and lets the previews of the
+    /// other backends go first between its GPU steps. The pixels are the same.
+    public static let background = MetalSimulationBackend(givesWay: true)
+    private static let previews = PreviewPriority()
 
     public let name: String = "Metal GPU"
     private let engine: MetalEngine?
     private let grainSeedSalt: UInt32
     private let serialGate = AsyncSerialGate()
+    private let givesWay: Bool
 
     public var isMetalAvailable: Bool { engine != nil }
     public var metalDevice: MTLDevice? { engine?.device }
 
-    public init(engine: MetalEngine? = try? MetalEngine(), grainSeedSalt: UInt32 = 0) {
+    public init(engine: MetalEngine? = try? MetalEngine(), grainSeedSalt: UInt32 = 0, givesWay: Bool = false) {
         self.engine = engine
+        self.givesWay = givesWay
+        if givesWay {
+            engine?.betweenPasses = {
+                try Task.checkCancellation()
+                Self.previews.giveWay()
+            }
+        }
         self.grainSeedSalt = grainSeedSalt
+    }
+
+    private func pause() throws {
+        try Task.checkCancellation()
+        guard givesWay else { return }
+        Self.previews.giveWay()
+        try Task.checkCancellation()
     }
 
     public func clearCaches() {
@@ -104,14 +126,19 @@ public final class MetalSimulationBackend: SimulationBackend, @unchecked Sendabl
 
     /// Same as `simulate(image:params:)`, reporting each film stage as it starts (GPU path only).
     /// Export callbacks follow completion of the preceding GPU work.
+    /// With `filmInputID`, a name for exactly these input pixels, the developed film is kept and reused while only
+    /// print or scanner settings change.
     public func simulate(
         image: ImageBuffer,
         params: RuntimePhotoParams,
+        filmInputID: String? = nil,
         stageHandler: (@Sendable (FilmSimulationStage) -> Void)?
     ) async throws -> SimulationResult {
         try Task.checkCancellation()
 
         if let engine, !requiresCPUFallback(params: params) {
+            if !givesWay { Self.previews.begin() }
+            defer { if !givesWay { Self.previews.end() } }
             try await serialGate.acquire()
             do {
                 try Task.checkCancellation()
@@ -119,7 +146,8 @@ public final class MetalSimulationBackend: SimulationBackend, @unchecked Sendabl
                     image: image,
                     params: params,
                     grainSeedSalt: grainSeedSalt,
-                    checkCancellation: { try Task.checkCancellation() },
+                    filmInputID: filmInputID,
+                    checkCancellation: pause,
                     stageHandler: stageHandler
                 )
                 await serialGate.release()
@@ -145,6 +173,8 @@ public final class MetalSimulationBackend: SimulationBackend, @unchecked Sendabl
         guard let engine else {
             throw MetalEngineError.metalUnavailable
         }
+        if !givesWay { Self.previews.begin() }
+        defer { if !givesWay { Self.previews.end() } }
         try await serialGate.acquire()
         do {
             try Task.checkCancellation()
@@ -152,7 +182,7 @@ public final class MetalSimulationBackend: SimulationBackend, @unchecked Sendabl
                 inputTexture: inputTexture,
                 params: params,
                 grainSeedSalt: grainSeedSalt,
-                checkCancellation: { try Task.checkCancellation() },
+                checkCancellation: pause,
                 stageHandler: stageHandler
             )
             await serialGate.release()
@@ -160,7 +190,8 @@ public final class MetalSimulationBackend: SimulationBackend, @unchecked Sendabl
                 texture: res.texture,
                 timings: res.timings,
                 totalElapsedTime: res.totalElapsedTime,
-                backendName: "Metal GPU"
+                backendName: "Metal GPU",
+                levelEndpoints: res.levelEndpoints
             )
         } catch {
             await serialGate.release()

@@ -79,8 +79,7 @@ extension EditorViewModel {
 
         // Long exports (Layered can take minutes): keep the screen from auto-locking, which would send the
         // app to the background and stop the GPU work or the Photos save.
-        let idleTimerWasDisabled = UIApplication.shared.isIdleTimerDisabled
-        UIApplication.shared.isIdleTimerDisabled = true
+        let sleepGuard = IdleSleepGuard(reason: "Exporting a photo")
         defer {
             let finalSnapshot = memorySampler.stop()
             lastExportMemorySnapshot = finalSnapshot
@@ -93,7 +92,7 @@ extension EditorViewModel {
                     lastExportTelemetryLog = memLog
                 }
             }
-            UIApplication.shared.isIdleTimerDisabled = idleTimerWasDisabled
+            sleepGuard.end()
             if exportPhase == .cancelling {
                 lastExportTelemetryLog = previousLog
                 lastExportMemorySnapshot = previousSnapshot
@@ -316,6 +315,7 @@ extension EditorViewModel {
     nonisolated static func renderAndEncodeGPU(
         input: MTLTexture,
         device: MTLDevice,
+        backend: MetalSimulationBackend = .shared,
         params: RuntimePhotoParams,
         bypassFilm: Bool,
         lensActive: Bool,
@@ -327,7 +327,7 @@ extension EditorViewModel {
         reportProgress: @escaping @Sendable (Double, String) -> Void = { _, _ in }
     ) async throws -> (data: Data, width: Int, height: Int) {
         try Task.checkCancellation()
-        let filmInput = try MetalSimulationBackend.shared.cropTexture(input, to: params.io.filmAspectRatio)
+        let filmInput = try backend.cropTexture(input, to: params.io.filmAspectRatio)
         let outputTexture: MTLTexture
         if bypassFilm {
             reportProgress(lensActive ? 0.80 : 0.45, String(localized: "Converting color profile…"))
@@ -338,7 +338,7 @@ extension EditorViewModel {
             fullParams.io.inputCCTFDecoding = false
             durationSession?.beginStage(.film(isHighRes: isHighRes))
             memorySampler?.markStage("Film", category: .film)
-            let simulation = try await MetalSimulationBackend.shared.simulateTexture(
+            let simulation = try await backend.simulateTexture(
                 inputTexture: filmInput,
                 params: fullParams,
                 stageHandler: Self.exportFilmStageHandler(
@@ -377,6 +377,34 @@ extension EditorViewModel {
             )
         }
         return (data, width, height)
+    }
+
+    /// The RAW settings of an export, without what is applied after the decode.
+    internal var exportDecodeParams: ProRAWDecodeParams {
+        let params = effectiveProRAWParams(forBypass: bypassFilmSimulation)
+        return rawProfileApplier(for: params)?.decodeParams(params) ?? params
+    }
+
+    // Policy:
+    // - Stacked RAW (ProRAW / LinearRaw DNG): default is RAW 8 for both preview and export.
+    // - Non-stacked Bayer RAW: upgrades to RAW 9 on export only when a same-family RAW 9 decoder exists
+    //   (never crosses from a camera-native profile such as "7" to generic "9.dng").
+    // - Explicit user override in Photo Info (`decoderVersion != nil`) is respected for both.
+    internal var exportsWithRAW9: Bool {
+        guard sourceKind.isRAW else { return false }
+        if let explicit = effectiveProRAWParams(forBypass: bypassFilmSimulation).decoderVersion, !explicit.isEmpty {
+            return ProRAWDecoder.isRAW9Version(explicit)
+        }
+        return isAutoRAW9ExportActive
+    }
+
+    nonisolated static func exportDecodeLongEdge(
+        width: Int, height: Int, lensActive: Bool, memorySafetyEnabled: Bool
+    ) -> Int? {
+        guard memorySafetyEnabled else { return nil }
+        let memoryLongEdge = exportLongEdgeLimit(nativeWidth: width, nativeHeight: height, lensActive: lensActive)
+        let bandLongEdge = lensActive ? OpticalBokehRenderer.edgeBandExportLongEdge(width: width, height: height) : nil
+        return [memoryLongEdge, bandLongEdge].compactMap { $0 }.min()
     }
 
     internal func exportFullResolutionData(
@@ -425,7 +453,7 @@ extension EditorViewModel {
         let bypassFilm = bypassFilmSimulation
         let currentDecodeParams = effectiveProRAWParams(forBypass: bypassFilm)
         let dngApplier = rawProfileApplier(for: currentDecodeParams)
-        let rawParams = dngApplier?.decodeParams(currentDecodeParams) ?? currentDecodeParams
+        let rawParams = exportDecodeParams
         let currentOpticalEXIF = opticalEXIF
         let currentRevision = sourceRevision
         let reusableDepthKey = cachedDepthKey
@@ -440,18 +468,15 @@ extension EditorViewModel {
             : nil
         let isRAWExport = sourceKind.isRAW
         let exportDecoderLabel = exportRAWDecoderVersion.map { ProRAWDecoder.displayName(forDecoderVersion: $0) }
-        // Policy:
-        // - Stacked RAW (ProRAW / LinearRaw DNG): default is RAW 8 for both preview and export.
-        // - Non-stacked Bayer RAW: upgrades to RAW 9 on export only when a same-family RAW 9 decoder exists
-        //   (never crosses from a camera-native profile such as "7" to generic "9.dng").
-        // - Explicit user override in Photo Info (`decoderVersion != nil`) is respected for both.
-        let wantsRAW9OnExport: Bool = {
-            guard isRAWExport else { return false }
-            if let explicit = currentDecodeParams.decoderVersion, !explicit.isEmpty {
-                return ProRAWDecoder.isRAW9Version(explicit)
-            }
-            return isAutoRAW9ExportActive
-        }()
+        let wantsRAW9OnExport = exportsWithRAW9
+        #if os(macOS)
+        let ahead = exportAhead
+        let sourceID = committedSourceID
+        #endif
+
+        let backend = exportBackend
+        // Next to an editor in use, a photo without a lens leaves the editor's lens alone.
+        let clearsLensCaches = !isExporter || currentLensSettings.isActive
 
         let generation = exportGeneration
         let reportProgress: @Sendable (Double, String) -> Void = { [weak self] value, stage in
@@ -502,26 +527,20 @@ extension EditorViewModel {
         do {
             output = try await Self.runDetached {
                 // Free preview textures / LUT caches BEFORE measuring available memory for the full-res pass.
-                MetalSimulationBackend.shared.releaseTransientResources()
-                LensEmulationEngine.shared.releaseTransientGPUCache()
-                LensEmulationEngine.shared.unloadDepthModel(except: retainedModel)
-                LensEmulationEngine.shared.trimLensPacks(keepingLensID: currentLensSettings.isActive ? currentLensSettings.selectedLensID : nil)
-                defer {
-                    MetalSimulationBackend.shared.releaseTransientResources()
+                backend.releaseTransientResources()
+                if clearsLensCaches {
                     LensEmulationEngine.shared.releaseTransientGPUCache()
+                    LensEmulationEngine.shared.unloadDepthModel(except: retainedModel)
+                    LensEmulationEngine.shared.trimLensPacks(keepingLensID: currentLensSettings.isActive ? currentLensSettings.selectedLensID : nil)
+                }
+                defer {
+                    backend.releaseTransientResources()
+                    if clearsLensCaches { LensEmulationEngine.shared.releaseTransientGPUCache() }
                 }
 
-                let memoryLongEdge = memorySafetyEnabled
-                    ? Self.exportLongEdgeLimit(
-                        nativeWidth: nativeW,
-                        nativeHeight: nativeH,
-                        lensActive: currentLensSettings.isActive
-                    )
-                    : nil
-                let bandLongEdge = currentLensSettings.isActive && memorySafetyEnabled
-                    ? OpticalBokehRenderer.edgeBandExportLongEdge(width: nativeW, height: nativeH)
-                    : nil
-                let maxLongEdge = [memoryLongEdge, bandLongEdge].compactMap { $0 }.min()
+                let maxLongEdge = Self.exportDecodeLongEdge(width: nativeW, height: nativeH,
+                                                            lensActive: currentLensSettings.isActive,
+                                                            memorySafetyEnabled: memorySafetyEnabled)
 
                 var preferLatestDecoder = wantsRAW9OnExport
                 if isRAWExport && wantsRAW9OnExport {
@@ -561,14 +580,21 @@ extension EditorViewModel {
 
                 let gpuDevice: MTLDevice? = (!digestedExportParams.io.crop
                     && digestedExportParams.io.upscaleFactor == 1.0
-                    && (bypassFilm || MetalSimulationBackend.shared.isMetalAvailable))
-                    ? MetalSimulationBackend.shared.metalDevice
+                    && (bypassFilm || backend.isMetalAvailable))
+                    ? backend.metalDevice
                     : nil
 
                 if let gpuDevice {
                     // GPU-Direct zero-copy pipeline: RAW MTLTexture -> Bokeh MTLTexture -> Film MTLTexture -> HW Encode.
+                    #if os(macOS)
+                    let early = await ahead?.decoded(sourceID: sourceID, params: rawParams, longEdge: maxLongEdge,
+                                                     prefersLatestDecoder: preferLatestDecoder)
+                    try Task.checkCancellation()
+                    #else
+                    let early: DecodedTextureResult? = nil
+                    #endif
                     let (sourceTexture, sourceMetadata): (MTLTexture, ImageMetadata) = try autoreleasepool {
-                        let decoded = try Self.decodeToTexture(
+                        let decoded = try early ?? Self.decodeToTexture(
                             source: source,
                             params: rawParams,
                             device: gpuDevice,
@@ -641,6 +667,7 @@ extension EditorViewModel {
                     let encoded = try await Self.renderAndEncodeGPU(
                         input: filmInputTex,
                         device: gpuDevice,
+                        backend: backend,
                         params: digestedExportParams,
                         bypassFilm: bypassFilm,
                         lensActive: currentLensSettings.isActive,
@@ -776,7 +803,7 @@ extension EditorViewModel {
                             } else {
                                 durationSession.beginStage(filmStage)
                                 memorySampler?.markStage("Film", category: .film)
-                                simulated = try await MetalSimulationBackend.shared.simulate(
+                                simulated = try await backend.simulate(
                                     image: framedInput,
                                     params: fullParams,
                                     stageHandler: Self.exportFilmStageHandler(
@@ -861,7 +888,7 @@ extension EditorViewModel {
         lensActive: Bool
     ) -> Int? {
         guard nativeWidth > 0, nativeHeight > 0 else { return nil }
-        let available = Double(os_proc_available_memory())
+        let available = Double(ProcessMemoryBudget.available())
         // 0 means the limit is unknown (e.g. simulator); do not reduce then.
         guard available > 0 else { return nil }
         var budget = available * 0.85

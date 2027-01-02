@@ -1,11 +1,16 @@
 import CoreGraphics
 import Foundation
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#else
+import AppKit
+#endif
 
 /// Lightweight shared haptic generator for tactile darkroom dial detents.
 @MainActor
 enum DarkroomHaptics {
+    #if canImport(UIKit)
     private static let tickGenerator = UISelectionFeedbackGenerator()
     private static let detentGenerator = UIImpactFeedbackGenerator(style: .light)
 
@@ -16,6 +21,15 @@ enum DarkroomHaptics {
     static func detent() {
         detentGenerator.impactOccurred(intensity: 0.65)
     }
+    #else
+    static func tick() {
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .default)
+    }
+
+    static func detent() {
+        NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .default)
+    }
+    #endif
 }
 
 /// Precision tick-mark ruler slider inspired by mechanical camera exposure dials.
@@ -36,11 +50,17 @@ struct DarkroomSlider: View {
     var unit: String = ""
     var positionMapping: PositionMapping? = nil
     var linkedPadActive = false
+    var onReset: (() -> Void)? = nil
 
     @Environment(\.isEnabled) private var isEnabled
     @State private var isDragging = false
     @State private var scrubAccumulator: Double = 0.0
     @State private var lastTickBucket: Int = -1
+    #if os(macOS)
+    @State private var isEditingValue = false
+    @State private var valueText = ""
+    @FocusState private var isValueFieldFocused: Bool
+    #endif
 
     private let tickCount = 41
 
@@ -82,10 +102,15 @@ struct DarkroomSlider: View {
                     .tracking(0.2)
                     .foregroundStyle(isDragging ? DarkroomTheme.textPrimary : DarkroomTheme.textPrimary.opacity(0.92))
                 Spacer()
-                Text(formattedValue)
-                    .font(.system(size: 12, weight: isModified || isDragging || linkedPadActive ? .semibold : .regular, design: .monospaced))
-                    .monospacedDigit()
-                    .foregroundStyle(isModified || isDragging || linkedPadActive ? DarkroomTheme.accent : DarkroomTheme.textSecondary)
+                #if os(macOS)
+                if isEditingValue {
+                    valueField
+                } else {
+                    valueLabel
+                }
+                #else
+                valueLabel
+                #endif
             }
             .contentShape(Rectangle())
 
@@ -215,9 +240,26 @@ struct DarkroomSlider: View {
         }
         .padding(.vertical, 2)
         .contentShape(Rectangle())
+        #if os(macOS)
         .overlay {
+            if !isEditingValue { scrubOverlay }
+        }
+        #else
+        .overlay { scrubOverlay }
+        #endif
+    }
+
+    private var valueLabel: some View {
+        Text(formattedValue)
+            .font(.system(size: 12, weight: isModified || isDragging || linkedPadActive ? .semibold : .regular, design: .monospaced))
+            .monospacedDigit()
+            .foregroundStyle(isModified || isDragging || linkedPadActive ? DarkroomTheme.accent : DarkroomTheme.textSecondary)
+    }
+
+    private var scrubOverlay: some View {
             HorizontalScrubOverlay(
                 isEnabled: isEnabled,
+                knobPosition: normalizedPosition(for: value),
                 onBegin: {
                     let position = normalizedPosition(for: value)
                     scrubAccumulator = positionMapping == nil
@@ -235,10 +277,57 @@ struct DarkroomSlider: View {
                 },
                 onDoubleTap: {
                     resetToDefault()
-                }
+                },
+                onEditValue: { beginValueEditing() },
+                onNudge: { direction, isLarge in nudge(direction, isLarge: isLarge) }
             )
-        }
     }
+
+    #if os(macOS)
+    private var valueField: some View {
+        TextField("", text: $valueText)
+            .textFieldStyle(.plain)
+            .font(.system(size: 12, weight: .semibold, design: .monospaced))
+            .multilineTextAlignment(.trailing)
+            .foregroundStyle(DarkroomTheme.accent)
+            .frame(width: 80)
+            .focused($isValueFieldFocused)
+            .onSubmit { commitValueText() }
+            .onExitCommand { isEditingValue = false }
+            .onChange(of: isValueFieldFocused) { _, focused in
+                if !focused, isEditingValue { commitValueText() }
+            }
+            .onAppear { isValueFieldFocused = true }
+    }
+
+    private func beginValueEditing() {
+        guard isEnabled else { return }
+        valueText = String(format: format, value).trimmingCharacters(in: .whitespaces)
+        isEditingValue = true
+    }
+
+    private func commitValueText() {
+        isEditingValue = false
+        guard let entered = Double(typed: valueText) else { return }
+        value = min(max(entered, range.lowerBound), range.upperBound)
+    }
+
+    private func nudge(_ direction: Double, isLarge: Bool) {
+        guard isEnabled else { return }
+        let factor = isLarge ? 10.0 : 1.0
+        let candidate: Double
+        if let positionMapping {
+            let position = min(max(normalizedPosition(for: value) + direction * factor * 0.01, 0), 1)
+            candidate = positionMapping.valueForPosition(position)
+        } else {
+            candidate = value + direction * factor * (step ?? span / 100)
+        }
+        value = min(max(candidate, range.lowerBound), range.upperBound)
+    }
+    #else
+    private func beginValueEditing() {}
+    private func nudge(_ direction: Double, isLarge: Bool) {}
+    #endif
 
     private func applyRelativeDelta(deltaX: CGFloat, usable: CGFloat) {
         let delta = Double(deltaX / usable) * (positionMapping == nil ? span : 1.0)
@@ -268,21 +357,27 @@ struct DarkroomSlider: View {
         guard let defaultValue else { return }
         DarkroomHaptics.detent()
         withAnimation(.easeOut(duration: 0.14)) {
-            value = defaultValue
+            if let onReset { onReset() } else { value = defaultValue }
             scrubAccumulator = positionMapping == nil ? defaultValue : normalizedPosition(for: defaultValue)
         }
     }
 }
 
+#if canImport(UIKit)
 /// UIKit-backed horizontal-only pan & double-tap overlay.
 /// Failing in `gestureRecognizerShouldBegin` for vertical swipes lets enclosing `ScrollView`s
 /// scroll immediately with zero snagging, while horizontal swipes scrub smoothly and relatively.
 private struct HorizontalScrubOverlay: UIViewRepresentable {
     var isEnabled: Bool
+    /// Mac only; unused here.
+    var knobPosition: Double
     var onBegin: () -> Void
     var onIncrementalDelta: (CGFloat, CGFloat) -> Void
     var onEnd: () -> Void
     var onDoubleTap: () -> Void
+    // Mac only; unused here.
+    var onEditValue: () -> Void = {}
+    var onNudge: (Double, Bool) -> Void = { _, _ in }
 
     func makeCoordinator() -> Coordinator {
         Coordinator(
@@ -391,6 +486,37 @@ private struct HorizontalScrubOverlay: UIViewRepresentable {
     }
 }
 
+#else
+/// Mouse version: press or drag the track, double-click to reset, click the number to type.
+private struct HorizontalScrubOverlay: NSViewRepresentable {
+    var isEnabled: Bool
+    var knobPosition: Double
+    var onBegin: () -> Void
+    var onIncrementalDelta: (CGFloat, CGFloat) -> Void
+    var onEnd: () -> Void
+    var onDoubleTap: () -> Void
+    var onEditValue: () -> Void
+    var onNudge: (Double, Bool) -> Void
+
+    func makeNSView(context: Context) -> PointerScrubView { PointerScrubView() }
+
+    func updateNSView(_ view: PointerScrubView, context: Context) {
+        let position = CGFloat(knobPosition)
+        view.isScrubEnabled = isEnabled
+        view.labelHeight = 18
+        // The track is the lowest 22 points, above 2 points of padding.
+        view.knob = { CGPoint(x: 4 + position * max($0.width - 8, 1), y: $0.height - 13) }
+        view.confine = { CGPoint(x: min(max($0.x, 4), max($1.width - 4, 4)), y: $1.height - 13) }
+        view.onBegin = onBegin
+        view.onMove = { [weak view] delta in onIncrementalDelta(delta.width, view?.bounds.width ?? 0) }
+        view.onEnd = onEnd
+        view.onReset = onDoubleTap
+        view.onEditValue = onEditValue
+        view.onNudge = onNudge
+    }
+}
+#endif
+
 struct DarkroomTripleSlider: View {
     let title: LocalizedStringKey
     @Binding var x: Double
@@ -432,5 +558,6 @@ struct DarkroomTripleSlider: View {
             )
         }
         .padding(.vertical, 2)
+        .paletteRow(176)
     }
 }

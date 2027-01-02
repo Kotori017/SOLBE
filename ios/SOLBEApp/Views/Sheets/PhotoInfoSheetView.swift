@@ -132,7 +132,9 @@ struct PhotoInfoSheetView: View {
             .scrollContentBackground(.hidden)
             .background(DarkroomTheme.background)
             .navigationTitle("Photo Info")
+            #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
+            #endif
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
